@@ -7,6 +7,7 @@ import * as web3 from '@solana/web3.js';
 import { Buffer } from 'buffer';
 import { makeCore, decide } from '../scripts/lib/tiers.mjs';
 import { decideFee, decidePoolFee, feeEffectProblem, settingName } from '../scripts/lib/tierFee.mjs';
+import { land } from '../scripts/lib/land.mjs';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +16,8 @@ const cfg = await (await fetch('/config.json')).json();
 const FEE = cfg.change ?? null;
 const POOLFEE = cfg.changes ?? null;
 const conn = new web3.Connection(`${location.origin}/rpc`, { commitment: 'confirmed', disableRetryOnRateLimit: true });
-// A second RPC, for reads only: before a signature the page checks one against the other.
+// A second RPC: before a signature the page checks one against the other, and after it the page
+// sends the signed transaction through both.
 const check = new web3.Connection(`${location.origin}/rpc-check`, { commitment: 'confirmed', disableRetryOnRateLimit: true });
 const core = makeCore({ web3, cfg });
 const sha256hex = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -145,21 +147,25 @@ async function run(action) {
       if (wrong) { log(`STOP: ${wrong}. Nothing was signed`); return refresh(); }
     }
     log(`the network worked it out without sending: it would succeed${action !== 'execute' ? '' : POOLFEE ? ` and set ${POOLFEE.map((c) => `${settingName(c)}'s fee to ${pct(c.to)}`).join(', ')}, and nothing else` : FEE ? ` and set tier ${FEE.index}'s fee to ${pct(FEE.to)}` : ' and make both tiers'}`);
-    const { vtx, lastValidBlockHeight } = await core.txFor(conn, member, ixs);
+    // Asks for only the compute the network's working-out used (plus a margin), at cfg.cuPrice.
+    const { vtx, lastValidBlockHeight } = await core.txFor(conn, member, ixs, sim.units);
     const signed = await provider().signTransaction(vtx);
     if (!Buffer.from(signed.message.serialize()).equals(Buffer.from(vtx.message.serialize()))) { log('STOP: your wallet changed the transaction before signing it. Nothing was sent'); return refresh(); }
-    const sig = await conn.sendRawTransaction(signed.serialize(), { skipPreflight: false, maxRetries: 5 });
-    log(`sent ${sig}`);
-    for (;;) {
-      const st = (await conn.getSignatureStatuses([sig])).value[0];
-      if (st?.err) { log(`FAILED: ${JSON.stringify(st.err)}. A failed transaction uses nothing up: check again`); break; }
-      if (st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized') {
-        log({ propose: `Done: proposal #${index} is created and you approved it.`, approve: `Done: you approved proposal #${index}.`, execute: `Done: proposal #${index} is EXECUTED. Run ${POOLFEE ? '8-verify-pool-fee.mjs' : FEE ? '8-verify-tier-fee.mjs' : '6-verify-tiers.mjs'}.` }[action]);
-        break;
-      }
-      if ((await conn.getBlockHeight('confirmed')) > lastValidBlockHeight) { log('UNKNOWN: the answer could not be read. It does not mean it failed. Do not sign again: check again'); break; }
-      await new Promise((r) => setTimeout(r, 1500));
-    }
+    const resend = (c) => (raw) => c.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 });
+    const r = await land({
+      raw: signed.serialize(),
+      first: (raw) => conn.sendRawTransaction(raw, { skipPreflight: false }),
+      again: [resend(conn), resend(check)],
+      status: async (sig) => (await conn.getSignatureStatuses([sig])).value[0],
+      height: () => conn.getBlockHeight('confirmed'),
+      lastValidBlockHeight,
+      sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      log,
+    });
+    if (r.outcome === 'late') log('NOT SENT: the transaction\'s time ran out while your wallet was signing it, so nothing was sent and nothing was spent. Check again, then sign again');
+    else if (r.outcome === 'failed') log(`FAILED: ${JSON.stringify(r.err)}. Only the network fee was spent: check again`);
+    else if (r.outcome === 'confirmed') log({ propose: `Done: proposal #${index} is created and you approved it.`, approve: `Done: you approved proposal #${index}.`, execute: `Done: proposal #${index} is EXECUTED. Run ${POOLFEE ? '8-verify-pool-fee.mjs' : FEE ? '8-verify-tier-fee.mjs' : '6-verify-tiers.mjs'}.` }[action]);
+    else log(`UNKNOWN: sent ${r.resends + 1} times, and its time ran out with no answer. It does not mean it failed. Do not sign again: check again`);
   } catch (e) { log(`stopped: ${e.message}. Check again before anything else`); } finally { busy = false; }
   await refresh();
 }
