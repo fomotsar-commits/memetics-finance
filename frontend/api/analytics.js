@@ -182,19 +182,11 @@ export function validateEvent(e) {
 
 /**
  * What a batch stores: the server's time in occurred_at for every row, the browser's kept
- * beside it, and one row per event id. Exported for tests.
+ * beside it. A repeated event id, in this batch or an earlier one, is dropped by the
+ * upsert's ON CONFLICT DO NOTHING (migration 038's unique index).
  */
 export function rowsToStore(valid, receivedAtIso) {
-  const seen = new Set();
-  const out = [];
-  for (const r of valid) {
-    if (r.client_event_id) {
-      if (seen.has(r.client_event_id)) continue;
-      seen.add(r.client_event_id);
-    }
-    out.push({ ...r, occurred_at: receivedAtIso });
-  }
-  return out;
+  return valid.map((r) => ({ ...r, occurred_at: receivedAtIso }));
 }
 
 /** The shape before migration 038: the browser's time in occurred_at, no event id. */
