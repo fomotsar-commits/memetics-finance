@@ -212,6 +212,8 @@ export function CreatePoolPanel(p: {
   setupCost?: bigint | null;
   /** The pools this card sends a visitor to (CreatePoolCard `addInstead`): a taken pair's is one press away. */
   goes?: ReadonlySet<string>;
+  /** A taken pair's pool priced off its reference: the card's own line for it, said instead of "add to that pool". */
+  offMarket?: (pool: string) => string | null;
 }) {
   const writes = useLpWrites();
   const gate = writes?.gate?.kind === 'open' ? writes.gate : null;
@@ -237,6 +239,7 @@ function CreateInner({
   startWith = null,
   setupCost = null,
   goes,
+  offMarket,
   writes,
   api,
   gate,
@@ -758,6 +761,7 @@ function CreateInner({
     else onPair(m);
   };
   const taken = readyConfig !== null && offer === 'offer' ? (pair.taken?.pool ?? null) : null;
+  const takenOff = taken ? (offMarket?.(taken.address) ?? null) : null;
   const priceState =
     check.price.state === 'agrees' || check.price.state === 'disagrees' || check.price.state === 'empty' || check.price.state === 'no-market' ? check.price.state : 'unread';
   const readAt = outsideAt === null ? '' : `, read ${new Date(outsideAt).toLocaleTimeString('en-GB', { hour12: false })}`;
@@ -1052,10 +1056,10 @@ function CreateInner({
               the pool is named in the card's own words for it, and Review is off. */}
           {readyConfig !== null && offer === 'offer' && pair.taken && (
             <div data-testid="lp-create-taken" data-coin={coin.symbol}>
-              <Notice tone="warn" short={`The ${coin.symbol} pool is already open${goes?.has(pair.taken.pool.address) ? ': add to it' : ''}`}>
+              <Notice tone="warn" short={`The ${coin.symbol} pool is already open${takenOff ? ', but its price is off the market' : goes?.has(pair.taken.pool.address) ? ': add to it' : ''}`}>
                 This token already has a {coin.symbol} pool on the public fee tier that {pair.taken.warned ? 'takes deposits, with a warning' : 'passes the checks'}:{' '}
-                <span className="font-mono [overflow-wrap:anywhere]">{pair.taken.pool.address}</span>. One pool per pair and fee tier, so a second is not opened here: add to
-                that pool instead.
+                <span className="font-mono [overflow-wrap:anywhere]">{pair.taken.pool.address}</span>. One pool per pair and fee tier, so a second is not opened here
+                {takenOff ? `. ${takenOff}` : ': add to that pool instead.'}
                 {freeCoins.length > 0 && ` You can still open one paired with ${orList(freeCoins)}.`}
               </Notice>
             </div>
@@ -1075,18 +1079,7 @@ function CreateInner({
             </div>
           )}
           {/* A pair that has its pool has nothing to fill in here: one press goes to that pool's own form. */}
-          {taken ? (
-            <div className="flex flex-col sm:flex-row gap-2">
-              {goes?.has(taken.address) && (
-                <button type="button" className="btn-primary w-full min-h-[48px] text-[14px] font-bold" onClick={() => writes.open('add', `add:${taken.address}`, null)}>
-                  Add to the {coin.symbol} pool
-                </button>
-              )}
-              <button type="button" className="btn-secondary min-h-[44px] px-4 text-[13px]" onClick={onClose}>
-                Close
-              </button>
-            </div>
-          ) : (
+          {!taken && (
           <>
           {tank}
           <LpAmountPair
@@ -1311,8 +1304,21 @@ function CreateInner({
           )}
           {/* One big press: Connect until there is a wallet, then Review. */}
           {!walletReady && <WalletNeeded state={writes.signerState} />}
+          </>
+          )}
+          {/* One Close for the form and for a taken pair: the pair becomes taken under a person's hand, when the
+              read after an opening lands, and a Close drawn anew there lost the press and the focus. The other
+              button is keyed, so a press that began on Review can never end on Add. */}
           <div className="flex flex-col sm:flex-row gap-2">
+            {taken ? (
+              goes?.has(taken.address) && (
+                <button key="add" type="button" className="btn-primary w-full min-h-[48px] text-[14px] font-bold" onClick={() => writes.open('add', `add:${taken.address}`, null)}>
+                  Add to the {coin.symbol} pool
+                </button>
+              )
+            ) : (
             <button
+              key="review"
               ref={reviewRef}
               type="button"
               className={`btn-primary w-full min-h-[48px] text-[14px] font-bold disabled:opacity-60 disabled:grayscale${walletReady ? '' : ' hidden'}`}
@@ -1322,16 +1328,15 @@ function CreateInner({
             >
               Review: open the pool
             </button>
-            <button type="button" className="btn-secondary min-h-[44px] px-4 text-[13px]" onClick={onClose}>
+            )}
+            <button key="close" type="button" className="btn-secondary min-h-[44px] px-4 text-[13px]" onClick={onClose}>
               Close
             </button>
           </div>
-          {walletAddress && (
+          {!taken && walletAddress && (
             <Tell short={`From ${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}`}>
               <Row label="Your wallet" value={walletAddress} />
             </Tell>
-          )}
-          </>
           )}
           </>
           )}

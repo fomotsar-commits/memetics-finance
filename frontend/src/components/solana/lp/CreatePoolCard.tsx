@@ -358,6 +358,7 @@ function CreateCard({
             onPair={onPair}
             startWith={startWith}
             goes={goes}
+            offMarket={(pool) => offMarketLine(healths.get(pool))}
             setupCost={setupCost}
           />
         )}

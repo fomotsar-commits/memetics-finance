@@ -53,9 +53,14 @@ const UNIT = 10n ** BigInt(DEC);
 const FAIR = 1e-6;
 const TEN_YEARS = 10 * 365 * 86_400;
 /** A pair that has its pool: no boxes and no Review, so no second pool can be opened; one press goes to that pool's own form. */
-async function expectTakenNotAForm(p: Page, symbol: string) {
+async function expectTakenNotAForm(p: Page, symbol: string, o: { offMarket?: boolean } = {}) {
   const panel = ui.lp.create.panel(p);
-  await expect(panel.getByRole('button', { name: `Add to the ${symbol} pool`, exact: true })).toBeVisible({ timeout: 30_000 });
+  const add = panel.getByRole('button', { name: `Add to the ${symbol} pool`, exact: true });
+  // A pool priced off the market is named, and this form sends nobody into it (CreatePoolCard.tsx `offMarketLine`).
+  if (o.offMarket) {
+    await expect(panel.getByTestId('lp-create-taken').locator('.tell-short')).toHaveText(`The ${symbol} pool is already open, but its price is off the market`, { timeout: 30_000 });
+    await expect(add).toHaveCount(0);
+  } else await expect(add).toBeVisible({ timeout: 30_000 });
   await expect(ui.lp.create.review(p)).toHaveCount(0);
   await expect(panel.getByRole('textbox')).toHaveCount(0);
 }
@@ -536,7 +541,9 @@ test.describe('group A (chromium and mobile-chrome)', () => {
     await expect(ui.lp.create.solToPut(p)).toHaveValue('');
     await expect(ui.lp.create.tokensToPut(p)).toHaveValue('');
     await expect(ui.lp.create.price(p)).toHaveAttribute('data-price', 'empty');
-    await expect(ui.lp.create.review(p)).toBeDisabled();
+    // No wallet is connected, so the last press is Connect and there is no Review to press.
+    await expect(ui.lp.create.review(p)).toHaveCount(0);
+    await expect(ui.connectButton(ui.lp.create.panel(p))).toBeVisible();
     expect(a.wallet.records).toEqual([]);
     expect(a.rpc.violations).toEqual([]);
     await a.ctx.close();
@@ -734,16 +741,16 @@ test.describe('group B (chromium only)', () => {
 
     // Start over reads the pools again. Theirs takes deposits (at ten times the market: a
     // warning, not a refusal), so it takes the SOL pair (one pool per pair and fee tier):
-    // the form stays on SOL, names it, and has no Review, whatever was typed.
+    // the form stays on SOL, names it, says why not to add to it, and has no Review, whatever was typed.
     // P4 and P18 open at a one-off address, where the pool there takes no deposits.
     await press(out.getByRole('button', { name: 'Start over' }), 'Start over');
     await expect(createCard(p)).toHaveAttribute('data-create', 'offer', { timeout: 60_000 });
     await expect(ui.lp.create.pair(p)).toHaveAttribute('data-coin', 'SOL');
     await expect(ui.lp.create.panel(p).getByTestId('lp-create-taken')).toContainText(
-      `This token already has a SOL pool on the public fee tier that takes deposits, with a warning: ${squat.address.toBase58()}. One pool per pair and fee tier, so a second is not opened here: add to that pool instead. You can still open one paired with USDC, BAYLA, BOBO, SOY, BRAINLET or RIZZ.`,
+      new RegExp(`This token already has a SOL pool on the public fee tier that takes deposits, with a warning: ${squat.address.toBase58()}\\. One pool per pair and fee tier, so a second is not opened here\\. Its price is [\\d.,]+% above the price it is checked against \\(its card above shows both\\), so we do not suggest adding to it now: a deposit there would pay for that gap\\. You can still open one paired with USDC, BAYLA, BOBO, SOY, BRAINLET or RIZZ\\.`),
       { timeout: 60_000 },
     );
-    await expectTakenNotAForm(p, 'SOL');
+    await expectTakenNotAForm(p, 'SOL', { offMarket: true });
     await expect(ui.lp.create.panel(p).getByTestId('lp-review-why')).toHaveCount(0);
     await expect(poolCard(p, squat.address)).toHaveAttribute('data-deposits', 'allowed', { timeout: 60_000 });
     expect(await poolsFor(B.t5, B.c5.publicKey), 'no pool by this creator').toEqual([]);

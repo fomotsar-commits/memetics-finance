@@ -570,14 +570,37 @@ describe('each answer has its own line, and only `offer` has the button', () => 
     // Where the card does not suggest adding, the form does not either: no press, and no "add to it".
     const go = expectTaken(form, {
       symbol: 'SOL',
-      says: `This token already has a SOL pool on the public fee tier ${inForm}: ${theirs.address}. One pool per pair and fee tier, so a second is not opened here: add to that pool instead. You can still open one paired with USDC, BAYLA, BOBO, SOY, BRAINLET or RIZZ.`,
+      says: `This token already has a SOL pool on the public fee tier ${inForm}: ${theirs.address}. One pool per pair and fee tier, so a second is not opened here${state === 'disagrees' ? `. ${line}` : ': add to that pool instead.'} You can still open one paired with USDC, BAYLA, BOBO, SOY, BRAINLET or RIZZ.`,
       goes: add,
+      off: state === 'disagrees',
     });
     // The form's press, where there is one, opens that pool's own form.
     if (add) {
       fireEvent.click(go!);
       expect(pool).toContainElement(await screen.findByTestId('lp-add-panel'));
     }
+  }, 20_000);
+
+  // The read after an opening lands while a person is at the form (e2e-solana closeAll, run 49796269723):
+  // Close was drawn anew with the taken pair, so a press under way and the keyboard's focus were lost.
+  it('a pair taken while the form is open keeps the same Close, and the focus on it; Review is gone, not turned into Add', async () => {
+    const theirs = view({ tier1: true });
+    let views: PoolView[] = [];
+    mount(readers({ findPools: vi.fn(async () => search(views)) }));
+    const c = await settled('offer');
+    fireEvent.click(within(c).getByRole('button', { name: 'Open a pool' }));
+    const form = await screen.findByTestId('lp-create-panel');
+    expect(within(form).getByTestId('lp-create-pair')).toHaveAttribute('data-coin', 'SOL');
+    const close = within(form).getByRole('button', { name: 'Close' });
+    const review = within(form).getByRole('button', { name: 'Review: open the pool' });
+    close.focus();
+    views = [theirs];
+    fireEvent.click(screen.getByRole('button', { name: 'Find pools' }));
+    const add = await within(form).findByRole('button', { name: 'Add to the SOL pool' });
+    expect(within(form).getByRole('button', { name: 'Close' })).toBe(close);
+    expect(document.activeElement).toBe(close);
+    expect(add).not.toBe(review);
+    expect(review.isConnected).toBe(false);
   }, 20_000);
 
   // Review 2026-10-04 (leave/L2). A token with a launch pool and no Jupiter route: a pool a
