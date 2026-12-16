@@ -1,0 +1,178 @@
+# Start here: our pools' swap fee, from 1% to 0.5%
+
+Staged {{STAGED}} from commit `{{COMMIT}}`, for {{FOR}}. Nothing in this folder has been sent
+anywhere. You are the only one who signs. All times are UTC.
+
+**Propose, approve and execute only on this folder's page. Never in the Squads app or any other
+tool.** The page reads the proposal's stored instructions back from the chain and refuses one that
+differs by a single byte from the change below. Use ONE tab of the page. Before every press, read
+the proposal number on the button and check it is the number you wrote down in step 2.
+
+## What it does
+
+One vault proposal with three instructions. Each sets one fee setting's fee of each swap from 1% to
+0.5%, and changes nothing else about it: its split, its owners and every other field stay as they
+are. It applies to every pool on each setting and to every position already in them.
+
+| Fee setting | Account | Now | After | LPs keep | The venue (the vault) | The island (Workshop) |
+|---|---|---|---|---|---|---|
+{{TABLE}}
+
+How money moves after it: a swap through one of our pools pays 0.5% of the trade instead of 1%. Of
+that fee, 84% stays with the pool's liquidity providers (0.42% of the trade), 10.4% is the venue's
+(0.052%) and 5.6% the island's (0.028%). The venue's and the island's parts collect in each pool;
+only the vault can take the venue's out and only the Workshop `{{WORKSHOP}}` the island's. Nobody
+pays anything to Raydium. The launch tier (`{{LAUNCH_TIER}}`, 0.25% plus a 0.5% creator fee, no
+pools, launches paused) is not touched.
+
+Why: you asked on 2026-12-15: "we need to be charging 0.5% swap fee for swaps that go through our
+pools on solana". The split agreed with the island on 2026-10-19 binds seven days' public notice on
+every user-fee change. The notice is this line of CHANGELOG.md on mvp-launch (pull request #1487),
+which the site's Changelog tab shows:
+
+> {{NOTICE_LINE}}
+
+So the change cannot execute before {{NOTICE_WHEN}}, nor before seven full days after that line
+merged, whichever is later. The page holds member B's approval (the one that starts the 48-hour lock)
+until that lock would end no sooner than then: after that, the chain itself holds the execute.
+
+Who pays: member A pays about {{MEMBER_A_SOL}} SOL for the proposal's two accounts, plus network
+fees; member B and whoever executes pay only network fees. The vault pays nothing.
+
+## Where things stand
+
+| | |
+|---|---|
+| The range program | `{{RANGE_PROGRAM}}`, last deployed in slot {{RANGE_SLOT}}: byte for byte `{{RANGE_FILE_WIN}}`, sha256 `{{RANGE_SHA}}` ({{RANGE_BYTES}} bytes) |
+| The standard-pool program | `{{POOL_PROGRAM}}`, last deployed in slot {{POOL_SLOT}}: byte for byte `{{POOL_FILE_WIN}}`, sha256 `{{POOL_SHA}}` ({{POOL_BYTES}} bytes) |
+| If either is upgraded first | the page stops and a session restages this folder. A proposal this folder already made stays good: the new folder finds it |
+| Who can change a fee setting | only the vault, `{{VAULT}}`: two approvals, then 48 hours |
+| The members | A `{{MEMBER_A}}`, B `{{MEMBER_B}}` |
+| The next proposal | #{{NEXT_INDEX}} when this folder was made. The page reads the real number when you propose: write down the one it shows |
+
+## The sittings
+
+| Sitting | When | What happens | Who signs |
+|---|---|---|---|
+| 1 | now | start the page; member A proposes and approves | member A |
+| 2 | from {{APPROVE_FROM}} (the page says the exact time) | record the notice; member B approves: the 48 hours start | member B |
+| 3 | 48 hours after member B's approval, and not before {{NOTICE_WHEN}} | record the notice; the execute, then the check | either member |
+
+## The steps
+
+Do them in order. If what you see is not what the step says, stop and read "If a step does not go
+as written" below.
+
+# SITTING 1: PROPOSE (member A signs)
+
+**Step 1. Start the page.** Leave this window open until the end of the sitting.
+
+```powershell
+node "{{PACK}}\proposer\serve.mjs"
+```
+
+You should see: `Fee-tier page (MAINNET: real money): http://127.0.0.1:{{PORT}}/   (Ctrl+C to stop)`.
+If the port is in use, another copy of this page is still running: stop it (Ctrl+C in its window)
+and run this again.
+
+Open **http://127.0.0.1:{{PORT}}/** in the browser that has your member wallets. The bar at the top
+says **MAINNET: real money** and the title says **Our pools on Solana: the swap fee, from 1% to 0.5%**.
+
+**Step 2. Member A proposes.** Click **Connect a member wallet** and choose member A
+(`{{MEMBER_A}}`). Every line under Checks says `OK`, and the last one says
+`no fee proposal yet: #N will be created, with your approval`. **Write down N.**
+
+Click **Sign: create the fee proposal and approve it**. Check your wallet shows member A, then
+approve.
+
+You should see: `Done: proposal #N is created and you approved it.` Stop the page (Ctrl+C in its
+window).
+
+# SITTING 2: APPROVE (member B signs; it starts the 48 hours)
+
+**Step 3. Record the notice.** (Nobody signs.)
+
+```powershell
+node "{{PACK}}\scripts\5-record-notice.mjs"
+```
+
+You should see `RESULT: the notice is public. The tiers may execute from <TIME>`. That time is no
+sooner than {{NOTICE_WHEN}}.
+
+**Step 4. Member B approves.** Start the page as in step 1. Click **Disconnect / switch wallet**,
+switch your wallet to member B (`{{MEMBER_B}}`), and click **Connect a member wallet**.
+
+- If the last line says `#N waits for your approval from <TIME>`, it is too early: the lock would end
+  before the notice does. Come back after that time and do steps 3 and 4 again.
+- Otherwise the last line says
+  `#N is this page's proposal, waiting for your approval. Yours is the last one needed: it starts the 48-hour time lock`.
+
+Read the button: **Approve proposal #N**. N must be the number you wrote down. Click it, check your
+wallet shows member B, and approve.
+
+You should see: `Done: you approved proposal #N.` Then the page says
+`#N has both approvals. The time lock holds it until <TIME> by the network's clock`.
+**Write down that time.** Stop the page (Ctrl+C in its window).
+
+# SITTING 3: THE EXECUTE (from the time you wrote down)
+
+**Step 5. Record the notice again.** As in step 3: the page wants a check under an hour old.
+
+**Step 6. Execute.** Start the page as in step 1 and connect either member. The last lines say
+`approved at <TIME>; the time lock was over at <TIME>` and
+`the fee notice has been public for 7 days, and the date it names ({{NOTICE_WHEN}}) has passed`, and the
+button reads **EXECUTE proposal #N**. Read N, click it, and approve in your wallet.
+
+Before your wallet opens, the page asks the network to work the execute out without sending it, and
+stops unless each of the three fee settings would differ from now only in its fee, set to 0.5%.
+
+You should see: `Done: proposal #N is EXECUTED. Run 8-verify-pool-fee.mjs.`
+
+**Step 7. Check the change.** (Nobody signs.)
+
+```powershell
+node "{{PACK}}\scripts\8-verify-pool-fee.mjs"
+```
+
+You should see a `PASS` line for each fee setting and
+`RESULT: every pool fee setting this proposal changes charges 0.5% now, with the same split and owners, and every other setting is unchanged.`
+
+Tell a session. It then merges the site's update: the address registry's three fee rows (its daily
+chain read turns red until they say 0.5%), the end-to-end checks that read the live fee, and the
+price watcher's agreed rates.
+
+## If a step does not go as written
+
+- **The page shows a red `STOP` line.** There is no button. Read the line. A proposal made outside
+  this page that touches either pool program or a fee setting is never approved: an Active one is
+  rejected by one member in the Squads app, an Approved one cancelled by both (that can only stop
+  it); then the page goes on. Proposal #18 is not one of them: leave it as it is.
+- **The button names another number than the one you wrote down.** Do not press it. Ask a session.
+- **The page offers "Sign: create the fee proposal" again after step 2.** Your proposal is not live
+  any more (rejected or cancelled). Ask a session before proposing again.
+- **A line says a program is not the build this folder was made against.** The program was upgraded.
+  Nothing is wrong with the chain: a session restages this folder. Do not use this one.
+- **A line says the notice was last checked more than an hour ago.** Run the notice step again.
+- **A script says `STOPPED: this folder is not as it was staged`.** A file in this folder was changed
+  or added. Do not go on: ask a session.
+- **A line says `NOT KNOWN` or `UNREAD`.** Something did not answer. That is not a pass and not a
+  fault. Check again later.
+- **Anything else.** Stop, and paste what you see to a session.
+
+## What the rehearsal covered, and what it could not
+
+{{REHEARSAL}}
+
+## What is in this folder
+
+| File | What it is |
+|---|---|
+| `START-HERE.md` | this paper |
+| `{{RANGE_FILE_WIN}}`, `{{POOL_FILE_WIN}}` | the two deployed program files, kept so the page can compare |
+| `scripts\5-record-notice.mjs` | steps 3 and 5: reads mvp-launch's history on GitHub, writes `owner-run\notice.json` |
+| `scripts\8-verify-pool-fee.mjs` | step 7 |
+| `scripts\lib\` | what the scripts and the page share |
+| `proposer\` | the local page of steps 1 to 6 (it holds no key; your wallet signs) |
+| `config.json` | every pinned value, read from the repo and the chain when this folder was made |
+| `SHA256SUMS` | the fingerprint of every file here (the scripts and the page check them before they run) |
+| `owner-run\` | the notice record, written by step 3 |
