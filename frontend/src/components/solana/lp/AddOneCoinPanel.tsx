@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HoldButton } from '../../HoldButton';
 import { FloorHead } from '../../FloorHead';
 import type { FloorMoment } from '../../../lib/floorMoment';
@@ -23,7 +23,7 @@ import { feeReserveFor, isPlanProblem, solSetAside } from '../../../lib/solana/l
 import { outsideShare, ownPoolShare, stepTwo, type Side, type StepTwo } from '../../../lib/solana/lp/oneCoin';
 import type { PoolView } from '../../../lib/solana/lp/poolFinder';
 import type { PoolHealth } from '../../../lib/solana/lp/poolHealth';
-import { tokenTicker } from '../../../lib/solana/lp/identity';
+import { ownTicker, tokenTicker } from '../../../lib/solana/lp/identity';
 import type { TokenSafety } from '../../../lib/solana/lp/tokenSafety';
 import { NO_SITE_FEE_ROUTE_COPY, prepareJupiterSwap, type PreparedJupiterSwap } from '../../../lib/solana/swap/jupiterFeeRetry';
 import { OWN_ROUTE_COPY, freshDecision, ownPoolNowWins, prepareOwnPoolSwap, within } from '../../../lib/solana/swap/ownPoolRoute';
@@ -466,7 +466,14 @@ function OneCoinInner({
   // `landed` reads this render's values; the flow keeps the newest callback.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerKey, connection]);
-  const venueSwap = useVenueSwap({ wanted: true, programId: writes.readers.programId, onSettled: onOwnSettled });
+  // Step 1 is counted once it lands, by the coins' own tickers (lib/solana/landedCounts.ts): never a copy's "fake X".
+  const ownName = ownTicker(view.tokenMint, safety);
+  const countNames = useMemo<Record<string, string>>(
+    () => ({ [coin.mint]: coin.symbol, ...(ownName ? { [view.tokenMint]: ownName } : {}) }),
+    [coin.mint, coin.symbol, ownName, view.tokenMint],
+  );
+  const stepOneCount = useCallback(() => ({ route: 'one-coin-add' as const, names: countNames }), [countNames]);
+  const venueSwap = useVenueSwap({ wanted: true, programId: writes.readers.programId, onSettled: onOwnSettled, count: stepOneCount });
   const flowStep = venueSwap.flow.state.step;
   const { target: reviewRef, fallback: headingRef } = useReturnFocus(flowStep);
   const scope = ownerKey ? swapPendingScope(ownerKey) : null;
@@ -800,6 +807,7 @@ function OneCoinInner({
           priority: speed(),
           uncheckedBefore: uncheckedRun.current,
           words: `≈${about(other(p.paid), p.out)} with ${exact(p.paid, p.swapIn)}`,
+          names: countNames,
           onNoFee: (nf) => learnNoFee(pair(p), nf),
         },
       );

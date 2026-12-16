@@ -55,7 +55,7 @@ const VENUE_VOICE_DEBT: Record<string, number> = {
   '/launch-simulator': 2,
   '/community': 0,
   '/liquidity': 5,
-  '/privacy': 7,
+  '/privacy': 6,
   '/trust': 5,
   '/pools': 0,
   '/nft-finance': 5,

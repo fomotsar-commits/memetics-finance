@@ -3,7 +3,6 @@ import { m } from 'framer-motion';
 import { useAccount, useChainId, usePublicClient, useWalletClient } from 'wagmi';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { FeatureNotDeployed } from '../components/ui/FeatureNotDeployed';
 import { LaunchExplorer } from '../components/launcher/LaunchExplorer';
 import { GardenLane } from '../components/launcher/GardenLane';
@@ -255,7 +254,6 @@ type AttestStatus =
 
 export default function LaunchPage() {
   usePageTitle('Launch', 'Launch a token on the verifiable, V4-native venue rail.');
-  useEffect(() => { trackPageView('/launch'); }, []);
 
   const [step, setStep] = useState(0);
   const [w, setW] = useState<WizardState>(INITIAL);

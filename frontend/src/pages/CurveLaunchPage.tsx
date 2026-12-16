@@ -7,7 +7,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useSolanaConnect } from '../components/solana/useSolanaConnect';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { ArtImg } from '../components/ArtImg';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { CardArt } from '../components/ui/CardArt';
@@ -1056,9 +1055,6 @@ function CurveLaunchInner() {
 
 export default function CurveLaunchPage() {
   usePageTitle('Memetics Curve', 'Our own Solana bonding curve. Every state on this page is read live from the chain.');
-  useEffect(() => {
-    trackPageView('curve-launch');
-  }, []);
 
   return (
     <SolanaProviders>

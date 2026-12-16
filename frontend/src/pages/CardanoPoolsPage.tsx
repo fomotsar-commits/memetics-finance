@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { m } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { ArtImg } from '../components/ArtImg';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { FinePrint } from '../components/ui/FinePrint';
@@ -949,9 +948,6 @@ function CancelReview({ note, prepared, onSign, onBack }: { note: LpOrderNote; p
 
 export default function CardanoPoolsPage() {
   usePageTitle('Cardano Pools', 'The venue’s own Cardano pools on memetics.finance: add ADA and a coin, earn from every trade.');
-  useEffect(() => {
-    trackPageView('cardano-pools');
-  }, []);
   const [csl, setCsl] = useState<Csl | null>(null);
   const [cslError, setCslError] = useState<string | null>(null);
   useEffect(() => {

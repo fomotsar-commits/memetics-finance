@@ -5,7 +5,6 @@ import { useSearchParams } from 'react-router-dom';
 import { m } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useVenueStatus } from '../hooks/useVenueStatus';
-import { trackPageView } from '../lib/analytics';
 import { ArtImg } from '../components/ArtImg';
 import { CardArt } from '../components/ui/CardArt';
 import { FinePrint } from '../components/ui/FinePrint';
@@ -37,7 +36,6 @@ export default function PoolsPage() {
     'Solana liquidity pools',
     'Provide liquidity on the venue’s own Solana AMM: what it charges, what LPs keep, and its live deployment status.',
   );
-  useEffect(() => { trackPageView('pools'); }, []);
   // Opened on /pools itself, the static frame already shows the heading (lib/poolsFrame.ts):
   // it does not fade in over itself. Only that first mount; a later one is a navigation.
   const [headingOnScreen] = useState(poolsFrameOnScreen);

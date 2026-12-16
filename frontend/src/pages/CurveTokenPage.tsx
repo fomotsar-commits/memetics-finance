@@ -18,7 +18,6 @@ import { toast } from 'sonner';
 import { formatEther, isAddress, type Address } from 'viem';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useReceiptOutcome } from '../hooks/useReceiptOutcome';
-import { trackPageView } from '../lib/analytics';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { CardArt } from '../components/ui/CardArt';
 import { WrongChainBanner } from '../components/ui/WrongChainGuard';
@@ -186,9 +185,6 @@ function safeSymbol(raw: unknown): string | null {
 }
 
 export default function CurveTokenPage() {
-  useEffect(() => {
-    trackPageView('/eth-curve/:token');
-  }, []);
 
   const { token: tokenParam } = useParams();
   const [searchParams] = useSearchParams();

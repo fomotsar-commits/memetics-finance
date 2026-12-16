@@ -34,6 +34,7 @@ import {
   type WalletConnectPairing,
 } from '../../lib/solanaWalletConnect';
 import { markSolanaHandoff, shortSolanaAddress } from '../../lib/solanaSurface';
+import { solanaWalletConnected, solanaWalletPicked } from '../../lib/walletConnectCount';
 import { useWalletResync } from './useWalletResync';
 import { usePhoneWalletFailure, type PhoneWalletFailure } from './usePhoneWalletFailure';
 
@@ -315,6 +316,8 @@ function SolanaWalletModal({ phoneWallet }: { phoneWallet: PhoneWalletFailure })
       // WalletConnect's QR is drawn in this dialog, so its row does not close it.
       const keepOpen = wallet.adapter === walletConnect;
       if (keepOpen) walletConnect.dismissPairing();
+      // A connect is asked for unless this is the wallet already connected: once it connects, it is counted.
+      if (!(selected?.adapter.name === wallet.adapter.name && connected)) solanaWalletPicked(wallet.adapter.name);
       if (selected?.adapter.name === wallet.adapter.name) {
         // Change 4: select() would be a no-op for the same name.
         if (!connected && !connecting) {
@@ -633,6 +636,12 @@ export function SolanaWalletModalProvider({ children }: { children: ReactNode })
   const [visible, setVisible] = useState(false);
   // Here because this provider is mounted once inside every Solana section's WalletProvider.
   useWalletResync();
+  // A connect the visitor picked in the list is counted; a restore is not (lib/walletConnectCount.ts).
+  const { connected, wallet } = useWallet();
+  const connectedName = connected ? (wallet?.adapter.name ?? null) : null;
+  useEffect(() => {
+    if (connectedName) solanaWalletConnected(connectedName);
+  }, [connectedName]);
   const openList = useCallback(() => setVisible(true), []);
   const phoneWallet = usePhoneWalletFailure(openList);
   const value = useMemo(() => ({ visible, setVisible }), [visible]);
