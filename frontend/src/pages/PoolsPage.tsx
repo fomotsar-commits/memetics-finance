@@ -13,6 +13,7 @@ import { VenueProgramCard } from '../components/solana/VenueProgramCard';
 import { LpDoorFrame } from '../components/solana/lp/LpDoorFrame';
 import type { LpDoorAnchor } from '../components/solana/lp/lpDoor';
 import { PoolField } from '../components/dwg/PoolField';
+import { PoolNetworks } from '../components/pools/PoolNetworks';
 import { SheetRuler } from '../components/dwg/SheetRuler';
 import { lpWriteMode } from '../lib/launcher/solana/lpWriteFlag';
 import { poolsFrameOnScreen, poolsFrameReplaced } from '../lib/poolsFrame';
@@ -113,6 +114,8 @@ export default function PoolsPage() {
                   : null}
             </p>
           </m.div>
+
+          <PoolNetworks active="solana" />
 
           {venueIsOpen && (
             <div className="mt-2" data-dwg="slot">

@@ -972,7 +972,7 @@ function SearchResults({
               once: the Open a pool card below does not say it again. */}
           {pools.search.pools.length > 0 && otherSide && (
             <div data-testid="lp-other-side" className="text-[12px] leading-relaxed">
-              <Notice>{otherSide}</Notice>
+              <Notice short="Other pairs open from the other coin">{otherSide}</Notice>
             </div>
           )}
         </div>

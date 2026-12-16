@@ -209,7 +209,7 @@ export default function TradePage() {
         </div>
 
         {/* Swap Tab */}
-        {tab === 'swap' && <EvmSwapPanel chainId={swapChainId} page />}
+        {tab === 'swap' && <EvmSwapPanel chainId={swapChainId} page buy={searchParams.get('buy') ?? undefined} />}
 
         {/* DCA Tab */}
         {tab === 'dca' && (

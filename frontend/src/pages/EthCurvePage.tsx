@@ -271,7 +271,7 @@ export default function EthCurvePage() {
           <div className="space-y-4">
             <FeatureNotDeployed
               title="The Memetics curve is coming to Ethereum."
-              subtitle="The contract is internally reviewed and ready; it goes live the moment the launcher is broadcast. Here's what it does."
+              subtitle="Internally reviewed. Live the moment the launcher is broadcast."
               pageId={PAGE_ID}
               idx={0}
             />

@@ -303,7 +303,15 @@ async function readyToBuy(o: { poolsAnswer?: boolean } = {}) {
 }
 const receive = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent ?? null;
 /** The line under the quote that says where the trade goes, found by its label (the quote details have a "Route" row too). */
-const routeLine = () => screen.getAllByText('Route').map((el) => el.closest('p')).find(Boolean)?.textContent ?? '';
+/** The route line, whole: a folded reason (Tell) by the words in its drop-down, whose few words are then in view. */
+const routeLine = () => {
+  const box = screen.queryByTestId('solana-route-line');
+  const full = box?.querySelector('.tell-full');
+  if (!box || !full) return box?.textContent ?? '';
+  // Not `toBeVisible`: the page's fade-in never runs here. SolanaRouteLine.test.tsx holds the few words to being in view.
+  expect(box.querySelector('summary .tell-short')?.textContent, 'the few words over a folded reason').toBeTruthy();
+  return `Route${full.textContent}`;
+};
 const amountBox = () => screen.getByLabelText('Amount of SOL to pay') as HTMLInputElement;
 /** The form is on screen again, and no card or review stands in its place. */
 const backOnTheForm = () => {
