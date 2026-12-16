@@ -6,7 +6,7 @@ import { LITTLE_MONEY_TEXT, byWorth, marketGap, offersRestart, pairSwapLink, poo
 import { PRICE_TOLERANCE, poolPricePerToken } from '../../../lib/solana/lp/poolHealth';
 import { quoteText, tokenText, turnedDiff, usdText } from '../../../lib/solana/lp/format';
 import { pairLabel, siteNamed, tokenTicker } from '../../../lib/solana/lp/identity';
-import { QUOTE_COINS_IN_TURN, QUOTE_COINS_OR, searchedCoinsOr, type QuoteCoin } from '../../../lib/solana/lp/quotes';
+import { QUOTE_COINS_IN_TURN, searchedCoinsOr, type QuoteCoin } from '../../../lib/solana/lp/quotes';
 import { everyPoolSearch, pricedInPools } from '../../../lib/solana/lp/pricedIn';
 import { feeSplitText } from '../../../lib/solana/cpswap/venue';
 import { publishFieldPools, setFieldHot, setFieldView, useFieldHot } from '../../../lib/solana/lp/fieldStore';
@@ -119,13 +119,13 @@ export function VenuePoolList({
             ) : (
               <>
                 <p>
-                  Our pool index names every pool paired with {QUOTE_COINS_OR}, and each one is then read and checked on chain. Past what the
+                  Our pool index names every pool on this venue, and each one is then read and checked on chain. Past what the
                   list can hold it shows the deepest, and a search finds the rest. The dollars beside a pair are what the pool holds at
                   Jupiter’s listed prices, the read the Arbitrage card below is stamped with; a coin Jupiter does not price gets none.
                 </p>
                 <p>
-                  The pools with the most money in come first. A pool priced over {PRICE_TOLERANCE * 100}% below Jupiter is ranked by its{' '}
-                  {QUOTE_COINS_OR} side, since anyone can print more of their own coin, and a coin Jupiter does not price is counted at the
+                  The pools with the most money in come first. A pool priced over {PRICE_TOLERANCE * 100}% below Jupiter is ranked by the coin it is
+                  priced in, since anyone can print more of their own coin, and a coin Jupiter does not price is counted at the
                   pool’s own price. Until Jupiter’s prices are read, {QUOTE_COINS_IN_TURN}, the deepest of each first.
                 </p>
               </>
@@ -311,7 +311,7 @@ function PoolRow({
   const tokenDecimals = tokenDecimalsOf(view);
   // Our coins and the pairing coins by the site's own name; any other coin by its own ticker (identity.ts).
   const symbol = tokenTicker(view.tokenMint, safety);
-  const price = poolPricePerToken(view.snapshot, view.tokenMint, tokenDecimals);
+  const price = poolPricePerToken(view.snapshot, view.tokenMint, tokenDecimals, view.quote);
   const label = pairLabel(view, safety);
   // The gap is said the way round the row's price is (PriceFlip), as the pool's card says it.
   const gap = usd ? marketGap(view, usd) : null;

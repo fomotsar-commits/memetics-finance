@@ -19,7 +19,7 @@ import { bungalowByAddress } from '../../../lib/bungalows';
 import { hueOf } from '../../../lib/floorMoment';
 import { tradesExplain } from '../../../lib/solana/lp/poolGrowth';
 import { lastTrade } from '../../../lib/solana/lp/poolPast';
-import { QUOTE_COINS_OR, WITHDRAW_ONLY_LINE, isWithdrawOnly, withdrawOnlyWhy } from '../../../lib/solana/lp/quotes';
+import { WITHDRAW_ONLY_LINE, isWithdrawOnly, withdrawOnlyWhy } from '../../../lib/solana/lp/quotes';
 import { HISTORY_PAGES_MAX } from '../../../lib/solana/lp/txHistory';
 import { SolanaConnectButton } from '../SolanaConnectButton';
 import { WalletAppHint } from '../curve/WalletNeeded';
@@ -96,7 +96,7 @@ const withdrawalsWord = (view: PoolView): string => {
  */
 function setAsideReason(p: Position, safety: TokenSafety | null): string | null {
   if (p.pool?.kind === 'pool' && safety?.kind === 'read' && safety.verdict === 'blocked') return 'this site does not open or add to pools for its token';
-  if (p.pool?.kind === 'other-pair') return `its pool is not paired with ${QUOTE_COINS_OR}`;
+  if (p.pool?.kind === 'other-pair') return 'its pool is priced in a coin this site never prices a pool in';
   if (p.pool?.kind === 'absent' || p.pool?.kind === 'not-a-pool') return 'its pool could not be confirmed on chain';
   return null;
 }
@@ -329,8 +329,8 @@ function PositionsList({
         <details data-testid="lp-positions-set-aside" className="rounded-lg" style={{ border: '1px solid rgba(255,255,255,0.08)' }}>
           <LpSummary>{plural(aside.length, 'other pool share', 'other pool shares')}, set aside</LpSummary>
           <p className="px-3 text-white/70">
-            Set aside without their names: tokens this site does not open or add to pools for, pools that are not paired with{' '}
-            {QUOTE_COINS_OR}, or pools we could not confirm.
+            Set aside without their names: tokens this site does not open or add to pools for, pools priced in a coin this site never
+            prices a pool in, or pools we could not confirm.
           </p>
           <ul className="space-y-3 p-3">
             {aside.map((p) => (
@@ -487,7 +487,7 @@ function PositionRow({
         <>
           <Row label="Pool" value={pool.address} />
           <Row label="Its two tokens" value={`${pool.token0Mint} and ${pool.token1Mint}`} />
-          <Notice>Neither side of this pool is {QUOTE_COINS_OR}. This site does not show those pools, so nothing about it is checked here.</Notice>
+          <Notice>This pool is priced in a coin this site never prices a pool in (one that keeps back part of every transfer, say). This site does not show those pools, so nothing about it is checked here.</Notice>
         </>
       )}
       {pool?.kind === 'absent' && (
@@ -1076,7 +1076,7 @@ function RemoveBlock({
       );
       break;
     case 'other-pair':
-      line = <Notice>Neither side of this pool is {QUOTE_COINS_OR}. This site cannot build a withdrawal for it. The pool program still lets you withdraw.</Notice>;
+      line = <Notice>This pool is priced in a coin this site never prices a pool in, so it cannot build a withdrawal for it. The pool program still lets you withdraw.</Notice>;
       break;
     case 'unplaced':
       line = <FindOnChain readers={readers} p={p} disabled={blockedByOther} onPlaced={onReadAgain} />;

@@ -5,9 +5,10 @@ import { isCreatedPool, type FeeTierRead, type PoolSearchRead, type PoolView } f
 import type { OutsidePrice } from '../../../lib/solana/lp/outsidePrice';
 import { MIN_HISTORY_TEXT } from '../../../lib/solana/lp/ownPrice';
 import type { TokenSafety } from '../../../lib/solana/lp/tokenSafety';
+import type { PairChoice } from '../../../lib/solana/lp/outsideCoin';
 import { tradeCostText } from '../../../lib/solana/lp/format';
 import { CREATOR_FEE_SWITCH } from '../../../lib/solana/cpswap/venue';
-import { QUOTE_COINS_OR, orList, quoteCoin, searchedCoinsOr, type QuoteCoin } from '../../../lib/solana/lp/quotes';
+import { orList, quoteCoin, searchedCoinsOr, type QuoteCoin } from '../../../lib/solana/lp/quotes';
 import { Notice } from '../curve/ui';
 import { CARD, CARD_STYLE, SHADOW } from '../curve/uiFormat';
 import { CardArt } from '../../ui/CardArt';
@@ -20,7 +21,7 @@ import { coinAbout, solAbout } from './panelKit';
 import { useLpWrites, type LpWrites } from './useLpWrites';
 import { bringIntoView } from '../../../lib/bringIntoView';
 
-const NATIVE_2022_LINE = `This is SOL under the newer token program. Pools here pair a token with ${QUOTE_COINS_OR}.`;
+const NATIVE_2022_LINE = 'This is SOL under the newer token program. To pair a coin with SOL, look up that coin and pick SOL.';
 
 const solFee = (lamports: bigint) => formatSol(lamports, 9);
 
@@ -96,6 +97,10 @@ export function CreatePoolCard(p: {
   openNow?: number;
   /** Told when this card acts on a wish, so the finder spends it. */
   onActed?: (n: number) => void;
+  /** The coin the address asks to pair with (`?pair=`), as read, and where its pool opens (outsideCoin.ts `choosePair`). */
+  pairChoice?: { mint: string; choice: PairChoice } | null;
+  /** The form's Another coin: the coin to pair with, written to the address and read with the next lookup. */
+  onPair?: (m: string | null) => void;
 }) {
   const writes = useLpWrites();
   if (!writes) return null;
@@ -116,6 +121,8 @@ function CreateCard({
   refreshing = false,
   openNow = 0,
   onActed,
+  pairChoice = null,
+  onPair,
   writes,
 }: Parameters<typeof CreatePoolCard>[0] & { writes: LpWrites }) {
   const headingId = useId();
@@ -152,7 +159,8 @@ function CreateCard({
   // One answer per coin the token can be paired with. A pool to add to is said beside an
   // offer only: a stopped card has its own line, and names no pool to add to.
   // Worked out on every render, not kept: what this tab opened can change between two reads.
-  const pairs = pairFacts({ tokenMint: mint, gate: writes.gate, search, healths, openedHere: isCreatedPool, advise: offer === 'offer' });
+  const extra = pairChoice?.choice.kind === 'here' && pairChoice.choice.coin.outside ? pairChoice.choice.coin : null;
+  const pairs = pairFacts({ tokenMint: mint, gate: writes.gate, search, healths, openedHere: isCreatedPool, advise: offer === 'offer', extra });
   // The pools the card points to, one per coin at most, SOL's first.
   const pointers = pairs.flatMap((x) => (x.advice.kind === 'none' ? [] : [{ coin: x.coin, kind: x.advice.kind, pool: x.advice.pool }]));
   const answer = answerKey(offer, pairs, facts, outside, search, healths);
@@ -326,6 +334,8 @@ function CreateCard({
             reading={reading}
             onClose={writes.close}
             onReread={onReread}
+            pairChoice={pairChoice}
+            onPair={onPair}
           />
         )}
       </div>

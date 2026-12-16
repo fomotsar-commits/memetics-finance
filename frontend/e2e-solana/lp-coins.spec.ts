@@ -318,11 +318,11 @@ test.describe('a BAYLA/USDC pool (chromium only)', () => {
     await expect(ui.lp.create.card(p)).toContainText('No SOL or USDC pool for this token yet. You can open the first one on the public fee tier (read just now):');
     // Its pools with the island coins ranked below it are found from their side, and the
     // sentence says so.
-    await expect(ui.lp.noPools(p)).toHaveText('No pools pairing this token with SOL or USDC found. To find or open a pool of BAYLA with BOBO, SOY, BRAINLET or RIZZ, look up that coin and pair it with BAYLA.');
+    await expect(ui.lp.noPools(p)).toHaveText('No pools pairing this token with SOL or USDC found. To find or open a pool of BAYLA with BOBO, SOY, BRAINLET, RIZZ or any other coin, look up that coin and pair it with BAYLA.');
 
     const panel = await openCreateForm(p, USDC_COIN);
-    // BAYLA is priced in the coins that outrank it: SOL and USDC, never itself.
-    await expect(ui.lp.create.pair(p).getByRole('radio')).toHaveCount(2);
+    // BAYLA is priced in the coins that outrank it: SOL and USDC, never itself. Then Another coin.
+    await expect(ui.lp.create.pair(p).getByRole('radio')).toHaveCount(3);
     await expect(ui.lp.create.pairWith(p, 'BAYLA')).toHaveCount(0);
     await expect(panel.getByTestId('lp-coin-risk')).toContainText(USDC_RISK);
     await expect(panel.getByTestId('lp-create-first')).toHaveText('No pool pairs this token with USDC yet. Yours would be the first.');
@@ -664,8 +664,8 @@ test.describe('one opening each (chromium only)', () => {
     await openPools(p, T.t5);
     await connect(p);
     const panel = await openCreateForm(p, BAYLA_COIN);
-    // An ordinary token can be paired with all seven.
-    await expect(ui.lp.create.pair(p).getByRole('radio')).toHaveCount(7);
+    // An ordinary token can be paired with all seven, then Another coin.
+    await expect(ui.lp.create.pair(p).getByRole('radio')).toHaveCount(8);
     const market = marketIn(BAYLA_COIN, { solPerToken: FAIR, decimals: DEC }, COIN_SOL_PRICE.BAYLA);
     await expect(ui.lp.create.market(p)).toContainText(`1 token = ${formatSolPrice(market)} BAYLA.`, { timeout: 60_000 });
     await expect(panel.getByTestId('lp-create-first')).toHaveText('No pool pairs this token with BAYLA yet. Yours would be the first.');

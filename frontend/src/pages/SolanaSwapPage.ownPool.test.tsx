@@ -46,7 +46,7 @@ const ownQuote = (out: bigint) => ({
 });
 const ownCandidate = (out: bigint) => ({
   venue: 'own-pool', outAmount: out, label: 'venue pool', poolAddress: POOL, priceImpact: 0.004,
-  view: { address: POOL, config: TIER1_CONFIG, snapshot: { pool: { enableCreatorFee: false } } }, quote: ownQuote(out),
+  view: { address: POOL, config: TIER1_CONFIG, snapshot: { pool: { enableCreatorFee: false } }, quote: SOL_QUOTE }, quote: ownQuote(out),
 });
 // Two real serialized v0 transactions that differ in one data byte: Jupiter's fee build
 // and its no-fee rebuild (see SolanaSwapPage.feeRetry.test.tsx).
@@ -353,6 +353,8 @@ describe('our own pool pays more: the trade goes there', () => {
     expect([args.inputMint.toBase58(), args.outputMint.toBase58()]).toEqual([SOL_MINT, BAYLA_MINT]);
     expect(args).toMatchObject({ amountIn: 100_000_000n, slippageBps: 50n, aggregator: { kind: 'quoted', out: 1_000_000n, when: 'now' } });
     expect(args.owner.equals(USER)).toBe(true);
+    // A listed coin is looked up by the builder itself: no coin is handed over.
+    expect(args).not.toHaveProperty('shownCoin');
 
     // The press on the review is the one that asks the wallet, once.
     fireEvent.click(screen.getByRole('button', { name: 'Sign in wallet' }));
@@ -366,6 +368,21 @@ describe('our own pool pays more: the trade goes there', () => {
     expect(amountBox().value).toBe('');
     // And it is kept where a Jupiter swap is kept.
     expect(getActivity(USER.toBase58())[0]).toMatchObject({ sig: SIG, kind: 'swap', summary: 'Bought ≈1.01 BAYLA with 0.1 SOL, in our own pool' });
+  });
+
+  it('a pool priced in a coin off the list is built for that coin as the page read it (write/venueSwap.ts refuses it otherwise)', async () => {
+    // Owner, 2026-12-15: any token with any token. The coin is read off the pool's own view.
+    const off = { mint: new PublicKey(Uint8Array.from({ length: 32 }, (_, i) => (i === 31 ? 7 : 0))).toBase58(), symbol: 'OFF', decimals: 6, native: false, program: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', risk: null, outside: true };
+    h.quoteVenuePools.mockImplementation(() => {
+      const c = ownCandidate(h.ownOut.value ?? 0n);
+      return { state: 'quoted', candidates: [{ ...c, view: { ...c.view, quote: off } }] };
+    });
+    const buy = await readyToBuy();
+    await waitFor(() => expect(routeLine()).toMatch(/Our pool pays 1% more than Jupiter\./));
+    fireEvent.click(buy);
+    expect(await screen.findByText('Review your swap', {}, { timeout: 20_000 })).toBeInTheDocument();
+    expect(h.prepareVenueSwap).toHaveBeenCalledTimes(1);
+    expect((h.prepareVenueSwap.mock.calls[0]![2] as VenueSwapArgs & { shownCoin?: unknown }).shownCoin).toEqual(off);
   });
 
   it('while the wallet has it, the form stays and the button says whose turn it is', async () => {
