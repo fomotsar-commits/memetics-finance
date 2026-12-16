@@ -32,9 +32,17 @@ which the site's Changelog tab shows:
 
 > {{NOTICE_LINE}}
 
+<!--NOTICE-->
 So the change cannot execute before {{NOTICE_WHEN}}, nor before seven full days after that line
 merged, whichever is later. The page holds member B's approval (the one that starts the 48-hour lock)
 until that lock would end no sooner than then: after that, the chain itself holds the execute.
+<!--/NOTICE-->
+<!--WAIVED-->
+**You waived that notice for this change** ({{WAIVED_AT}}): "{{WAIVED_WORDS}}". So only the vault's
+48-hour lock holds the execute: member B approves now, and the change can execute 48 hours later,
+before the date the line above names. The line stays on the Changelog tab as it went public; the
+island hears of your decision in the next island block.
+<!--/WAIVED-->
 
 Who pays: member A pays about {{MEMBER_A_SOL}} SOL for the proposal's two accounts, plus network
 fees; member B and whoever executes pay only network fees. The vault pays nothing.
@@ -55,8 +63,14 @@ fees; member B and whoever executes pay only network fees. The vault pays nothin
 | Sitting | When | What happens | Who signs |
 |---|---|---|---|
 | 1 | now | start the page; member A proposes and approves | member A |
+<!--NOTICE-->
 | 2 | from {{APPROVE_FROM}} (the page says the exact time) | record the notice; member B approves: the 48 hours start | member B |
 | 3 | 48 hours after member B's approval, and not before {{NOTICE_WHEN}} | record the notice; the execute, then the check | either member |
+<!--/NOTICE-->
+<!--WAIVED-->
+| 2 | now, after sitting 1 | member B approves: the 48 hours start | member B |
+| 3 | 48 hours after member B's approval (the page says the exact time) | the execute, then the check | either member |
+<!--/WAIVED-->
 
 ## The steps
 
@@ -90,6 +104,7 @@ window).
 
 # SITTING 2: APPROVE (member B signs; it starts the 48 hours)
 
+<!--NOTICE-->
 **Step 3. Record the notice.** (Nobody signs.)
 
 ```powershell
@@ -98,13 +113,22 @@ node "{{PACK}}\scripts\5-record-notice.mjs"
 
 You should see `RESULT: the notice is public. The tiers may execute from <TIME>`. That time is no
 sooner than {{NOTICE_WHEN}}.
+<!--/NOTICE-->
+<!--WAIVED-->
+**Step 3. Nothing to record.** You waived the notice, so the page does not ask for it.
+<!--/WAIVED-->
 
 **Step 4. Member B approves.** Start the page as in step 1. Click **Disconnect / switch wallet**,
 switch your wallet to member B (`{{MEMBER_B}}`), and click **Connect a member wallet**.
 
+<!--NOTICE-->
 - If the last line says `#N waits for your approval from <TIME>`, it is too early: the lock would end
   before the notice does. Come back after that time and do steps 3 and 4 again.
 - Otherwise the last line says
+<!--/NOTICE-->
+<!--WAIVED-->
+- A line says `the owner waived the seven days' notice for this change on ...`, and the last line says
+<!--/WAIVED-->
   `#N is this page's proposal, waiting for your approval. Yours is the last one needed: it starts the 48-hour time lock`.
 
 Read the button: **Approve proposal #N**. N must be the number you wrote down. Click it, check your
@@ -116,11 +140,21 @@ You should see: `Done: you approved proposal #N.` Then the page says
 
 # SITTING 3: THE EXECUTE (from the time you wrote down)
 
+<!--NOTICE-->
 **Step 5. Record the notice again.** As in step 3: the page wants a check under an hour old.
+<!--/NOTICE-->
+<!--WAIVED-->
+**Step 5. Nothing to record.** As in step 3.
+<!--/WAIVED-->
 
 **Step 6. Execute.** Start the page as in step 1 and connect either member. The last lines say
 `approved at <TIME>; the time lock was over at <TIME>` and
+<!--NOTICE-->
 `the fee notice has been public for 7 days, and the date it names ({{NOTICE_WHEN}}) has passed`, and the
+<!--/NOTICE-->
+<!--WAIVED-->
+`the owner waived the seven days' notice for this change on ... : the lock was the only wait`, and the
+<!--/WAIVED-->
 button reads **EXECUTE proposal #N**. Read N, click it, and approve in your wallet.
 
 Before your wallet opens, the page asks the network to work the execute out without sending it, and
@@ -164,6 +198,14 @@ restarting it there is yours.
   or added. Do not go on: ask a session.
 - **A line says `NOT KNOWN` or `UNREAD`.** Something did not answer. That is not a pass and not a
   fault. Check again later.
+- **After you sign, the log says `UNKNOWN: sent N times, and its time ran out with no answer`.** The
+  page sent your signed transaction through two networks until its blockhash ran out (about 30
+  seconds), and no answer came. Nothing landed unless the chain shows it: wait a minute, then click
+  **Check again**. If the checks still say the proposal is not there, signing again is safe: an old
+  signed copy can never land once its time ran out.
+- **The log says `NOT SENT: the transaction's time ran out while your wallet was signing it`.** The
+  wallet window stayed open past the transaction's ~30 seconds. Nothing was sent or spent: check
+  again, then sign again, and approve in the wallet within a few seconds.
 - **Anything else.** Stop, and paste what you see to a session.
 
 ## What the rehearsal covered, and what it could not

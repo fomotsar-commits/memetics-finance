@@ -114,12 +114,12 @@ function search(views: PoolView[], o: { mint?: string; taken?: string[]; truncat
     kind: 'ok',
     search: {
       mint,
-      known: { launchPool: key().toBase58(), standard: coins.map((q) => ({ index: 1, config: TIER1_ADDRESS.toBase58(), address: STANDARD[q.symbol], quote: q.mint })) },
+      known: { launchPool: key().toBase58(), standard: coins.map((q) => ({ index: 1, config: TIER1_ADDRESS.toBase58(), address: STANDARD[q.symbol as QuoteSymbol], quote: q.mint })) },
       index: { kind: 'ok', pools: views.map((v) => v.address), truncated: o.truncated === true },
       pools: views.map((v) => ({ kind: 'pool' as const, view: v })),
       otherPairs: 0,
       launchTierPools: [],
-      knownState: Object.fromEntries(coins.map((q) => [STANDARD[q.symbol], o.taken?.includes(q.symbol) ? ('pool' as const) : ('absent' as const)])),
+      knownState: Object.fromEntries(coins.map((q) => [STANDARD[q.symbol as QuoteSymbol], o.taken?.includes(q.symbol as QuoteSymbol) ? ('pool' as const) : ('absent' as const)])),
       chainNow: 1_000n,
     },
   };
