@@ -819,9 +819,26 @@ accounts: about 2,150 compute units at a fair price, 3,100 on a stale pool, 4,30
 program; 13-16 with the rule off and 28-31 for the free keeper.
 
 **What it is NOT.** It does not judge the reference: a pool follows whatever outside pool the
-admin names, so the reference must be the coin's deepest outside pool. A fake price held across
-several windows by someone who gets the outside pool's fees back (PumpSwap's coin creator) can
-pay at 10% stale on a thin pool; the report names the settings that close it.
+admin names, so the reference must be the coin's deepest outside pool. Its known limits (the
+independent review of 2026-12-16):
+
+- **It can halt a pool.** If the reference cannot be read (emptied on one side, closed, or its
+  account resized by its own program) every swap but the keeper's is refused, and as the
+  reference's liquidity leaves, the limit falls with it. Only the admin clears a reference, so
+  this waits on a vault proposal. Nothing switches the rule off on its own, by design: a switch a
+  swap could trip would be tripped inside an attacker's bundle.
+- **One fake, one window per leader group.** Windows are whole 4-slot groups, so a producer's
+  group never straddles two; a producer given consecutive groups can hold a fake through each of
+  them. A fake held across several windows by someone who gets the outside pool's fees back
+  (PumpSwap's coin creator) can pay at 10% stale on a thin pool; the report has the table.
+- **One reference, one pool.** Each pool counts its own window. Two pools naming the same outside
+  pool would let one fake through twice: name a reference for one pool only, or split the ceiling.
+- **A window can be used up on purpose.** Flow counts both ways, so a round trip of half the limit
+  each way fills a window, for about the pool fee on the limit (paid to its liquidity providers).
+  The limit is the one place the rule refuses an instant swap.
+- **The safety settings are the admin's word.** The outside fee must not exceed what a faker
+  really pays there, and the depth ceiling must not exceed the reference's lasting depth; the
+  program checks only their ranges.
 
 **How it was proved, 2026-12-16** (Solana 2.3.0, Anchor 0.32.1, SBPF v3, platform-tools v1.54).
 
