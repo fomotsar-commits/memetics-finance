@@ -38,6 +38,13 @@ describe("the rule", () => {
     expect(open(`CREATE POLICY w ON t FOR INSERT TO authenticated WITH CHECK (true);`)).toHaveLength(1);
   });
 
+  it("reports a rule that checks only that the caller is signed in: an email sign-up has no wallet", () => {
+    expect(
+      open(`CREATE POLICY s ON t FOR INSERT WITH CHECK ((current_setting('request.jwt.claims', true)::json->>'role') = 'authenticated');`),
+    ).toHaveLength(1);
+    expect(open(`CREATE POLICY s2 ON t FOR INSERT TO authenticated WITH CHECK (auth.jwt() ->> 'role' = 'authenticated');`)).toHaveLength(1);
+  });
+
   it("passes a write tied to the signed-in wallet", () => {
     expect(
       open(`CREATE POLICY "Verified can insert" ON public.messages FOR INSERT WITH CHECK (
@@ -82,8 +89,8 @@ describe("the migrations in this repo", () => {
   it("leave no table writable by anybody", () => {
     expect(
       openWritePolicies(tree()),
-      "a migration leaves a PERMISSIVE write policy for public/anon/authenticated that never reads the caller " +
-        "(request.jwt.claims, auth.uid(), auth.jwt()): tie it to the wallet, or give it to service_role",
+      "a migration leaves a PERMISSIVE write policy for public/anon/authenticated that never reads the caller's " +
+        "wallet claim: tie it to the wallet, or give it to service_role",
     ).toEqual([]);
   });
 

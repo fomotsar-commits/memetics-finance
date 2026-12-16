@@ -2,8 +2,7 @@
 //
 // Replays CREATE POLICY / DROP POLICY across the migration files in filename order and
 // returns every surviving PERMISSIVE INSERT/UPDATE/DELETE/ALL policy for public, anon or
-// authenticated whose expressions never read the caller (request.jwt.claims, auth.uid(),
-// auth.jwt()). `authenticated` counts as anybody: anyone can sign in with a wallet.
+// authenticated whose expressions never read the caller's wallet claim (or auth.uid()). `authenticated` counts as anybody: anyone can sign in with a wallet.
 //
 // It is the repo half of the rule public.audit_open_writes() (037) applies to the live
 // catalogue. The live half is the one that matters for drift (the chat hole closed by 036
@@ -13,7 +12,10 @@
 
 const WRITE_COMMANDS = new Set(["INSERT", "UPDATE", "DELETE", "ALL"]);
 const CLIENT_ROLES = new Set(["public", "anon", "authenticated"]);
-const READS_CALLER = /request\.jwt\.claims|auth\.uid\(\)|auth\.jwt\(\)/i;
+// Tied to the caller = reads the token's WALLET claim (or Supabase's own per-user id). A rule that
+// reads only the token's role passes anyone who signs up: Supabase email sign-up mints an
+// `authenticated` token with no wallet in it.
+const READS_CALLER = /(request\.jwt\.claims|auth\.jwt\(\))[\s\S]*'wallet'|auth\.uid\(\)/i;
 
 /**
  * The statements of one SQL file, without comments or dollar-quoted bodies (function and

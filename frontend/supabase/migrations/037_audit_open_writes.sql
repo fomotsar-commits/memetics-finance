@@ -15,8 +15,10 @@
 --      INSERT, UPDATE or DELETE: the grant alone is then the whole rule.
 --   2. A PERMISSIVE INSERT/UPDATE/DELETE/ALL policy for public, anon or authenticated,
 --      on a table where such a role holds that verb, whose expressions never read the
---      caller (request.jwt.claims, auth.uid(), auth.jwt()). `authenticated` counts as
---      anybody: anyone can sign in with a wallet. A policy whose every expression is
+--      caller's WALLET claim (request.jwt.claims / auth.jwt() ->> 'wallet'), nor auth.uid().
+--      `authenticated` counts as anybody, and a rule that reads only the token's role
+--      counts as open: Supabase email sign-up (on as of 2026-12-16) mints an
+--      `authenticated` token with no wallet in it. A policy whose every expression is
 --      `false` (e.g. messages' "No direct updates") is a refusal and is not reported.
 --   It reports, it changes nothing. SECURITY INVOKER: it reads only the catalogue,
 --   which every role may read, so it needs no elevated rights.
@@ -72,7 +74,7 @@ AS $$
           AND (p.cmd = 'ALL' OR w.verb = p.cmd)
           AND (p.roles && ARRAY['public']::name[] OR w.role = ANY (p.roles::text[]))
      )
-     AND NOT ((coalesce(p.with_check, '') || ' ' || coalesce(p.qual, '')) ~* '(request\.jwt\.claims|auth\.uid\(\)|auth\.jwt\(\))')
+     AND NOT ((coalesce(p.with_check, '') || ' ' || coalesce(p.qual, '')) ~* '((request\.jwt\.claims|auth\.jwt\(\)).*''wallet''|auth\.uid\(\))')
      AND NOT (coalesce(btrim(p.qual), 'false') = 'false' AND coalesce(btrim(p.with_check), 'false') = 'false'
               AND (p.qual IS NOT NULL OR p.with_check IS NOT NULL))
    ORDER BY 1, 2;
