@@ -9,6 +9,9 @@ import { bumpUsageCount, usageCountShapeOk } from "../_lib/usageCount.js";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...p) => readFileSync(join(FRONTEND, ...p), "utf8");
+/** Every role a GRANT in this SQL names, comment lines skipped. */
+const grantees = (sql) =>
+  [...sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").matchAll(/\bGRANT\b[^;]*?\bTO\b([^;]*);/gi)].map((m) => m[1]).join(",");
 const CONF = { supabaseUrl: "https://example.supabase.co", serviceKey: "service-key" };
 const SOLANA_WALLET = "8SxYtKrtPZoEwtgpkXmn7TrS7VGa1qSiGPHnYjfFWQuv";
 const EVM_WALLET = `0x${"ab".repeat(20)}`;
@@ -40,7 +43,8 @@ describe("what a total may be named", () => {
     expect(src).toContain(`const KEY = /${checkKey}/;`);
     expect(sql).toMatch(/REVOKE ALL ON usage_counts FROM anon, authenticated;/);
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.bump_usage_count\(text, text\) FROM PUBLIC, anon, authenticated;/);
-    expect(sql).not.toMatch(/GRANT [^;]* TO (anon|authenticated)/);
+    expect(grantees(sql)).toMatch(/service_role/);
+    expect(grantees(sql)).not.toMatch(/\b(anon|authenticated|public)\b/i);
   });
 });
 
@@ -96,6 +100,6 @@ describe("migration 038: one row per event id, the server's time", () => {
   it("moves earlier rows once, and deletes nothing", () => {
     expect(sql).toMatch(/SET client_occurred_at = occurred_at,\s+occurred_at = received_at\s+WHERE client_occurred_at IS NULL;/);
     expect(sql).not.toMatch(/^\s*DELETE\b/im);
-    expect(sql).not.toMatch(/GRANT [^;]* TO (anon|authenticated)/);
+    expect(grantees(sql)).not.toMatch(/\b(anon|authenticated|public)\b/i);
   });
 });
