@@ -10,7 +10,7 @@ import { edgePercent } from '../../../lib/solana/route';
 import { perMillionPercent } from '../../../lib/solana/clmm/feeText';
 import type { FeeSplitView, NotSent, PreparedTx, SolanaCluster, TokenRole, TxKind, TxOutcome, TxSigner, TxSummary, TxViewApi } from './ports';
 import { reviewLines } from './reviewLines';
-import { RangeCreateRows, RangeRows } from './RangeRows';
+import { PairedWithRow, RangeCreateRows, RangeRows } from './RangeRows';
 import { rewardCoin, siteCoin } from '../range/rangeText';
 import { tokenTicker } from '../../../lib/solana/lp/identity';
 import { rangeVenueEarns, type RangeVenueEarns } from '../../../lib/solana/clmm/venueEarns';
@@ -482,7 +482,7 @@ function LpDepositRows({ summary: s }: { summary: Extract<TxSummary, { kind: 'lp
     <>
       <LpPoolRows summary={s} />
       <Row label="Fee tier" value={<FeeTierValue config={s.config} enableCreatorFee={s.enableCreatorFee} />} mono={false} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       <Row label="You put in about" value={`${coinAbout(s.quoted.quote, q)} and ${tok(s.quoted.token)} tokens`} mono={false} />
       <Row label="At most" value={`${coinExact(s.max.quote, q)} and ${unitsExact(s.max.token, s.tokenDecimals)} tokens${limited}`} mono={false} />
       {s.transferFee && (
@@ -561,7 +561,7 @@ function LpWithdrawRows({ summary: s }: { summary: Extract<TxSummary, { kind: 'l
   return (
     <>
       <LpPoolRows summary={s} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       <Row label="Pool shares you give back" value={`${shares(s.lpAmount)}${ofYours ? ` (${ofYours} of yours)` : ''}`} mono={false} />
       {s.claim && <Notice>Just enough of your shares to pay out the fees they earned. The rest stay in the pool.</Notice>}
       {s.all && <Notice>This is all of your share in this pool.</Notice>}
@@ -652,7 +652,7 @@ function LpCreateRows({ summary: s }: { summary: Extract<TxSummary, { kind: 'lp-
         mono={false}
       />
       <Row label="Token (mint)" value={s.tokenMint.toBase58()} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       {/* Opened with cp-swap's `initialize`, which switches the new pool's creator fee off. */}
       <Row label="Fee tier" value={<FeeTierValue config={s.config} enableCreatorFee={CREATOR_FEE_SWITCH.publicOpen} />} mono={false} />
       {/* Sentences break only between words (mono={false}); only an address row breaks anywhere. */}
@@ -778,7 +778,7 @@ function VenueSwapRows({ summary: s }: { summary: Extract<TxSummary, { kind: 've
       <Row label="Pool" value={s.pool.toBase58()} />
       <Row label="Pool kind" value={poolKindText(s)} mono={false} />
       <Row label="Token (mint)" value={s.tokenMint.toBase58()} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       <Row label="You pay" value={pay(s.amountIn, true)} />
       <Row label="You receive (quoted)" value={get(s.quoted.outAmount)} />
       <Row label="You receive at least" value={get(s.minimumAmountOut, true)} />
@@ -845,7 +845,7 @@ function SplitSwapRows({ summary: s }: { summary: Extract<TxSummary, { kind: 'sp
     <>
       <Row label="Route" value={`Split: ${splitShares(o.amountIn, a.amountIn)[0]} in our pool, ${splitShares(o.amountIn, a.amountIn)[1]} through ${a.label}`} mono={false} />
       <Row label="Token (mint)" value={o.tokenMint.toBase58()} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       <Row label="You pay" value={pay(amountIn, true)} />
       <Row label="You receive (quoted)" value={get(quoted)} />
       <Row label="You receive at least" value={get(o.minimumAmountOut + a.minimumAmountOut, true)} />
@@ -910,7 +910,7 @@ function RangeSwapRows({ summary: s }: { summary: Extract<TxSummary, { kind: 'ra
     <>
       <Row label="Range pool" value={l.pool.toBase58()} />
       <Row label="Token (mint)" value={l.tokenMint.toBase58()} />
-      <Row label="Paired with" value={q.symbol} mono={false} />
+      <PairedWithRow coin={q} />
       <Row label="You pay" value={pay(s.amountIn, true)} />
       <Row label="You receive (quoted)" value={get(s.quotedOut)} />
       <Row label="You receive at least" value={get(s.minimumAmountOut, true)} />
