@@ -262,6 +262,8 @@ function RemoveInner({
       pool: new PublicKey(view.address),
       tokenMint: new PublicKey(view.tokenMint),
       quoteMint: new PublicKey(view.quote.mint),
+      // A coin off the list is built only as this page read it (write/liquidity.ts). A listed coin is looked up there.
+      ...(view.quote.outside ? { shownCoin: view.quote } : {}),
       lpAccount: new PublicKey(position.lpAccount),
       slippageBps,
     };

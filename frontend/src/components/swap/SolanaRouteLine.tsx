@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { edgePercent } from '../../lib/solana/route';
-import { QUOTE_COINS_OR } from '../../lib/solana/lp/quotes';
 import { splitShares } from '../../lib/solana/swap/split';
 import type { SplitOffer } from '../../lib/solana/swap/splitRoute';
 import type { SolanaRoute } from './useSolanaRoute';
@@ -47,7 +46,7 @@ export function SolanaRouteLine({ route, ownUnavailable = null, aggregatorFail =
       }
       const ours = own === 'error' ? 'Our pool could not be quoted this time'
         : own === 'unquotable' ? 'Our pool for this pair cannot be traded right now'
-        : own === 'not-searched' ? `Our pools pair a token with ${QUOTE_COINS_OR}, so there is none for this pair`
+        : own === 'not-searched' ? 'Neither of these coins can price a pool of ours, so there is none for this pair'
         : 'We have no pool for this pair';
       return <RouteShell><span className="text-white/80">{ours}, and {agg}.</span></RouteShell>;
     }
@@ -109,7 +108,7 @@ export function SolanaRouteLine({ route, ownUnavailable = null, aggregatorFail =
     if (own === 'pending') reason = `${to} Checking our pools…`;
     else if (own === 'error') reason = `${to} Our pool could not be quoted this time.`;
     else if (own === 'unquotable') reason = `${to} Our pool for this pair cannot be traded right now.`;
-    else if (own === 'not-searched') reason = `${to} Our pools pair a token with ${QUOTE_COINS_OR}, so there is none for this pair.`;
+    else if (own === 'not-searched') reason = `${to} Neither of these coins can price a pool of ours, so there is none for this pair.`;
   }
 
   return (

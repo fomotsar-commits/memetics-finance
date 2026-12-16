@@ -77,12 +77,12 @@ function noPools(): PoolSearchRead {
     kind: 'ok',
     search: {
       mint: M,
-      known: { launchPool: key().toBase58(), standard: coins.map((q) => ({ index: 1, config: TIER1_ADDRESS.toBase58(), address: STANDARD[q.symbol], quote: q.mint })) },
+      known: { launchPool: key().toBase58(), standard: coins.map((q) => ({ index: 1, config: TIER1_ADDRESS.toBase58(), address: STANDARD[q.symbol as QuoteSymbol], quote: q.mint })) },
       index: { kind: 'ok', pools: [], truncated: false },
       pools: [],
       otherPairs: 0,
       launchTierPools: [],
-      knownState: Object.fromEntries(coins.map((q) => [STANDARD[q.symbol], 'absent' as const])),
+      knownState: Object.fromEntries(coins.map((q) => [STANDARD[q.symbol as QuoteSymbol], 'absent' as const])),
       chainNow: 1_000n,
     },
   };
