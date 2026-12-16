@@ -3,6 +3,7 @@
 // in two styles, `/launch` from two pages, and the home page, the island rooms and the Add
 // or Buy sheet sent none: the rooms are where the swaps had moved.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
@@ -43,10 +44,13 @@ describe('a page is named by the shape of its address', () => {
   });
 });
 
-let go: NavigateFunction = () => undefined;
+const nav: { go: NavigateFunction } = { go: () => undefined };
 function Views() {
   usePageViews();
-  go = useNavigate();
+  const go = useNavigate();
+  useEffect(() => {
+    nav.go = go;
+  }, [go]);
   return null;
 }
 
@@ -73,7 +77,7 @@ describe('every page view is sent from the layout', () => {
     app('/');
     expect(sent()).toEqual([]);
     settle();
-    act(() => go('/bayla'));
+    act(() => nav.go('/bayla'));
     settle();
     expect(sent()).toEqual(['/', '/bayla']);
   });
@@ -81,9 +85,9 @@ describe('every page view is sent from the layout', () => {
   it('opening the Add or Buy sheet counts it; closing it is no new visit to the page under it', () => {
     app('/bayla');
     settle();
-    act(() => go('/bayla?sheet=buy&coin=bayla'));
+    act(() => nav.go('/bayla?sheet=buy&coin=bayla'));
     settle();
-    act(() => go('/bayla'));
+    act(() => nav.go('/bayla'));
     settle();
     expect(sent()).toEqual(['/bayla', '/bayla?sheet=buy']);
   });
@@ -103,7 +107,7 @@ describe('every page view is sent from the layout', () => {
   it('a change of query that is not the sheet counts nothing', () => {
     app('/swap');
     settle();
-    act(() => go('/swap?in=So11111111111111111111111111111111111111112'));
+    act(() => nav.go('/swap?in=So11111111111111111111111111111111111111112'));
     settle();
     expect(sent()).toEqual(['/swap']);
   });
