@@ -56,7 +56,7 @@ const VENUE_VOICE_DEBT: Record<string, number> = {
   '/community': 0,
   // The primer's three paragraphs. The table and the risk line that carried the other two are gone.
   '/liquidity': 3,
-  '/privacy': 7,
+  '/privacy': 6,
   '/trust': 5,
   '/pools': 0,
   '/nft-finance': 5,

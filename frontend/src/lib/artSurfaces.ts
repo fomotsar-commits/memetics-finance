@@ -996,6 +996,7 @@ export const SURFACES: Surface[] = [
 
   // Legal · Privacy
   { group: 'Legal · Privacy', pageId: 'privacy', idx: 1, label: 'Error reports change notice' },
+  { group: 'Legal · Privacy', pageId: 'privacy', idx: 2, label: 'Solana liquidity-add count notice' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 0, label: 'Privacy section card 1' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 1, label: 'Privacy section card 2' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 2, label: 'Privacy section card 3' },
