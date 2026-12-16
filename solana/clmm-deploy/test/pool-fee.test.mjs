@@ -150,6 +150,13 @@ test('every setting already at 0.5%: done; only some of them: stop', () => {
   other.poolTiers[1] = { ...other.poolTiers[1], state: 'wrong', got: poolRead(POOL_TIERS[1], { tradeFeeRate: 5_000, protocolFeeRate: 200_000 }) };
   assert.match(stops(decidePoolFee(cfg, state({ settings: other }))), /standard-pool fee setting 1 reads other values/);
   assert.equal(changeStates(cfg, other)[2].state, 'other');
+  // At 0.5% but with the venue's share pointed elsewhere, or a padding byte set: never "done".
+  for (const over of [{ protocolOwner: A }, { fundOwner: A }, { paddingZero: false }]) {
+    const moved = after();
+    moved.poolTiers[1] = { ...moved.poolTiers[1], got: poolRead(POOL_TIERS[1], { tradeFeeRate: 5_000, ...over }) };
+    assert.equal(changeStates(cfg, moved)[2].state, 'other', JSON.stringify(over));
+    assert.equal(decidePoolFee(cfg, state({ settings: moved })).action, null);
+  }
 });
 
 test('a live proposal made outside the page that touches a pool program stops it; two of ours stop it', () => {

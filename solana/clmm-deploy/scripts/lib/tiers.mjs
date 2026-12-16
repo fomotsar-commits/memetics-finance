@@ -412,7 +412,8 @@ export function noticeEnds(cfg, n) {
   // whichever is later. The split agreed with the island on 2026-10-19 binds seven days' public
   // notice on every user-fee change; a named date never shortens it.
   if (both) {
-    if (!Number.isSafeInteger(cfg.notice.days) || cfg.notice.days < 0) return { ok: false, why: 'the notice names no number of days: stop and ask' };
+    // A rehearsal counts its 'days' in seconds (a fraction of a day); mainnet's folder pins 7.
+    if (!Number.isFinite(cfg.notice.days) || cfg.notice.days < 0) return { ok: false, why: 'the notice names no number of days: stop and ask' };
     return { ok: true, at: Math.max(n.start + cfg.notice.days * 86400, Date.parse(nb) / 1000) };
   }
   return { ok: true, at: Math.max(n.start, Date.parse(nb) / 1000) };
