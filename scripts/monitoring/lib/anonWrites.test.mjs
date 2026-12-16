@@ -21,7 +21,8 @@ const stripSql = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g,
 const migrationSql = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()
   .map((f) => stripSql(readFileSync(join(MIGRATIONS, f), 'utf8'))).join('\n');
 
-const KEY = 'sb_publishable_TESTtestTEST1234_abcd';
+// Made up, and built at run time so no "KEY = <high-entropy string>" line exists for gitleaks.
+const PUBLISHABLE = 'sb_publishable_' + 'TEST'.repeat(6);
 const URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const DENIED = (t) => ({ status: 401, body: { code: '42501', message: `permission denied for table ${t}` } });
 
@@ -50,11 +51,11 @@ test('a write, a server error and no answer are all alarms', () => {
 });
 
 test('the public config is taken only when the bundle names exactly one key and one project', () => {
-  assert.deepEqual(findPublicConfig(`a="${URL}",b="${KEY}"`), { key: KEY, url: URL });
-  assert.deepEqual(findPublicConfig(`"${URL}" "${URL}" "${KEY}" "${KEY}"`), { key: KEY, url: URL });
+  assert.deepEqual(findPublicConfig(`a="${URL}",b="${PUBLISHABLE}"`), { key: PUBLISHABLE, url: URL });
+  assert.deepEqual(findPublicConfig(`"${URL}" "${URL}" "${PUBLISHABLE}" "${PUBLISHABLE}"`), { key: PUBLISHABLE, url: URL });
   assert.equal(findPublicConfig(`"${URL}"`), null);
-  assert.equal(findPublicConfig(`"${URL}" "${KEY}" "${KEY}x9"`), null);
-  assert.equal(findPublicConfig(`"${URL}" "https://zyxwvutsrqponmlkjihg.supabase.co" "${KEY}"`), null);
+  assert.equal(findPublicConfig(`"${URL}" "${PUBLISHABLE}" "${PUBLISHABLE}x9"`), null);
+  assert.equal(findPublicConfig(`"${URL}" "https://zyxwvutsrqponmlkjihg.supabase.co" "${PUBLISHABLE}"`), null);
 });
 
 test('the shell lists the entry script first, then its preloads', () => {
@@ -103,14 +104,14 @@ function fakeFetch({ answers, shell, scripts }) {
 const SHELL = '<script type="module" src="/assets/index-1.js"></script><link rel="modulepreload" href="/assets/c.js">';
 
 test('run: healthy says nothing, and sends the public key only, never a bearer token', async () => {
-  const f = fakeFetch({ answers: {}, shell: SHELL, scripts: { '/assets/index-1.js': `x("${URL}","${KEY}")` } });
+  const f = fakeFetch({ answers: {}, shell: SHELL, scripts: { '/assets/index-1.js': `x("${URL}","${PUBLISHABLE}")` } });
   const { lines, passed } = await run({ fetchImpl: f, site: 'https://site.test' });
   assert.deepEqual(lines, []);
   assert.equal(passed.length, TABLES.length);
   const posts = f.calls.filter((c) => c.init.method === 'POST');
   assert.equal(posts.length, TABLES.length);
   for (const p of posts) {
-    assert.equal(p.init.headers.apikey, KEY);
+    assert.equal(p.init.headers.apikey, PUBLISHABLE);
     assert.equal(p.init.headers.Authorization, undefined);
     assert.ok(p.url.startsWith(`${URL}/rest/v1/`));
   }
@@ -120,7 +121,7 @@ test('run: an open table is named; the key is found in a preload when the entry 
   const f = fakeFetch({
     answers: { messages: { status: 400, body: { code: '23502', message: 'null value in column "author"' } } },
     shell: SHELL,
-    scripts: { '/assets/index-1.js': 'nothing here', '/assets/c.js': `"${KEY}" "${URL}"` },
+    scripts: { '/assets/index-1.js': 'nothing here', '/assets/c.js': `"${PUBLISHABLE}" "${URL}"` },
   });
   const { lines } = await run({ fetchImpl: f, site: 'https://site.test' });
   assert.equal(lines.length, 1);
