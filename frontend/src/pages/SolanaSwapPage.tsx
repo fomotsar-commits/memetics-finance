@@ -10,7 +10,6 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { momentWanted } from '../hooks/useMomentShare';
 import { askMoment, momentClip } from '../lib/momentShare';
-import { trackPageView } from '../lib/analytics';
 import { ArtImg } from '../components/ArtImg';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { FeatureNotDeployed } from '../components/ui/FeatureNotDeployed';
@@ -1870,12 +1869,18 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
   // The island order was opened: it buys a coin our pool wins in our pool, so it needs the swap code too.
   const [islandWantsOwn, setIslandWantsOwn] = useState(false);
   const wantOwnForIsland = useCallback(() => setIslandWantsOwn(true), []);
+  // A swap in our pools is counted once it lands (write/submit.ts) by the tickers this form showed.
+  const ownCount = useCallback(() => {
+    const t = ownTrade.current;
+    return t ? { names: { [t.payCoin.mint]: t.payCoin.symbol, [t.buyCoin.mint]: t.buyCoin.symbol } } : undefined;
+  }, []);
   const venueSwap = useVenueSwap({
     wanted: route.own === 'quoted' || islandWantsOwn,
     programId: route.venue?.kind === 'live' ? route.venue.programId : null,
     onSettled: onOwnSettled,
     onSent: onOwnSent,
     onResolved: requote,
+    count: ownCount,
   });
   // A swap this tab sent whose receipt was kept and that this page is not waiting on (sent
   // before a reload, or its own wait ran out) is asked of the chain by its own signature: on
@@ -2669,7 +2674,12 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           release: (s) => releaseNote(s, noteScope),
         },
         tx,
-        { words: tradeWords, slippageBps, timeoutMs: SWAP_CONFIRM_TIMEOUT_MS },
+        {
+          words: tradeWords,
+          slippageBps,
+          timeoutMs: SWAP_CONFIRM_TIMEOUT_MS,
+          count: { route: 'jupiter', pay: payToken, buy: buyToken, paid: baseAmount, got: sent.outAmount },
+        },
       );
       if (end.kind === 'not-sent') {
         // Nothing reached the network: the form stands, as the person left it.
@@ -3741,7 +3751,6 @@ const ownSwapOut = (s: TxSummary | undefined): bigint | null => ownSwapView(s)?.
 
 export default function SolanaSwapPage() {
   usePageTitle('Solana Swap', 'Swap Solana tokens on memetics.finance, through our own pools or Jupiter.');
-  useEffect(() => { trackPageView('solana-swap'); }, []);
 
   // The surface is gated on the SWAP being available, not on the venue having
   // somewhere to send a fee — see isSolanaSwapLive(). The branch is kept (rather

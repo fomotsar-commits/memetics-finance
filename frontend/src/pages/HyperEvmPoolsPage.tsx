@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { PoolsSheet } from '../components/pools/PoolsSheet';
 import { CardArt } from '../components/ui/CardArt';
 import { FinePrint } from '../components/ui/FinePrint';
@@ -11,9 +10,6 @@ const HyperEvmPoolsSection = lazy(() => import('../components/hyperevm/HyperEvmP
 /** /hyperevm-pools: our HyperEVM pools on the sheet every network's pools are on. Routed only while HyperEVM is live. */
 export default function HyperEvmPoolsPage() {
   usePageTitle('HyperEVM Pools', 'The venue’s own Uniswap V3 pools on HyperEVM: add liquidity, earn the pool fee, collect.');
-  useEffect(() => {
-    trackPageView('hyperevm-pools');
-  }, []);
   return (
     <PoolsSheet chain="hyperevm" sheetNo="P-03">
       <div data-dwg="slot">
