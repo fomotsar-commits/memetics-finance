@@ -545,6 +545,9 @@ export function IslandBasketSolana(p: {
     };
   });
 
+  const feeShort = isSolanaFeeConfigured()
+    ? `Site fee ${(SOLANA_PLATFORM_FEE_BPS / 100).toFixed(2)}% via Jupiter, to the venue`
+    : 'No site fee';
   const feeLine = isSolanaFeeConfigured()
     ? `Site fee: ${(SOLANA_PLATFORM_FEE_BPS / 100).toFixed(2)}% of each coin bought through Jupiter goes to the venue. A coin bought in our own pool pays its pool fee instead, inside its quote.`
     : 'No site fee is taken here. A coin bought in our own pool pays its pool fee, inside its quote.';
@@ -572,9 +575,9 @@ export function IslandBasketSolana(p: {
   else if (unread) [label, disabled] = ['A price could not be read', true];
 
   const shownNotice = notice
-    ?? (solUsd === null && !frozen && dollars > 0 && !tooSmall && open ? { tone: 'warn' as const, text: 'SOL’s price could not be read yet, so the order cannot be sized. It is asked again every few seconds.', action: { label: 'Try again', onClick: () => setTick((x) => x + 1) } } : null)
-    ?? (unread && !quoting ? { tone: 'warn' as const, text: 'A price could not be read. It is asked again in a moment.', action: { label: 'Try again', onClick: () => setTick((x) => x + 1) } } : null)
-    ?? (tight ? { tone: 'warn' as const, text: `Keep about ${sol(reserve).toFixed(3)} SOL more than this for fees and new coin accounts, or a coin may not go through.` } : null);
+    ?? (solUsd === null && !frozen && dollars > 0 && !tooSmall && open ? { tone: 'warn' as const, short: 'SOL price not read yet', text: 'SOL’s price could not be read yet, so the order cannot be sized. It is asked again every few seconds.', action: { label: 'Try again', onClick: () => setTick((x) => x + 1) } } : null)
+    ?? (unread && !quoting ? { tone: 'warn' as const, short: 'A price not read', text: 'A price could not be read. It is asked again in a moment.', action: { label: 'Try again', onClick: () => setTick((x) => x + 1) } } : null)
+    ?? (tight ? { tone: 'warn' as const, short: `Keep ${sol(reserve).toFixed(3)} SOL more for fees`, text: `Keep about ${sol(reserve).toFixed(3)} SOL more than this for fees and new coin accounts, or a coin may not go through.` } : null);
 
   return (
     <>
@@ -590,6 +593,7 @@ export function IslandBasketSolana(p: {
         summary={summary}
         rows={rows}
         feeLine={feeLine}
+        feeShort={feeShort}
         notice={shownNotice}
         split={{ pcts: split ?? SOL_BASKET.map(() => 100 / all), dollars: coinDollars, even: !split, onPct: basketSplit.setPct, onEven: basketSplit.reset }}
         cta={<BasketCta label={label} disabled={disabled} onClick={() => void buy()} />}
