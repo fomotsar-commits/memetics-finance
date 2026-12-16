@@ -781,6 +781,64 @@ one to deploy once this is merged: built on the operator's machine this source i
 (`4082fcfb…`; CI's deploy artifact is the one that counts). The upgrade pack, its "grow the
 program first" step and its rehearsal must be made again from the new build before any sitting.
 
+### The fair price rule (2026-12-16; off on every tier)
+
+**What it means.** Step 2 of `FAIR-PRICE-PLAN.md`. When an outside pool's price moves, ours lags
+until someone trades it back, and the first bot to arrive takes the gap from our liquidity
+providers. With the rule on, a pool names an outside pool of the same two coins as its price
+reference, and no swap is paid a better price than the reference's at that moment: what the
+curve would have paid over that stays in the pool. The swap still happens at once, at the
+reference's price, so an aggregator's route is never closed for being late; the gap goes to the
+liquidity providers instead of the bot. A second rule caps the flow through the pool in each
+window of a few slots at what faking the reference's price would cost (its fee times its depth),
+so a moved reference cannot drain the pool either.
+
+**The owner's ruling** is still to come: the rule ships off on every tier and on every pool, and
+the swap is upstream's to the unit until the admin turns it on (`update_amm_config` params 10-13)
+and names a pool's reference (`set_price_reference`). The limit refuses a swap that would take a
+window's flow past it (BAYLA/SOL at factor 1: about 0.75 SOL each 4 slots); whether that is
+acceptable beside "aggregators must route" is the owner's call.
+
+| What | Where |
+|---|---|
+| The rule: the reference's price from its own accounts (PumpSwap with its quote adjustment, Raydium AMM v4 less the profit it owes, Raydium CPMM less its fees), the cap on a swap, the window and its limit | `states/fair_price.rs` |
+| The tier's setting, in `AmmConfig.padding` words 0-3: mode (0 off, 1 on for all but the keeper, 2 on for all), band and the limit's factor (millionths), window (4 to 148 slots, whole 4-slot leader groups, aligned to slot 0) | `states/fair_price.rs`, `instructions/admin/update_config.rs` |
+| A pool's reference, in `PoolState.padding` words 2-18: venue, the reference pool and its two vaults, the outside fee, the depth ceiling, the window's start and flow | `states/fair_price.rs`, `instructions/admin/set_price_reference.rs` (admin only) |
+| Both swaps apply it after the curve has run: the exact-input swap pays out at most the reference's price, the exact-output swap takes in at least it; the reference's three accounts come first in the swap's remaining accounts | `instructions/swap_base_input.rs`, `instructions/swap_base_output.rs` |
+| Three errors after the last one: 6021 `FairPriceReferenceMissing`, 6022 `FairPriceReferenceUnreadable`, 6023 `FairPriceLimit` | `error.rs` |
+
+No account grows and no IDL account moves: both settings live in padding the program already
+had. The curve and fee arithmetic is not touched; the rule lowers what the curve pays out (or
+raises what it takes in) after it has run, so fees are charged as before on the swap's own amounts.
+
+**How money moves.** What a swap would have been paid over the reference's price stays in the
+pool's reserves: the liquidity providers' share. No fee, no share and no receiver changes.
+
+**What it costs.** Measured on mainnet's runtime with the real BAYLA/SOL and BIG BRAIN/SOL
+accounts: about 2,150 compute units at a fair price, 3,100 on a stale pool, 4,300 through a
+program; 13-16 with the rule off and 28-31 for the free keeper.
+
+**What it is NOT.** It does not judge the reference: a pool follows whatever outside pool the
+admin names, so the reference must be the coin's deepest outside pool. A fake price held across
+several windows by someone who gets the outside pool's fees back (PumpSwap's coin creator) can
+pay at 10% stale on a thin pool; the report names the settings that close it.
+
+**How it was proved, 2026-12-16** (Solana 2.3.0, Anchor 0.32.1, SBPF v3, platform-tools v1.54).
+
+| run | result |
+|---|---|
+| unit tests (`cargo test --lib`) | 73 of 73 |
+| cargo-mutants over `states/fair_price.rs` and `admin/set_price_reference.rs` | 192 mutants: every one that can change behaviour is caught (5 left cannot) |
+| `fair-price-sim` (LiteSVM, Agave 4.1, the real pools' accounts): rule off = trunk to the byte, keeper and pools with no reference as today, an aggregator's route at a fair price untouched, a stale pool capped, the limit, a wrong reference, admin only, compute units | 9 of 9 |
+| the Jupiter SDK's quote with the rule on, against the build | 72 swaps paid to the unit; refusals identical |
+| the attacker rehearsal against the real PumpSwap and AMM v4 programs | every one-window play loses with the rule on |
+| `node solana/guards/provenance.mjs cp-swap` after the re-pin | upstream plus the reviewed patch: 37 files compared, 15 patched (`admin/mod.rs` and `states/mod.rs` join the list), 2 ours only (`states/fair_price.rs`, `admin/set_price_reference.rs`) |
+
+**What it costs the upgrade waiting for the vault.** This changes the program's bytes: built on
+the operator's machine this source is 696,816 bytes (`37d00b59…`), where trunk without it is
+652,736 (`7c4616cf…`). The upgrade pack, its "grow the program first" step and its rehearsal must
+be made again from the new build before any sitting.
+
 ## How Tegridy earns (no code change for the fee recipient)
 
 The per-swap **protocol fee is config-driven**, not hardcoded:
