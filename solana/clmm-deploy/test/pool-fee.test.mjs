@@ -159,13 +159,46 @@ test('every setting already at 0.5%: done; only some of them: stop', () => {
   }
 });
 
-test('a live proposal made outside the page that touches a pool program stops it; two of ours stop it', () => {
-  const foreign = { index: 41, live: true, ours: false, touches: true, kind: 'vault', proposal: { status: 'Approved', timestamp: 1, approved: [A, B] } };
-  assert.match(stops(decidePoolFee(cfg, state({ proposals: [foreign] }))), /#41 \(Approved\) touches one of the pool programs.*Both members cancel it/);
+test('a live proposal made outside the page that could change a fee setting stops it; two of ours stop it', () => {
+  const foreign = { index: 41, live: true, ours: false, touches: true, writesFee: true, kind: 'vault', proposal: { status: 'Approved', timestamp: 1, approved: [A, B] } };
+  assert.match(stops(decidePoolFee(cfg, state({ proposals: [foreign] }))), /#41 \(Approved\) could change a fee setting.*Both members cancel it/);
+  assert.match(stops(decidePoolFee(cfg, state({ proposals: [{ ...foreign, proposal: { ...foreign.proposal, status: 'Active' } }] }))), /A member rejects it/);
   assert.match(stops(decidePoolFee(cfg, state({ proposals: [{ ...foreign, kind: 'batch' }] }))), /cannot read inside/);
   assert.match(stops(decidePoolFee(cfg, state({ proposals: [ours('Active'), { ...ours('Active'), index: 42 }] }))), /two open fee proposals/);
   // #18 names only the loader: a proposal that does not touch either program is no reason to stop.
-  assert.equal(decidePoolFee(cfg, state({ proposals: [{ ...foreign, index: 18, touches: false }] })).action, 'propose');
+  assert.equal(decidePoolFee(cfg, state({ proposals: [{ ...foreign, index: 18, touches: false, writesFee: false }] })).action, 'propose');
+  // Without the flag (an older reader), naming a program is enough to stop.
+  assert.equal(decidePoolFee(cfg, state({ proposals: [{ ...foreign, writesFee: undefined }] })).action, null);
+});
+
+test('a live proposal that only names a pool program or reads a fee setting (an upgrade, a reward set-up) is noted, never a stop', () => {
+  const upgrade = { index: 40, live: true, ours: false, touches: true, writesFee: false, kind: 'vault', proposal: { status: 'Approved', timestamp: 1, approved: [A, B] } };
+  const d = decidePoolFee(cfg, state({ proposals: [upgrade] }));
+  assert.equal(d.action, 'propose', stops(d));
+  assert.ok(d.lines.some((l) => l.ok && /^proposal #40 \(Approved\) names a pool program or reads a fee setting but cannot change one: it is another pack's/.test(l.w)));
+  assert.ok(!d.lines.some((l) => /rejects it|cancel it/.test(l.w)));
+});
+
+test('writesFee: a fee setting marked writable, or a lookup table, could change a fee; naming a program or reading a setting cannot', () => {
+  const core = makeCore({ web3, cfg });
+  const P = (k) => new web3.PublicKey(k);
+  const ix = (programId, keys) => new web3.TransactionInstruction({ programId: P(programId), keys: keys.map(([k, w]) => ({ pubkey: P(k), isSigner: false, isWritable: w })), data: Buffer.alloc(1) });
+  const vt = (ixs, lookups = 0) => ({ message: { ...core.compile(ixs).message, lookups } });
+  const BUFFER = '11111111111111111111111111111112';
+  // A loader upgrade of the range program: program and data writable, no fee setting.
+  const upgrade = ix(cfg.addr.loader, [[core.PROGRAM_DATA.toBase58(), true], [RANGE, true], [BUFFER, true], [VAULT, true]]);
+  assert.equal(core.writesFee(vt([upgrade])), false);
+  // A reward set-up on range tier 0: the fee setting read-only.
+  assert.equal(core.writesFee(vt([ix(RANGE, [[core.ammConfig(0).toBase58(), false], [BUFFER, true]])])), false);
+  // Any fee setting of either program writable, including ones this folder does not change (pool 0, pool 2, range 2).
+  for (const k of [core.ammConfig(0), core.ammConfig(1), core.ammConfig(2), core.poolConfig(0), core.poolConfig(1), core.poolConfig(2)]) {
+    assert.equal(core.writesFee(vt([ix(POOL, [[k.toBase58(), true]])])), true, k.toBase58());
+  }
+  // A setting read-only in one instruction and writable in another is writable.
+  assert.equal(core.writesFee(vt([ix(RANGE, [[core.ammConfig(0).toBase58(), false]]), ix(RANGE, [[core.ammConfig(0).toBase58(), true]])])), true);
+  // The folder's own proposal writes fee settings; a lookup table could hide one.
+  assert.equal(core.writesFee({ message: { ...core.EXPECTED.message, lookups: 0 } }), true);
+  assert.equal(core.writesFee(vt([upgrade], 1)), true);
 });
 
 test('member B\'s approval waits until its 48-hour lock would end no sooner than the notice\'s end', () => {

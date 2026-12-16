@@ -161,6 +161,14 @@ export function makeCore({ web3, cfg }) {
   const NAMED = new Set([cfg.programId, PROGRAM_DATA.toBase58(), ...cfg.tiers.map((t) => ammConfig(t.index).toBase58()),
     ...(POOL ? [POOL.toBase58(), POOL_DATA.toBase58(), ...[0, 1, 2].map((i) => poolConfig(i).toBase58())] : [])]);
   const touchesProgram = (vt) => !!vt && (vt.message.lookups !== 0 || vt.message.accountKeys.some((k) => NAMED.has(k)));
+  // A pool-fee folder stops only on a proposal that could CHANGE a fee setting: one that marks a fee
+  // setting of either program writable (no instruction may write an account its transaction marks
+  // read-only), or hides its keys behind a lookup table. One that only names a pool program or reads
+  // a fee setting (an upgrade, a reward set-up) is another pack's: the page notes it, and if it
+  // upgrades a program first, the build check stops the page instead.
+  const FEE_SETTINGS = POOL ? new Set([0, 1, 2].flatMap((i) => [ammConfig(i).toBase58(), poolConfig(i).toBase58()])) : null;
+  const writableAt = (msg, i) => i < msg.numWritableSigners || (i >= msg.numSigners && i < msg.numSigners + msg.numWritableNonSigners);
+  const writesFee = (vt) => !!vt && (vt.message.lookups !== 0 || vt.message.accountKeys.some((k, i) => FEE_SETTINGS.has(k) && writableAt(vt.message, i)));
 
   // ---- the AmmConfig account: 117 bytes ------------------------------------------------------
   function decodeTier(data) {
@@ -245,7 +253,8 @@ export function makeCore({ web3, cfg }) {
       const p = pa ? decodeProposal(pa.data) : null;
       const stale = i <= ms.staleIndex;
       const live = !!p && (p.status === 'Approved' || p.status === 'Executing' ? kind !== 'config' || !stale : ['Draft', 'Active'].includes(p.status) && !stale);
-      out.push({ index: i, proposal: p, kind, live, stale, ours: isOurs(vt), touches: kind === 'vault' ? touchesProgram(vt) : kind !== 'config' && kind !== 'none' });
+      out.push({ index: i, proposal: p, kind, live, stale, ours: isOurs(vt), touches: kind === 'vault' ? touchesProgram(vt) : kind !== 'config' && kind !== 'none',
+        ...(POOL ? { writesFee: kind === 'vault' ? writesFee(vt) : kind !== 'config' && kind !== 'none' } : {}) });
     }
     return out;
   }
@@ -311,7 +320,7 @@ export function makeCore({ web3, cfg }) {
 
   return {
     EXPECTED, PROGRAM_DATA, POOL_DATA, ammConfig, poolConfig, settingOf, changedSettings, txPda, proposalPda, tierIxs, feeIxs, compile, decodeVaultTransaction, decodeProposal, decodeTier,
-    decodePoolTier, isOurs, tierExact, poolTierExact, proposeIxs, approveIx, executeIx, txFor, simulate, readMultisig, scan, tiers, poolTiers, clock, programState, readState,
+    decodePoolTier, isOurs, writesFee, tierExact, poolTierExact, proposeIxs, approveIx, executeIx, txFor, simulate, readMultisig, scan, tiers, poolTiers, clock, programState, readState,
   };
 }
 

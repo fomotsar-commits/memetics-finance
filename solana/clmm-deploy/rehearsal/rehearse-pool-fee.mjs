@@ -201,6 +201,16 @@ try {
   a = await act(B, [rejectIx(B, iForeign)]);
   d = decidePoolFee(CFG, await state(A));
   step('F4', 'once member B rejects it, member A may propose again', a.ok && d.action === 'propose', a.why ?? d.lines.at(-1).w);
+  // Another pack's proposal: it calls the range program and reads range tier 0, as the range repair's
+  // LP reward set-up does, and writes no fee setting. The page notes it and goes on; it stays live
+  // (Active) to the end, as the repair pack's proposals may.
+  const iOther = await nextIndex();
+  const otherMsg = core.compile([new web3.TransactionInstruction({ programId: new web3.PublicKey(RANGE), data: Buffer.alloc(8),
+    keys: [{ pubkey: core.ammConfig(0), isSigner: false, isWritable: false }, { pubkey: web3.Keypair.generate().publicKey, isSigner: false, isWritable: true }] })]);
+  a = await act(A, core.proposeIxs(A.publicKey.toBase58(), iOther, otherMsg));
+  d = decidePoolFee(CFG, await state(A));
+  step('F4b', 'a live proposal of another pack that only calls a pool program and reads a fee setting is noted, and the page still offers the proposal',
+    a.ok && d.action === 'propose' && d.lines.some((l) => l.ok && l.w.startsWith(`proposal #${iOther} (Active) names a pool program or reads a fee setting but cannot change one`)), a.why ?? d.lines.filter((l) => l.w.includes(`#${iOther}`)).map((l) => l.w).join(' | ').slice(0, 200));
 
   // ---- the page, in a headless browser, with a stand-in wallet per member ------------------------------
   page = spawn(process.execPath, [join(PACK, 'proposer', 'serve.mjs')], { stdio: ['ignore', 'pipe', 'pipe'] });

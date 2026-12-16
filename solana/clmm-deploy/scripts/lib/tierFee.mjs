@@ -164,10 +164,14 @@ export function decidePoolFee(cfg, s) {
       : x.state === 'after' ? `${settingName(x.c)} charges ${pct(x.c.to)} already, while another setting of this proposal does not: someone changed it outside this page. Stop and ask`
         : `${settingName(x.c)} reads other values than this folder pins (${JSON.stringify(x.t?.got)}): someone changed it outside this page. Stop and ask`);
   }
-  const foreign = s.proposals?.filter((x) => x.live && x.touches && !x.ours) ?? [];
-  for (const x of foreign) fine = stop(x.kind === 'vault'
-    ? `proposal #${x.index} (${x.proposal.status}) touches one of the pool programs or a fee setting but is NOT this page's: never approve or execute it. ${x.proposal.status === 'Approved' ? 'Both members cancel it' : 'A member rejects it'} in the Squads app; then check again`
-    : `proposal #${x.index} (${x.proposal.status}) is a ${x.kind === 'batch' ? 'batch' : 'kind of transaction'} this page cannot read inside: it could touch a pool program. Stop and ask`);
+  // Another live proposal stops the page only if it could change a fee setting (scan's writesFee).
+  // One that only names a pool program or reads a fee setting (the range program's upgrade and its
+  // LP reward set-up, say) belongs to its own pack: noted, never a reason to reject it.
+  const others = s.proposals?.filter((x) => x.live && !x.ours) ?? [];
+  for (const x of others.filter((o) => o.writesFee ?? o.touches)) fine = stop(x.kind === 'vault'
+    ? `proposal #${x.index} (${x.proposal.status}) could change a fee setting of one of the pool programs (it marks one writable, or hides its accounts behind a lookup table) but is NOT this page's: never approve or execute it. ${x.proposal.status === 'Approved' ? 'Both members cancel it' : 'A member rejects it'} in the Squads app; then check again`
+    : `proposal #${x.index} (${x.proposal.status}) is a ${x.kind === 'batch' ? 'batch' : 'kind of transaction'} this page cannot read inside: it could change a fee setting. Stop and ask`);
+  for (const x of others.filter((o) => o.writesFee === false && o.touches)) ok(`proposal #${x.index} (${x.proposal.status}) names a pool program or reads a fee setting but cannot change one: it is another pack's (an upgrade or a reward set-up), not this page's, and does not stop it. If it upgrades a program before this change executes, this page stops on its build line and a session restages this folder; the proposal made here stays good`);
   const mine = (s.proposals ?? []).filter((x) => x.ours && x.live);
   if (mine.length > 1) fine = stop(`two open fee proposals (#${mine.map((x) => x.index).join(', #')}): only one may ever execute. Stop and ask`);
   const member = s.member && s.ms?.members.find((m) => m.key === s.member);

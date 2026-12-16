@@ -138,15 +138,22 @@ You should see a `PASS` line for each fee setting and
 `RESULT: every pool fee setting this proposal changes charges 0.5% now, with the same split and owners, and every other setting is unchanged.`
 
 Tell a session. It then merges the site's update: the address registry's three fee rows (its daily
-chain read turns red until they say 0.5%), the end-to-end checks that read the live fee, and the
-price watcher's agreed rates.
+chain read turns red until they say 0.5%), the pages that state the fee in words, and the price
+watcher's agreed rate. The watcher on the server raises a fee alert until it runs that update:
+restarting it there is yours.
 
 ## If a step does not go as written
 
 - **The page shows a red `STOP` line.** There is no button. Read the line. A proposal made outside
-  this page that touches either pool program or a fee setting is never approved: an Active one is
-  rejected by one member in the Squads app, an Approved one cancelled by both (that can only stop
-  it); then the page goes on. Proposal #18 is not one of them: leave it as it is.
+  this page that could change a fee setting is never approved: an Active one is rejected by one
+  member in the Squads app, an Approved one cancelled by both (that can only stop it); then the page
+  goes on. Proposal #18 is not one of them: leave it as it is.
+- **An `OK` line names another proposal that "names a pool program or reads a fee setting".** That
+  is another pack's proposal, such as the range program's repair upgrade or its LP reward set-up. It
+  does not stop this page: leave it to its own pack, and never reject it because of this page.
+- **The range repair upgrade (or any upgrade of either pool program) executes before this change.**
+  Then this page stops on its build line. Nothing is wrong: a session rehearses and restages this
+  folder against the new build (well under an hour), and the proposal you already made stays good.
 - **The button names another number than the one you wrote down.** Do not press it. Ask a session.
 - **The page offers "Sign: create the fee proposal" again after step 2.** Your proposal is not live
   any more (rejected or cancelled). Ask a session before proposing again.
