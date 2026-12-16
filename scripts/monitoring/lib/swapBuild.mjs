@@ -302,8 +302,11 @@ export function alertText({ kind, keys, results, memory, runUrl, site }) {
     return `- ${label}: broken at its last reading (${m.why ?? 'an earlier run'}); this run could not read it (${r?.why ?? 'not asked'}).`;
   });
   const others = results.filter((r) => !keys.some((k) => k.endsWith(`:${r.id}`))).map((r) => `- ${pairLine(r)}`);
+  const head = keys.some((k) => k.startsWith('broken:'))
+    ? `Swaps on ${site} cannot be built with the venue's fee`
+    : `The swap check of ${site} has had no answer it could judge`;
   return [
-    `Swaps on ${site} cannot be built with the venue's fee${kind === 'reminder' ? ' (still)' : ''}:`,
+    `${head}${kind === 'reminder' ? ' (still)' : ''}:`,
     ...lines,
     ...(others.length ? ['Other pairs:', ...others] : []),
     runUrl ?? '',

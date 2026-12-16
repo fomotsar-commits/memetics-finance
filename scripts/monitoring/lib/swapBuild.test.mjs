@@ -2,8 +2,9 @@
 // tests") on every pull request, and by synthetic-monitor.yml before each probe.
 //
 // Real data where it matters: the Squads vault's fee accounts as frontend/scripts/addresses.json
-// records them, and the swaps Jupiter really built (the site's own fixtures), judged by the
-// site's own check of Jupiter's transaction, loaded from the site's source.
+// records them, and the swaps Jupiter really built (the site's own fixtures, and this alarm's own
+// three answers from production in swapBuild.fixture.mjs), judged by the site's own check of
+// Jupiter's transaction, loaded from the site's source.
 
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,7 @@ import { run, probe } from '../swapBuildWatch.mjs';
 import { parseState, stateMarker } from './keeperHeartbeat.mjs';
 import { loadSiteSwapCheck } from './siteSwapGuard.mjs';
 import { PublicKey, getAssociatedTokenAddressSync, isOnCurve } from './solanaLite.mjs';
+import { LIVE_2026_12_16 } from './swapBuild.fixture.mjs';
 import {
   BLIND_RUNS,
   CALL_GAP_MS,
@@ -310,6 +312,27 @@ test('probe: a quote that fails is not built, so a bad run spends fewer calls', 
   assert.ok(results.every((r) => r.status === 'unknown'));
 });
 
+test("production's own answers of 2026-12-16, replayed: the very requests asked, and all three ok by the site's own check", async () => {
+  const byPath = new Map(LIVE_2026_12_16.map((f) => [f.quotePath, f]));
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(String(url));
+    if ((init.method ?? 'GET') === 'GET') {
+      const f = byPath.get(`${u.pathname}${u.search}`);
+      return new Response(JSON.stringify(f?.quote ?? {}), { status: f ? 200 : 404 });
+    }
+    const sent = JSON.parse(init.body);
+    const f = LIVE_2026_12_16.find((x) => x.quote.inputMint === sent.quoteResponse.inputMint && x.quote.outputMint === sent.quoteResponse.outputMint);
+    return new Response(JSON.stringify({ swapTransaction: f.swapTransaction }), { status: 200 });
+  };
+  const { results } = await probe({ site: 'https://memetics.finance', pairs: probePairs(reg), check: site, fetchImpl, sleep: async () => {} });
+  assert.deepEqual(results.map((r) => [r.id, r.status]), [['sol-usdc', 'ok'], ['sol-bayla', 'ok'], ['bayla-usdc', 'ok']], results.map((r) => r.why).join('\n'));
+  assert.match(results[2].facts, /50 bp into 3gGzyz6c… \(squads-vault-usdc-ata\)/);
+  // Held to the old 50 bp, today's real major-pair build is the refusal of 2026-10-25 to 12-02.
+  const live = LIVE_2026_12_16[0];
+  const old = judgeBuild(ok200({ swapTransaction: live.swapTransaction }), { ...SOL_USDC, feeBps: 50 }, live.quote, site);
+  assert.match(old.why, /different fee than the venue set.*Built with a 5 bp fee/);
+});
+
 const brokenUsdc = (id, step) => (id === 'sol-usdc' && step === 'quote' ? { status: 200, body: quoteOf(fx.SWAP_SOL_USDC, 50) } : null);
 
 test('run: healthy sends nothing, opens nothing, passes, and remembers', async () => {
@@ -358,6 +381,15 @@ test('run: the same alarm half an hour later says nothing more; recovery says so
   assert.equal(telegrams(healed).length, 1);
   assert.match(telegrams(healed)[0].body.text, /build with the venue's fee again/);
   assert.equal(healed.issues[0].state, 'closed');
+});
+
+test('run: six hours with no answer to judge is its own alarm, and says it is not a reading of the swap', async () => {
+  const w = world({ site: (id, step) => (step === 'quote' ? { status: 502 } : null) });
+  const mem = memoryFile({ v: 1, at: T0 - 30 * 60_000, pairs: { 'sol-usdc': { broken: 0, blind: BLIND_RUNS - 1 } } });
+  const r = await run({ env: env({ SWAP_ALERT_MEMORY: mem }), fetchImpl: w.fetchImpl, now: () => T0, log: () => {}, sleep: async () => {}, check: passAll });
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(r.keys, ['blind:sol-usdc']);
+  assert.match(telegrams(w)[0].body.text, /^The swap check of https:\/\/memetics\.finance has had no answer it could judge:\n- SOL → USDC: could not be checked for 12 runs in a row \(6 h\)\. Last answer: .*HTTP 502.*This is not a reading of the swap\./);
 });
 
 test('run: a run that could not read anything alarms nobody and stays green', async () => {

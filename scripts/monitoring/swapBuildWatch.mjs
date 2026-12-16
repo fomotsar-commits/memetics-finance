@@ -39,7 +39,7 @@ import {
   swapBody,
 } from './lib/swapBuild.mjs';
 
-const TITLE = "Swaps can't be built with the venue's fee";
+const TITLE = "Solana swaps with the venue's fee need attention";
 const REGISTRY = new URL('../../frontend/scripts/addresses.json', import.meta.url);
 const MAX_BODY_BYTES = 512 * 1024;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
