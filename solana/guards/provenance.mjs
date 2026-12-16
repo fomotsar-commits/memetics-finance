@@ -100,7 +100,7 @@ export const COPIES = {
     take: (p) => p.startsWith('programs/cp-swap/'),
     map: (p) => p.replace(/^programs\/cp-swap\//, ''),
     delta: 'cp-swap.diff',
-    deltaSha256: '3cd70078cc58a93907b0758a7b69b669336df2547b4e93451705649d536a138c',
+    deltaSha256: '1ee97612149e835f447d8d9e37c106a4e9d8cd265484c2f96e5c489e0f84c2b1',
     patched: [
       'src/lib.rs',
       'src/error.rs',

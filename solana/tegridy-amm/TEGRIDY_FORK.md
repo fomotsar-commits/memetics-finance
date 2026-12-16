@@ -801,11 +801,20 @@ acceptable beside "aggregators must route" is the owner's call.
 
 | What | Where |
 |---|---|
-| The rule: the reference's price from its own accounts (PumpSwap with its quote adjustment, Raydium AMM v4 less the profit it owes, Raydium CPMM less its fees), the cap on a swap, the window and its limit | `states/fair_price.rs` |
+| The rule: the reference's price from its own accounts (PumpSwap with its quote adjustment, Raydium AMM v4 less the profit it owes), the cap on a swap, the window and its limit | `states/fair_price.rs` |
 | The tier's setting, in `AmmConfig.padding` words 0-3: mode (0 off, 1 on for all but the keeper, 2 on for all), band and the limit's factor (millionths), window (4 to 148 slots, whole 4-slot leader groups, aligned to slot 0) | `states/fair_price.rs`, `instructions/admin/update_config.rs` |
 | A pool's reference, in `PoolState.padding` words 2-18: venue, the reference pool and its two vaults, the outside fee, the depth ceiling, the window's start and flow | `states/fair_price.rs`, `instructions/admin/set_price_reference.rs` (admin only) |
 | Both swaps apply it after the curve has run: the exact-input swap pays out at most the reference's price, the exact-output swap takes in at least it; the reference's three accounts come first in the swap's remaining accounts | `instructions/swap_base_input.rs`, `instructions/swap_base_output.rs` |
 | Three errors after the last one: 6021 `FairPriceReferenceMissing`, 6022 `FairPriceReferenceUnreadable`, 6023 `FairPriceLimit` | `error.rs` |
+
+Two venues can be a reference: PumpSwap (1) and Raydium AMM v4 (2). Raydium CPMM was venue 3 in
+the first draft and is not one: its program id is a key the pinned Raydium repositories hard-code,
+which `solana/guards/key-guard.mjs` refuses (the owner's ruling of 2026-10-13), and no pool of
+ours has its deepest outside pool there. The rule never builds a key from bytes either (the
+guard refuses code that does): a reference's keys stay as the pool's four words each, and the
+rule only asks whether an account, or a venue pool's field, is that key. PumpSwap's and AMM v4's
+program ids are on `solana/guards/allowed-keys.json` as what they are here: read-only owner
+checks, never called, never paid.
 
 No account grows and no IDL account moves: both settings live in padding the program already
 had. The curve and fee arithmetic is not touched; the rule lowers what the curve pays out (or
@@ -815,8 +824,8 @@ raises what it takes in) after it has run, so fees are charged as before on the 
 pool's reserves: the liquidity providers' share. No fee, no share and no receiver changes.
 
 **What it costs.** Measured on mainnet's runtime with the real BAYLA/SOL and BIG BRAIN/SOL
-accounts: about 2,150 compute units at a fair price, 3,100 on a stale pool, 4,300 through a
-program; 13-16 with the rule off and 28-31 for the free keeper.
+accounts: about 2,200 compute units at a fair price, 3,150 to 3,200 on a stale pool, 4,300
+through a program; 13-16 with the rule off and 28-31 for the free keeper.
 
 **What it is NOT.** It does not judge the reference: a pool follows whatever outside pool the
 admin names, so the reference must be the coin's deepest outside pool. Its known limits (the
@@ -844,15 +853,16 @@ independent review of 2026-12-16):
 
 | run | result |
 |---|---|
-| unit tests (`cargo test --lib`) | 73 of 73 |
-| cargo-mutants over `states/fair_price.rs` and `admin/set_price_reference.rs` | 192 mutants: every one that can change behaviour is caught (5 left cannot) |
+| unit tests (`cargo test --lib`) | 74 of 74 |
+| cargo-mutants over `states/fair_price.rs` and `admin/set_price_reference.rs` | 192 mutants: every one that can change behaviour is caught (5 left cannot). Again after the key guard change, over the code it touched: 41 mutants, 34 caught by the unit tests, the admin handler's 2 by the chain tests, 5 do not build |
 | `fair-price-sim` (LiteSVM, Agave 4.1, the real pools' accounts): rule off = trunk to the byte, keeper and pools with no reference as today, an aggregator's route at a fair price untouched, a stale pool capped, the limit, a wrong reference, admin only, compute units | 9 of 9 |
 | the Jupiter SDK's quote with the rule on, against the build | 72 swaps paid to the unit; refusals identical |
 | the attacker rehearsal against the real PumpSwap and AMM v4 programs | every one-window play loses with the rule on |
+| `node solana/guards/key-guard.mjs`, as CI runs it | 25 keys in our copies, 25 allowed, none of upstream's 39 |
 | `node solana/guards/provenance.mjs cp-swap` after the re-pin | upstream plus the reviewed patch: 37 files compared, 15 patched (`admin/mod.rs` and `states/mod.rs` join the list), 2 ours only (`states/fair_price.rs`, `admin/set_price_reference.rs`) |
 
 **What it costs the upgrade waiting for the vault.** This changes the program's bytes: built on
-the operator's machine this source is 696,816 bytes (`37d00b59…`), where trunk without it is
+the operator's machine this source is 697,080 bytes (`d2db96b5…`), where trunk without it is
 652,736 (`7c4616cf…`). The upgrade pack, its "grow the program first" step and its rehearsal must
 be made again from the new build before any sitting.
 

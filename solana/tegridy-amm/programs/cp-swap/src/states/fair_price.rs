@@ -65,11 +65,11 @@ pub const MAX_OUTSIDE_FEE_RATE: u64 = 100_000;
 /// reserves its own way: none of them is just the two vault balances.
 pub const VENUE_PUMPSWAP: u64 = 1;
 pub const VENUE_RAYDIUM_AMM_V4: u64 = 2;
-pub const VENUE_RAYDIUM_CPMM: u64 = 3;
+// 3 stays unused: Raydium CPMM was a venue in the first draft, taken out because its program id
+// is one upstream hard-codes (solana/guards/key-guard.mjs; owner ruling 2026-10-13).
 
 pub const PUMPSWAP_PROGRAM: Pubkey = pubkey!("pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA");
 pub const RAYDIUM_AMM_V4_PROGRAM: Pubkey = pubkey!("675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8");
-pub const RAYDIUM_CPMM_PROGRAM: Pubkey = pubkey!("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
 
 /// PumpSwap's `Pool` account: sha256("account:Pool")[..8].
 const PUMPSWAP_POOL_DISCRIMINATOR: [u8; 8] = [241, 154, 109, 4, 17, 177, 109, 188];
@@ -93,32 +93,48 @@ const POOL_WINDOW_FLOW: usize = 18;
 /// The last padding word the rule uses; 19 to 27 stay free.
 pub const POOL_LAST_WORD: usize = POOL_WINDOW_FLOW;
 
+/// A key as the pool keeps it: four little-endian words of its padding. The rule only ever asks
+/// whether an account, or a venue pool's field, is this key; it never makes a key out of bytes
+/// (solana/guards/key-guard.mjs refuses any code that does).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct KeyWords(pub [u64; 4]);
+
+impl KeyWords {
+    pub fn of(key: &Pubkey) -> Self {
+        let bytes = key.to_bytes();
+        let mut words = [0u64; 4];
+        for (i, w) in words.iter_mut().enumerate() {
+            *w = u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().unwrap());
+        }
+        KeyWords(words)
+    }
+
+    /// Whether `key` is this key.
+    pub fn is(&self, key: &Pubkey) -> bool {
+        *self == Self::of(key)
+    }
+
+    /// Whether the 32 bytes of `data` at `at` are this key.
+    fn is_at(&self, data: &[u8], at: usize) -> bool {
+        (0..4).all(|i| word(data, at + i * 8) == self.0[i])
+    }
+}
+
 /// A pool's price reference: the outside pool, the vault holding each of our two coins there,
 /// the outside pool's fee (millionths, at most its real fee) and the ceiling on the depth the
 /// limit counts (token 1's base units, at most the reference's lasting token-1 reserve).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct PriceReference {
     pub venue: u64,
-    pub pool: Pubkey,
-    pub vault_0: Pubkey,
-    pub vault_1: Pubkey,
+    pub pool: KeyWords,
+    pub vault_0: KeyWords,
+    pub vault_1: KeyWords,
     pub outside_fee_rate: u64,
     pub depth_ceiling: u64,
 }
 
-fn key_from_words(words: &[u64]) -> Pubkey {
-    let mut bytes = [0u8; 32];
-    for (i, w) in words.iter().take(4).enumerate() {
-        bytes[i * 8..i * 8 + 8].copy_from_slice(&w.to_le_bytes());
-    }
-    Pubkey::new_from_array(bytes)
-}
-
-fn key_into_words(key: &Pubkey, words: &mut [u64]) {
-    let bytes = key.to_bytes();
-    for (i, w) in words.iter_mut().take(4).enumerate() {
-        *w = u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().unwrap());
-    }
+fn words4(padding: &[u64], at: usize) -> KeyWords {
+    KeyWords(padding[at..at + 4].try_into().unwrap())
 }
 
 impl PoolState {
@@ -130,9 +146,9 @@ impl PoolState {
         }
         Some(PriceReference {
             venue: padding[POOL_VENUE],
-            pool: key_from_words(&padding[POOL_REFERENCE_POOL..POOL_REFERENCE_POOL + 4]),
-            vault_0: key_from_words(&padding[POOL_REFERENCE_VAULT_0..POOL_REFERENCE_VAULT_0 + 4]),
-            vault_1: key_from_words(&padding[POOL_REFERENCE_VAULT_1..POOL_REFERENCE_VAULT_1 + 4]),
+            pool: words4(&padding, POOL_REFERENCE_POOL),
+            vault_0: words4(&padding, POOL_REFERENCE_VAULT_0),
+            vault_1: words4(&padding, POOL_REFERENCE_VAULT_1),
             outside_fee_rate: padding[POOL_OUTSIDE_FEE],
             depth_ceiling: padding[POOL_DEPTH_CEILING],
         })
@@ -144,9 +160,9 @@ impl PoolState {
         let mut padding = self.padding;
         let r = reference.copied().unwrap_or_default();
         padding[POOL_VENUE] = r.venue;
-        key_into_words(&r.pool, &mut padding[POOL_REFERENCE_POOL..POOL_REFERENCE_POOL + 4]);
-        key_into_words(&r.vault_0, &mut padding[POOL_REFERENCE_VAULT_0..POOL_REFERENCE_VAULT_0 + 4]);
-        key_into_words(&r.vault_1, &mut padding[POOL_REFERENCE_VAULT_1..POOL_REFERENCE_VAULT_1 + 4]);
+        padding[POOL_REFERENCE_POOL..POOL_REFERENCE_POOL + 4].copy_from_slice(&r.pool.0);
+        padding[POOL_REFERENCE_VAULT_0..POOL_REFERENCE_VAULT_0 + 4].copy_from_slice(&r.vault_0.0);
+        padding[POOL_REFERENCE_VAULT_1..POOL_REFERENCE_VAULT_1 + 4].copy_from_slice(&r.vault_1.0);
         padding[POOL_OUTSIDE_FEE] = r.outside_fee_rate;
         padding[POOL_DEPTH_CEILING] = r.depth_ceiling;
         padding[POOL_WINDOW_START] = 0;
@@ -340,10 +356,6 @@ fn word(data: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(data[at..at + 8].try_into().unwrap())
 }
 
-fn key_at(data: &[u8], at: usize) -> Pubkey {
-    Pubkey::new_from_array(data[at..at + 32].try_into().unwrap())
-}
-
 /// The reference's reserves of our token 0 and token 1, from `accounts` = [the reference pool,
 /// its vault of our token 0, its vault of our token 1] (a swap's first three remaining accounts).
 /// Each must be the account the pool names, each vault must hold our coin, and the pool must be
@@ -353,8 +365,6 @@ fn key_at(data: &[u8], at: usize) -> Pubkey {
 ///   at byte 245 on newer pools: BAYLA's pool reads 7% off its price without it).
 /// - Raydium AMM v4: each vault less the profit the pool still owes on it (need_take_pnl, bytes
 ///   192 and 200), as its swap counts it for a pool without an order book.
-/// - Raydium CPMM: each vault less the fees the pool still owes on it (upstream's
-///   `vault_amount_without_fee`, ours: the same program family and the same account).
 pub fn read_reference_reserves(
     reference: &PriceReference,
     accounts: &[AccountInfo],
@@ -363,9 +373,9 @@ pub fn read_reference_reserves(
 ) -> Result<(u64, u64)> {
     require!(
         accounts.len() >= 3
-            && *accounts[0].key == reference.pool
-            && *accounts[1].key == reference.vault_0
-            && *accounts[2].key == reference.vault_1,
+            && reference.pool.is(accounts[0].key)
+            && reference.vault_0.is(accounts[1].key)
+            && reference.vault_1.is(accounts[2].key),
         ErrorCode::FairPriceReferenceMissing
     );
     let (pool, vault_0, vault_1) = (&accounts[0], &accounts[1], &accounts[2]);
@@ -373,12 +383,13 @@ pub fn read_reference_reserves(
     let amount_1 = token_amount(vault_1, token_1_mint)?;
     let data = pool.try_borrow_data()?;
     let unreadable = || error!(ErrorCode::FairPriceReferenceUnreadable);
-    // Whether the venue pool's own (first, second) vaults are our (vault_0, vault_1) in that
-    // order, the other order, or not ours at all.
-    let order = |first: Pubkey, second: Pubkey| -> Result<bool> {
-        if first == reference.vault_0 && second == reference.vault_1 {
+    // Whether the venue pool's own (first, second) vaults, the keys at those bytes of its
+    // account, are our (vault_0, vault_1) in that order, the other order, or not ours at all.
+    let order = |first: usize, second: usize| -> Result<bool> {
+        let (v0, v1) = (&reference.vault_0, &reference.vault_1);
+        if v0.is_at(&data, first) && v1.is_at(&data, second) {
             Ok(true)
-        } else if first == reference.vault_1 && second == reference.vault_0 {
+        } else if v1.is_at(&data, first) && v0.is_at(&data, second) {
             Ok(false)
         } else {
             Err(unreadable())
@@ -400,7 +411,7 @@ pub fn read_reference_reserves(
                 let q = (amount as i128).checked_add(adjustment).ok_or_else(unreadable)?;
                 u64::try_from(q).map_err(|_| unreadable())
             };
-            if order(key_at(&data, 139), key_at(&data, 171))? {
+            if order(139, 171)? {
                 (amount_0, quote(amount_1)?)
             } else {
                 (quote(amount_0)?, amount_1)
@@ -413,7 +424,7 @@ pub fn read_reference_reserves(
             );
             // AmmInfo: need_take_pnl coin 192, pc 200; coin vault 336, pc vault 368.
             let (pnl_coin, pnl_pc) = (word(&data, 192), word(&data, 200));
-            let (owed_0, owed_1) = if order(key_at(&data, 336), key_at(&data, 368))? {
+            let (owed_0, owed_1) = if order(336, 368)? {
                 (pnl_coin, pnl_pc)
             } else {
                 (pnl_pc, pnl_coin)
@@ -422,22 +433,6 @@ pub fn read_reference_reserves(
                 amount_0.checked_sub(owed_0).ok_or_else(unreadable)?,
                 amount_1.checked_sub(owed_1).ok_or_else(unreadable)?,
             )
-        }
-        VENUE_RAYDIUM_CPMM => {
-            require!(
-                *pool.owner == RAYDIUM_CPMM_PROGRAM
-                    && data.len() == PoolState::LEN
-                    && data[..8] == *PoolState::DISCRIMINATOR,
-                ErrorCode::FairPriceReferenceUnreadable
-            );
-            let outside: &PoolState = bytemuck::from_bytes(&data[8..PoolState::LEN]);
-            let (first, second) = (outside.token_0_vault, outside.token_1_vault);
-            if order(first, second)? {
-                outside.vault_amount_without_fee(amount_0, amount_1)?
-            } else {
-                let (r1, r0) = outside.vault_amount_without_fee(amount_1, amount_0)?;
-                (r0, r1)
-            }
         }
         _ => return Err(unreadable()),
     };
@@ -794,9 +789,9 @@ mod fair_price_test {
         assert_eq!(pool.price_reference(), None);
         let r = PriceReference {
             venue: VENUE_PUMPSWAP,
-            pool: Pubkey::new_unique(),
-            vault_0: Pubkey::new_unique(),
-            vault_1: Pubkey::new_unique(),
+            pool: KeyWords::of(&Pubkey::new_unique()),
+            vault_0: KeyWords::of(&Pubkey::new_unique()),
+            vault_1: KeyWords::of(&Pubkey::new_unique()),
             outside_fee_rate: 3_000,
             depth_ceiling: 300_000_000_000,
         };
@@ -826,9 +821,9 @@ mod fair_price_test {
         let mut pool = PoolState::default();
         pool.set_price_reference(Some(&PriceReference {
             venue: VENUE_RAYDIUM_AMM_V4,
-            pool: Pubkey::new_unique(),
-            vault_0: Pubkey::new_unique(),
-            vault_1: Pubkey::new_unique(),
+            pool: KeyWords::of(&Pubkey::new_unique()),
+            vault_0: KeyWords::of(&Pubkey::new_unique()),
+            vault_1: KeyWords::of(&Pubkey::new_unique()),
             outside_fee_rate: 2_500,
             depth_ceiling: 1,
         }));
@@ -933,7 +928,7 @@ mod fair_price_test {
         data[171..203].copy_from_slice(vault_0.as_ref());
         data[245..261].copy_from_slice(&adjustment.to_le_bytes());
         Setup {
-            reference: PriceReference { venue: VENUE_PUMPSWAP, pool, vault_0, vault_1, outside_fee_rate: 3_000, depth_ceiling: u64::MAX },
+            reference: reference(VENUE_PUMPSWAP, pool, vault_0, vault_1, 3_000),
             mint_0,
             mint_1,
             accounts: vec![
@@ -941,6 +936,17 @@ mod fair_price_test {
                 Acc { key: vault_0, owner: anchor_spl::token::ID, lamports: 1, data: token_account(&mint_0, quote_amount) },
                 Acc { key: vault_1, owner: anchor_spl::token_2022::ID, lamports: 1, data: token_account(&mint_1, base_amount) },
             ],
+        }
+    }
+
+    fn reference(venue: u64, pool: Pubkey, vault_0: Pubkey, vault_1: Pubkey, outside_fee_rate: u64) -> PriceReference {
+        PriceReference {
+            venue,
+            pool: KeyWords::of(&pool),
+            vault_0: KeyWords::of(&vault_0),
+            vault_1: KeyWords::of(&vault_1),
+            outside_fee_rate,
+            depth_ceiling: u64::MAX,
         }
     }
 
@@ -1023,7 +1029,7 @@ mod fair_price_test {
         data[368..400].copy_from_slice(pc_vault.as_ref());
         let (a0, a1) = if coin_is_token_0 { (coin, pc) } else { (pc, coin) };
         Setup {
-            reference: PriceReference { venue: VENUE_RAYDIUM_AMM_V4, pool, vault_0, vault_1, outside_fee_rate: 2_500, depth_ceiling: u64::MAX },
+            reference: reference(VENUE_RAYDIUM_AMM_V4, pool, vault_0, vault_1, 2_500),
             mint_0,
             mint_1,
             accounts: vec![
@@ -1049,35 +1055,28 @@ mod fair_price_test {
         assert!(fails_with(read(&mut s), "FairPriceReferenceUnreadable"));
     }
 
+    // Venue 3 (Raydium CPMM in the first draft) and any other number are not venues.
     #[test]
-    fn cpmm_takes_off_the_fees_it_still_owes_on_each_side() {
-        let (mint_0, mint_1) = (Pubkey::new_unique(), Pubkey::new_unique());
-        let (pool, vault_0, vault_1) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
-        let mut outside = PoolState::default();
-        outside.token_0_vault = vault_0;
-        outside.token_1_vault = vault_1;
-        outside.protocol_fees_token_0 = 1;
-        outside.fund_fees_token_0 = 2;
-        outside.creator_fees_token_0 = 3;
-        outside.protocol_fees_token_1 = 10;
-        outside.fund_fees_token_1 = 20;
-        outside.creator_fees_token_1 = 30;
-        let mut data = PoolState::DISCRIMINATOR.to_vec();
-        data.extend_from_slice(bytemuck::bytes_of(&outside));
-        let mut s = Setup {
-            reference: PriceReference { venue: VENUE_RAYDIUM_CPMM, pool, vault_0, vault_1, outside_fee_rate: 2_500, depth_ceiling: u64::MAX },
-            mint_0,
-            mint_1,
-            accounts: vec![
-                Acc { key: pool, owner: RAYDIUM_CPMM_PROGRAM, lamports: 1, data },
-                Acc { key: vault_0, owner: anchor_spl::token::ID, lamports: 1, data: token_account(&mint_0, 1_000) },
-                Acc { key: vault_1, owner: anchor_spl::token::ID, lamports: 1, data: token_account(&mint_1, 2_000) },
-            ],
-        };
-        assert_eq!(read(&mut s).unwrap(), (994, 1_940));
-        // Our own program's pools are never a reference: the owner must be Raydium's CPMM.
-        s.accounts[0].owner = crate::id();
-        assert!(fails_with(read(&mut s), "FairPriceReferenceUnreadable"));
+    fn a_venue_without_a_reader_is_unreadable() {
+        for venue in [3, 4, u64::MAX] {
+            let mut s = pumpswap(1_000, 2_000, 0);
+            s.reference.venue = venue;
+            assert!(fails_with(read(&mut s), "FairPriceReferenceUnreadable"), "{venue}");
+        }
+    }
+
+    // A key is the same key in an account, in the pool's words and in a venue pool's bytes.
+    #[test]
+    fn key_words_name_one_key() {
+        let (a, b) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let w = KeyWords::of(&a);
+        assert!(w.is(&a) && !w.is(&b));
+        let mut data = vec![0u8; 40];
+        data[5..37].copy_from_slice(a.as_ref());
+        assert!(w.is_at(&data, 5) && !w.is_at(&data, 4) && !KeyWords::of(&b).is_at(&data, 5));
+        let mut padding = [0u64; 28];
+        padding[3..7].copy_from_slice(&w.0);
+        assert_eq!(words4(&padding, 3), w);
     }
 
     // ---- Added after mutation testing (cargo-mutants, 2026-12-16): each test below kills
@@ -1109,7 +1108,7 @@ mod fair_price_test {
         let stranger = Pubkey::new_unique();
         for (base, quote) in [(Some(0), None), (None, Some(1)), (None, Some(0)), (Some(1), None)] {
             let mut s = pumpswap(1_000, 2_000, 0);
-            let ours = |i: usize| if i == 0 { s.reference.vault_0 } else { s.reference.vault_1 };
+            let ours = |i: usize| s.accounts[i + 1].key;
             let (b, q) = (base.map_or(stranger, ours), quote.map_or(stranger, ours));
             s.accounts[0].data[139..171].copy_from_slice(b.as_ref());
             s.accounts[0].data[171..203].copy_from_slice(q.as_ref());

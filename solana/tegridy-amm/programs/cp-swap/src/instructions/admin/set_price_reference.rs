@@ -49,9 +49,9 @@ pub fn set_price_reference(
         );
         let reference = PriceReference {
             venue,
-            pool: ctx.accounts.reference_pool.key(),
-            vault_0: ctx.accounts.reference_vault_0.key(),
-            vault_1: ctx.accounts.reference_vault_1.key(),
+            pool: KeyWords::of(ctx.accounts.reference_pool.key),
+            vault_0: KeyWords::of(ctx.accounts.reference_vault_0.key),
+            vault_1: KeyWords::of(ctx.accounts.reference_vault_1.key),
             outside_fee_rate,
             depth_ceiling,
         };
@@ -66,12 +66,14 @@ pub fn set_price_reference(
     };
     pool_state.set_price_reference(reference.as_ref());
     let r = reference.unwrap_or_default();
+    // The keys the reference names, as passed (all zero when it is cleared).
+    let named = |key: &Pubkey| if reference.is_some() { *key } else { Pubkey::default() };
     emit!(PriceReferenceSet {
         pool_id,
         venue: r.venue,
-        reference_pool: r.pool,
-        reference_vault_0: r.vault_0,
-        reference_vault_1: r.vault_1,
+        reference_pool: named(ctx.accounts.reference_pool.key),
+        reference_vault_0: named(ctx.accounts.reference_vault_0.key),
+        reference_vault_1: named(ctx.accounts.reference_vault_1.key),
         outside_fee_rate: r.outside_fee_rate,
         depth_ceiling: r.depth_ceiling,
     });

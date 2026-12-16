@@ -237,7 +237,7 @@ pub mod raydium_cp_swap {
     ///
     /// * `ctx`- The admin, the pool, and the reference pool with its vault of the pool's token 0
     ///   and of its token 1
-    /// * `venue` - 1 PumpSwap, 2 Raydium AMM v4, 3 Raydium CPMM; 0 clears the reference
+    /// * `venue` - 1 PumpSwap, 2 Raydium AMM v4; 0 clears the reference
     /// * `outside_fee_rate` - the reference pool's fee, millionths, never above its real fee
     /// * `depth_ceiling` - the most of the reference's token-1 reserve the limit counts
     ///
