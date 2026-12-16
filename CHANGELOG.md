@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-16
+
+- Notice: no sooner than 2026-12-23 16:00 UTC, a swap through one of our Solana pools, range pools included, pays 0.5% of the trade instead of 1%, once the team's vault executes the change. Of each fee, 84% stays with the liquidity providers (0.42% of the trade), 10.4% goes to memetics.finance (0.052%) and 5.6% to Jungle Bay Island (0.028%).
+
 ### 2026-12-11
 
 - Home page: the all-time volume is counted every few minutes again. From December 10 it read "not up to date" because HyperEVM's own public RPC began refusing the counter's reads; the count now also reads HyperEVM through two other public RPCs, which gave the same records.
