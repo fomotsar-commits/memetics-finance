@@ -13,6 +13,9 @@
 //   --kind mainnet   --range-binary <so> --pool-binary <so> --rehearsal <rehearsal-results.json> [--out <dir>]
 //   --kind rehearsal --range-binary <so> --pool-binary <so> --out <dir> --rpc <local rpc> --notice-repo <url>
 //                    --notice-days <d> --notice-since <ISO> --notice-not-before <ISO> [--port <n>]
+//   either kind: [--waive-notice "<the owner's words>"]: the owner waived the seven days' notice for
+//                this change; the folder records the words and the time, and the 48-hour lock alone
+//                holds the execute. A mainnet folder with a waiver needs a rehearsal run with one.
 //   env TF_FRONTEND_MODULES: the frontend's node_modules (rolldown), when the checkout has none.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -154,11 +157,17 @@ for (const c of CHANGES) {
   if (c.program === 'pool' && (t.protocolFeeRate !== 104_000 || t.fundFeeRate !== 56_000 || t.creatorFeeRate !== 0)) fail('standard-pool fee setting 1 is not the island split with no creator fee');
 }
 
+// ---- the owner's waiver of the notice, if any ----------------------------------------------------
+const WAIVE = opt('--waive-notice');
+if (argv.includes('--waive-notice') && (typeof WAIVE !== 'string' || WAIVE.trim().length < 10 || WAIVE.startsWith('--'))) fail('--waive-notice "<the owner\'s words, as said>"');
+const WAIVED = WAIVE ? { by: 'owner', at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), words: WAIVE.trim() } : null;
+
 // ---- the rehearsal this folder rests on ---------------------------------------------------------
 const reh = opt('--rehearsal') ? JSON.parse(readFileSync(opt('--rehearsal'), 'utf-8')) : null;
 if (KIND === 'mainnet') {
   if (!reh || reh.purpose !== 'pool-fee' || !reh.results?.length || reh.results.some((x) => !x.pass)) fail('--rehearsal <rehearsal-results.json> of a pool-fee rehearsal where every step passed');
   if (reh.range?.sha256 !== rangeBin.sha256 || reh.pool?.sha256 !== poolBin.sha256 || JSON.stringify(reh.changes) !== JSON.stringify(CHANGES)) fail('the rehearsal ran other builds or another change than this folder\'s');
+  if (!!reh.noticeWaived !== !!WAIVED) fail(WAIVED ? 'a folder with the notice waived needs a rehearsal run with it waived (CLMM_WAIVE_NOTICE)' : 'the rehearsal ran with the notice waived; this folder keeps it');
 }
 
 // ---- where -------------------------------------------------------------------------------------
@@ -191,6 +200,7 @@ const cfg = {
     days: KIND === 'rehearsal' ? Number(opt('--notice-days')) : 7,
     notBefore: KIND === 'rehearsal' ? opt('--notice-not-before') : NOTICE_NOT_BEFORE,
     since: KIND === 'rehearsal' ? opt('--notice-since') : NOTICE_SINCE,
+    ...(WAIVED ? { waived: WAIVED } : {}),
     repo: KIND === 'rehearsal'
       ? { api: `${repoNotice}/api`, raw: `${repoNotice}/raw`, branch: 'mvp-launch' }
       : { api: 'https://api.github.com/repos/fomotsar-commits/tegridy-farms', raw: 'https://raw.githubusercontent.com/fomotsar-commits/tegridy-farms', branch: 'mvp-launch' },
@@ -251,8 +261,17 @@ const fill = {
   MEMBER_A_SOL: (Number(vtRent + prRent + 10_000n) / 1e9).toFixed(4), NOTICE_LINE, NOTICE_WHEN: `${cfg.notice.notBefore.replace('T', ' ').replace(':00Z', ' UTC')}`,
   APPROVE_FROM: new Date(Date.parse(cfg.notice.notBefore) - timeLock * 1000).toISOString().replace('.000Z', 'Z').replace('T', ' ').replace(/:00Z$/, ' UTC'),
   REHEARSAL: reh ? reh.about : 'Not yet run for this folder.',
+  WAIVED_AT: WAIVED ? WAIVED.at.replace('T', ' ').replace('Z', ' UTC') : '', WAIVED_WORDS: WAIVED ? WAIVED.words : '',
 };
-const paper = readFileSync(join(HERE, 'START-HERE-POOL-FEE.md'), 'utf-8').replace(/\{\{(\w+)\}\}/g, (mm, k) => (k in fill ? fill[k] : mm));
+// The paper's <!--NOTICE--> parts are for a folder that keeps the notice, its <!--WAIVED--> parts for
+// one whose notice the owner waived: the other kind is dropped.
+const keep = WAIVED ? 'WAIVED' : 'NOTICE';
+const drop = WAIVED ? 'NOTICE' : 'WAIVED';
+const paper = readFileSync(join(HERE, 'START-HERE-POOL-FEE.md'), 'utf-8')
+  .replace(new RegExp(`<!--${drop}-->[\\s\\S]*?<!--/${drop}-->\\n?`, 'g'), '')
+  .replace(new RegExp(`<!--/?${keep}-->\\n?`, 'g'), '')
+  .replace(/\{\{(\w+)\}\}/g, (mm, k) => (k in fill ? fill[k] : mm));
+if (/<!--\/?(NOTICE|WAIVED)-->/.test(paper)) fail('the paper has a NOTICE or WAIVED part left open');
 const left = [...new Set(paper.match(/\{\{\w+\}\}/g) ?? [])];
 if (left.length) { rmSync(TMP, { recursive: true, force: true }); fail(`the paper has blanks this staging cannot fill: ${left.join(' ')}`); }
 writeFileSync(join(TMP, 'START-HERE.md'), paper);

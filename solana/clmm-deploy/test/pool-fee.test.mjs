@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { makeCore, noticeEnds, noticeStart, noticeState, cuLimitFor, MAX_CU } from '../scripts/lib/tiers.mjs';
-import { decidePoolFee, feeEffectProblem, changeStates } from '../scripts/lib/tierFee.mjs';
+import { decidePoolFee, feeEffectProblem, changeStates, noticeWaiver } from '../scripts/lib/tierFee.mjs';
 
 const web3 = createRequire('C:/Users/jimbo/solana-launch-release-2026-09-26/rehearsal/package.json')('@solana/web3.js');
 const disc = (s) => createHash('sha256').update(s).digest().subarray(0, 8).toString('hex');
@@ -264,6 +264,53 @@ test('the execute waits for the lock, then for the notice\'s end, and only then 
   d = decidePoolFee(cfg, state({ proposals: [early], clock: T('2026-12-23T15:59:00Z') }));
   assert.equal(d.action, null);
   assert.match(d.lines.at(-1).w, /may execute from 2026-12-23T16:00:00Z/);
+});
+
+// ---- the owner's waiver of the notice (2026-12-16) -------------------------------------------------------
+const WORDS = 'no we need this implemented right away so the real wait is the 48 hr lock if anything include this decision in the next island block';
+const waived = { ...cfg, notice: { ...cfg.notice, waived: { by: 'owner', at: '2026-12-16T06:40:00Z', words: WORDS } } };
+
+test('notice waived: member B is offered the approval at once, with no notice record, and the page names the owner\'s words', () => {
+  const clock = T('2026-12-16T07:00:00Z');
+  const d = decidePoolFee(waived, state({ proposals: [ours('Active')], member: B, clock, notice: null }));
+  assert.equal(d.action, 'approve', stops(d));
+  assert.equal(d.index, 40);
+  assert.ok(d.lines.some((l) => l.ok && l.w.includes(`waived the seven days' notice for this change on 2026-12-16 ("${WORDS}"): only the 48-hour lock holds the execute`)));
+  // Without the waiver the same moment holds B (no notice record).
+  assert.equal(decidePoolFee(cfg, state({ proposals: [ours('Active')], member: B, clock, notice: null })).action, null);
+  // Member A, who proposed, still has nothing more to sign.
+  assert.match(decidePoolFee(waived, state({ proposals: [ours('Active')], member: A, clock, notice: null })).lines.at(-1).w, /has your approval/);
+});
+
+test('notice waived: the execute waits for the 48-hour lock alone, then is offered with no notice record', () => {
+  const approved = ours('Approved', { approved: [A, B], timestamp: T('2026-12-16T07:00:00Z') });
+  let d = decidePoolFee(waived, state({ proposals: [approved], clock: T('2026-12-18T06:59:59Z'), notice: null }));
+  assert.equal(d.action, null);
+  assert.match(d.lines.at(-1).w, /time lock holds it until 2026-12-18T07:00:00Z/);
+  d = decidePoolFee(waived, state({ proposals: [approved], clock: T('2026-12-18T07:00:00Z'), notice: null }));
+  assert.equal(d.action, 'execute', stops(d));
+  assert.ok(d.lines.some((l) => l.ok && /waived the seven days' notice .*: the lock was the only wait/.test(l.w)));
+  // Without the waiver the notice still holds it, to 2026-12-23 16:00.
+  d = decidePoolFee(cfg, state({ proposals: [approved], clock: T('2026-12-18T07:00:00Z') }));
+  assert.equal(d.action, null);
+  assert.match(d.lines.at(-1).w, /may execute from 2026-12-23T16:00:00Z/);
+});
+
+test('a waiver without the owner\'s words and its time stops the page, at the approval and at the execute', () => {
+  const bad = [{ by: 'owner', at: '2026-12-16T06:40:00Z', words: '' }, { by: 'owner', at: '2026-12-16T06:40:00Z', words: '   ok    ' }, { by: 'someone', at: '2026-12-16T06:40:00Z', words: WORDS },
+    { by: 'owner', at: '2026-12-16 06:40', words: WORDS }, { by: 'owner', words: WORDS }, { by: 'owner', at: '2026-12-16T06:40:00Z' }, true, 'yes', {}];
+  for (const w of bad) {
+    const c = { ...cfg, notice: { ...cfg.notice, waived: w } };
+    assert.equal(noticeWaiver(c).ok, false, JSON.stringify(w));
+    const a = decidePoolFee(c, state({ proposals: [ours('Active')], member: B, clock: T('2026-12-22T00:00:00Z') }));
+    assert.equal(a.action, null, JSON.stringify(w));
+    assert.match(a.lines.at(-1).w, /not with the owner's words and the time: stop and ask/);
+    const e = decidePoolFee(c, state({ proposals: [ours('Approved', { approved: [A, B], timestamp: T('2026-12-16T07:00:00Z') })], clock: T('2026-12-24T00:00:00Z') }));
+    assert.equal(e.action, null, JSON.stringify(w));
+    assert.match(e.lines.at(-1).w, /not with the owner's words and the time/);
+  }
+  assert.equal(noticeWaiver(cfg), null, 'no waiver: the notice holds');
+  assert.deepEqual(noticeWaiver(waived), { ok: true, at: '2026-12-16T06:40:00Z', words: WORDS });
 });
 
 test('a missing, stale, wrong or pre-pin notice record offers nothing', () => {
