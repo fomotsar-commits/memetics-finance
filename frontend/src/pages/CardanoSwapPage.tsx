@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { ArtImg } from '../components/ArtImg';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { FinePrint } from '../components/ui/FinePrint';
@@ -775,9 +774,6 @@ export function CardanoSwapCard() {
 
 export default function CardanoSwapPage() {
   usePageTitle('Cardano Swap', 'Swap Cardano coins on memetics.finance, through Minswap V2 pools.');
-  useEffect(() => {
-    trackPageView('cardano-swap');
-  }, []);
   return (
     <>
       <PageArtBackdrop pageId="cardano-swap" />
