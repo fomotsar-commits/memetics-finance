@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-16
 
+- Chat: only a signed-in wallet can post, and only as itself. Until today anyone could post under any address, and fake "claim your BAYLA" posts linking to look-alike sites appeared in the Jungle Bay chat. They have been taken down. This site never asks you to sign anything to claim coins.
 - Pools, opening one or adding to one: hold a coin over the tank and it pours in, drag its water to set the amount, or type it. The review shows what you put in, the opening price, what it costs and your share, and the last button is held. Taking out on Solana is held too, and its tank drains by the part you pick.
 - Pools on Ethereum, Base, Robinhood Chain, HyperEVM and Cardano have the same page as Solana's: what you can do, your positions, then every pool, on phones too. The home page's pools card and the Add sheet show the same list.
 - Pools on Ethereum, Base and Robinhood Chain: a new pool the venue has not switched on yet is now listed, and says so. It has no Add button, and this site still sends it no swaps.
