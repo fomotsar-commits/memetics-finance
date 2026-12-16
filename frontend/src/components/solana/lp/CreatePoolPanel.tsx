@@ -9,11 +9,15 @@ import { assessOpening, estimatedLoss, matchMarket, mostBothAtMarket, openingPri
 import { priceInQuote, type OutsidePrice } from '../../../lib/solana/lp/outsidePrice';
 import { noPriceClause } from '../../../lib/solana/lp/poolHealth';
 import { SOL_QUOTE, orList, otherSideLine, type QuoteCoin } from '../../../lib/solana/lp/quotes';
+import { parseMintInput } from '../../../lib/solana/lp/mintInput';
+import type { PairChoice } from '../../../lib/solana/lp/outsideCoin';
+import { WSOL_MINT } from '../../../lib/solana/lp/mints';
 import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM, type TokenSafety } from '../../../lib/solana/lp/tokenSafety';
 import { afterFee, feeNow, feeRateText } from '../../../lib/solana/lp/transferFee';
 import { formatSolPrice } from '../../../lib/solana/lp/format';
 import { Notice, Row } from '../curve/ui';
-import { SHADOW, TOGGLE_CLS, baseUnitsToInput } from '../curve/uiFormat';
+import { SHADOW, TOGGLE_CLS, baseUnitsToInput, inputCls, inputStyle } from '../curve/uiFormat';
+import { Link } from 'react-router-dom';
 import { FeeTierValue, TxFlowView } from '../curve/TxFlowView';
 import { WalletNeeded } from '../curve/WalletNeeded';
 import { useReturnFocus, useTxFlow, type OnSettled } from '../curve/useTxFlow';
@@ -187,6 +191,10 @@ export function CreatePoolPanel(p: {
   reading: boolean;
   onClose: () => void;
   onReread: () => void;
+  /** The coin the address asks to pair with (`?pair=`), as read with the last lookup, and where its pool opens. */
+  pairChoice?: { mint: string; choice: PairChoice } | null;
+  /** Another coin: write the coin to pair with to the address; the next lookup reads it. Left out, no Another coin. */
+  onPair?: (m: string | null) => void;
 }) {
   const writes = useLpWrites();
   const gate = writes?.gate?.kind === 'open' ? writes.gate : null;
@@ -207,6 +215,8 @@ function CreateInner({
   reading,
   onClose,
   onReread,
+  pairChoice = null,
+  onPair,
   writes,
   api,
   gate,
@@ -223,7 +233,12 @@ function CreateInner({
   // whose pair is not taken (offers.ts `pairTaken`), else on the first. Chosen once, as the
   // form opens: a pair taken while the form is open (a stranger's pool lands) keeps the
   // form on that coin, where it says so, instead of moving it under the opener.
-  const [picked, setPicked] = useState<string | null>(() => (pairs.find((x) => x.taken === null) ?? pairs[0])?.coin.mint ?? null);
+  // A coin the address asks for (`?pair=`, read as one to pair with here) is the one it starts on.
+  const [picked, setPicked] = useState<string | null>(() => {
+    const asked = pairChoice?.choice.kind === 'here' ? pairChoice.choice.coin.mint : null;
+    if (asked !== null && pairs.some((x) => x.coin.mint === asked)) return asked;
+    return (pairs.find((x) => x.taken === null) ?? pairs[0])?.coin.mint ?? null;
+  });
   const pair = pairs.find((x) => x.coin.mint === picked) ?? pairs[0] ?? NO_PAIR;
   const coin = pair.coin;
 
@@ -534,6 +549,8 @@ function CreateInner({
         tokenMint: new PublicKey(mint),
         // The chosen coin, and its amount in that coin's own base units.
         quoteMint: new PublicKey(coin.mint),
+        // A coin off the list is built only as this form showed it (write/createPool.ts). A listed coin is looked up there.
+        ...(coin.outside ? { shownCoin: coin } : {}),
         quote: quoteRaw,
         token: tokRaw,
         shown: { terms: terms(config), standard: pair.standard },
@@ -610,6 +627,71 @@ function CreateInner({
     setSaidMarket(null);
   };
   const coinSaid = boxes.quote.trim() === '' ? coinNote : '';
+
+  // ── Another coin (owner, 2026-12-15: any token may be paired with any token) ──
+  // Its address is written to the page's address (`onPair`), and the next lookup reads the
+  // coin and its pair's pool (PoolFinder). A coin the address already asks for, that this form
+  // cannot pair here, opens the box with its answer. A coin it can is chosen under Another
+  // coin, never as a chip of its own: the chips are this site's own coins (owner, 2026-12-15).
+  // `another`: the box is open with no coin from it in use yet, so the form waits.
+  const startsAnother = pairChoice !== null && pairChoice.choice.kind !== 'here';
+  const [another, setAnother] = useState(startsAnother);
+  const [typedCoin, setTypedCoin] = useState(pairChoice?.mint ?? '');
+  const [typedWhy, setTypedWhy] = useState<string | null>(null);
+  // The coin asked for from the box, until the lookup that read it is in.
+  const [askedCoin, setAskedCoin] = useState<string | null>(startsAnother ? pairChoice!.mint : null);
+  const answeredCoin = askedCoin !== null && pairChoice?.mint === askedCoin && !reading ? pairChoice.choice : null;
+  // Read as a coin this form pairs with: it is chosen, and the form opens under the box.
+  const landed = answeredCoin?.kind === 'here' ? (pairs.find((x) => x.coin.mint === answeredCoin.coin.mint)?.coin ?? null) : null;
+  if (another && landed) {
+    setAnother(false);
+    setAskedCoin(null);
+    chooseCoin(landed);
+  }
+  const pickChip = (q: QuoteCoin) => {
+    setAnother(false);
+    setAskedCoin(null);
+    chooseCoin(q);
+  };
+  // A press, not only a change: when this form chooses a coin by itself (Use it, or a coin read
+  // in), the browser unticks the radio that was ticked without React hearing of it, and a
+  // press on that radio is then no change to React. Both handlers, so the press still counts.
+  const pressChip = (q: QuoteCoin) => {
+    if (another || q.mint !== coin.mint) pickChip(q);
+  };
+  const pressAnother = () => {
+    if (!another && !coin.outside) setAnother(true);
+  };
+  const submitTypedCoin = () => {
+    const parsed = parseMintInput(typedCoin);
+    const m = parsed.ok ? parsed.mint : typedCoin.trim() === WSOL_MINT ? WSOL_MINT : null;
+    if (m === null) {
+      setTypedWhy(parsed.ok ? null : parsed.reason);
+      return;
+    }
+    if (m === mint) {
+      setTypedWhy('That is this token itself. Paste the other coin.');
+      return;
+    }
+    // A coin already on the chips (SOL, USDC, …): that chip.
+    const chip = pairs.find((x) => x.coin.mint === m);
+    if (chip) {
+      setTypedWhy(null);
+      pickChip(chip.coin);
+      return;
+    }
+    if (m === WSOL_MINT || !onPair) {
+      setTypedWhy('Pick that coin above.');
+      return;
+    }
+    setTypedWhy(null);
+    setAskedCoin(m);
+    // The form waits for the new coin: what it shows is in the old one.
+    setAnother(true);
+    // The same coin asked again (after a read that failed): read it again.
+    if (pairChoice?.mint === m) onReread();
+    else onPair(m);
+  };
   const priceState =
     check.price.state === 'agrees' || check.price.state === 'disagrees' || check.price.state === 'empty' || check.price.state === 'no-market' ? check.price.state : 'unread';
   const readAt = outsideAt === null ? '' : `, read ${new Date(outsideAt).toLocaleTimeString('en-GB', { hour12: false })}`;
@@ -637,6 +719,7 @@ function CreateInner({
   const pairLabel = useId();
   const warningsId = useId();
   const pairName = useId();
+  const anotherId = useId();
   // What Review is described by, so a screen reader says it when focus reaches the button:
   // the check's warnings, then what the chosen coin itself adds to the risks. The coin's
   // line was not among them, so a clean USDC opening had a Review described by nothing.
@@ -681,7 +764,7 @@ function CreateInner({
       ) : (
         <>
           {/* First on the form: everything under it is in the coin chosen here. */}
-          {pairs.length > 1 ? (
+          {pairs.length > 1 || onPair ? (
             <div role="radiogroup" aria-labelledby={pairLabel} data-testid="lp-create-pair" data-coin={coin.symbol}>
               <span id={pairLabel} className="text-white text-[11px] block mb-1.5" style={SHADOW}>
                 Pair with
@@ -690,22 +773,92 @@ function CreateInner({
                   whole label is the 44px target. `relative` keeps the input inside it. The seven
                   choices wrap over two or three rows on a phone, each chip whole; none spills. */}
               <div className="flex flex-wrap gap-2">
-                {pairs.map(({ coin: q }) => (
+                {/* This site's own coins only: a coin from Another coin is chosen under it. */}
+                {pairs.filter(({ coin: q }) => !q.outside).map(({ coin: q }) => (
                   <label
                     key={q.mint}
                     className={`${TOGGLE_CLS} relative flex items-center justify-center gap-1.5 px-2 cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/70`}
-                    style={{ background: q.mint === coin.mint ? 'rgba(45,139,78,0.45)' : 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.18)' }}
+                    style={{ background: !another && q.mint === coin.mint ? 'rgba(45,139,78,0.45)' : 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.18)' }}
                   >
-                    <input type="radio" name={pairName} value={q.symbol} checked={q.mint === coin.mint} onChange={() => chooseCoin(q)} />
+                    <input type="radio" name={pairName} value={q.symbol} checked={!another && q.mint === coin.mint} onChange={() => pressChip(q)} onClick={() => pressChip(q)} />
                     <span className="text-[13px] font-semibold">{q.symbol}</span>
                   </label>
                 ))}
+                {onPair && (
+                  <label
+                    className={`${TOGGLE_CLS} relative flex items-center justify-center gap-1.5 px-2 cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/70`}
+                    style={{ background: another || coin.outside ? 'rgba(45,139,78,0.45)' : 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.18)' }}
+                  >
+                    <input type="radio" name={pairName} value="Another coin" checked={another || coin.outside} onChange={pressAnother} onClick={pressAnother} />
+                    <span className="text-[13px] font-semibold">Another coin</span>
+                  </label>
+                )}
               </div>
             </div>
           ) : (
             // Nothing to choose: the coin is said, and no group is drawn.
             <Row label="Paired with" value={`${coin.symbol}: this site pairs this token with ${coin.symbol} only.${otherSide ? ` ${otherSide}` : ''}`} mono={false} />
           )}
+          {(another || coin.outside) && (
+            <div className="space-y-2" data-testid="lp-create-another">
+              <label htmlFor={anotherId} className="text-white text-[11px] block" style={SHADOW}>
+                The other coin’s address
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id={anotherId}
+                  className={`${inputCls} font-mono min-w-0`}
+                  style={inputStyle}
+                  value={typedCoin}
+                  placeholder="Paste its address"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setTypedCoin(e.target.value);
+                    setTypedWhy(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitTypedCoin();
+                    }
+                  }}
+                />
+                <button type="button" className="btn-secondary min-h-[44px] px-4 text-[13px] shrink-0 whitespace-nowrap" onClick={submitTypedCoin}>
+                  Use it
+                </button>
+              </div>
+              <div role="status" className="space-y-2 [overflow-wrap:anywhere]">
+                {typedWhy !== null ? (
+                  <Notice tone="warn">{typedWhy}</Notice>
+                ) : askedCoin === null ? null : answeredCoin === null ? (
+                  <p>Reading that coin…</p>
+                ) : answeredCoin.kind === 'no' ? (
+                  <Notice tone="warn">{answeredCoin.reason}</Notice>
+                ) : answeredCoin.kind === 'there' ? (
+                  <div className="space-y-2" data-testid="lp-create-there">
+                    <Notice>
+                      A pool of these two coins is priced in this token, so it opens from {answeredCoin.name}’s page (
+                      <span className="font-mono">{askedCoin}</span>), with this token as the coin it is paired with.
+                    </Notice>
+                    <Link className="btn-primary inline-flex items-center justify-center w-full sm:w-auto min-h-[44px] px-4 text-[13px]" to={`/pools?mint=${askedCoin}&pair=${mint}&task=create`}>
+                      Open it from {answeredCoin.name}’s page
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+              {/* With a coin in use, the form below has its own Close. */}
+              {another && (
+                <button type="button" className="btn-secondary min-h-[44px] px-4 text-[13px]" onClick={onClose}>
+                  Close
+                </button>
+              )}
+            </div>
+          )}
+          {!another && (
+          <>
+          {/* A coin off the list: its ticker is its own claim, so its whole address is said with it. */}
+          {coin.outside && <Row label={`${coin.symbol} address`} value={coin.mint} />}
           <CoinRiskNotice coin={coin} id={coinRiskId} />
           {/* One pool per pair and fee tier (offers.ts `pairTaken`, owner ruling 2026-11-01):
               the pool is named in the card's own words for it, and Review is off. */}
@@ -971,6 +1124,8 @@ function CreateInner({
                   : 'Your SOL is wrapped into a token account for the opening, and that account is closed in the same transaction.'}
             </p>
           </FinePrint>
+          </>
+          )}
         </>
       )}
       <div className="space-y-1.5" data-testid="lp-create-terms">

@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-16
 
+- Pools on Solana: a token can be paired with any coin, not only SOL, USDC and the five island coins. In the form to open a pool, pick Another coin and paste its address. Such a pool is listed, added to, taken out of and swapped through like the others, and its pricing coin is named by its own ticker with its whole address. A coin that keeps back part of every transfer still cannot price a pool, and range pools still pair only with the seven listed coins.
 - Notice: no sooner than 2026-12-23 16:00 UTC, a swap through one of our Solana pools, range pools included, pays 0.5% of the trade instead of 1%, once the team's vault executes the change. Of each fee, 84% stays with the liquidity providers (0.42% of the trade), 10.4% goes to memetics.finance (0.052%) and 5.6% to Jungle Bay Island (0.028%).
 
 ### 2026-12-11

@@ -210,7 +210,8 @@ describe('Pair with: the coins a token can be paired with', () => {
     const { panel } = await openPanel();
     const group = within(panel).getByRole('radiogroup', { name: 'Pair with' });
     const options = within(group).getAllByRole('radio') as HTMLInputElement[];
-    expect(options.map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA', 'BOBO', 'SOY', 'BRAINLET', 'RIZZ']);
+    // Then Another coin (owner, 2026-12-15: any token with any token).
+    expect(options.map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA', 'BOBO', 'SOY', 'BRAINLET', 'RIZZ', 'Another coin']);
     expect(options.map((o) => o.checked)).toEqual(options.map((_, i) => i === 0));
     // Keyboard: native radio buttons under one name are one Tab stop, and the arrow keys move the choice.
     for (const o of options) {
@@ -231,29 +232,25 @@ describe('Pair with: the coins a token can be paired with', () => {
   it('BAYLA itself: SOL or USDC, never BAYLA with BAYLA, and never a coin ranked below it', async () => {
     mount(readers(), { mint: BAYLA });
     const { panel } = await openPanel();
-    expect((within(panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC']);
+    expect((within(panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC', 'Another coin']);
   });
 
   it('an island coin itself: only the coins that outrank it. BOBO: SOL, USDC or BAYLA; RIZZ: every coin but itself', async () => {
     mount(readers(), { mint: BOBO_QUOTE.mint });
     const bobo = await openPanel();
-    expect((within(bobo.panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA']);
+    expect((within(bobo.panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA', 'Another coin']);
     cleanup();
     mount(readers(), { mint: RIZZ_QUOTE.mint });
     const rizz = await openPanel();
-    expect((within(rizz.panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA', 'BOBO', 'SOY', 'BRAINLET']);
+    expect((within(rizz.panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => o.value)).toEqual(['SOL', 'USDC', 'BAYLA', 'BOBO', 'SOY', 'BRAINLET', 'Another coin']);
   });
 
-  it('USDC itself: SOL only, so there is nothing to choose; the coin is said and no group is drawn', async () => {
+  it('USDC itself: SOL, or another coin; it starts on SOL', async () => {
     mount(readers(), { mint: USDC });
     const { panel } = await openPanel();
-    expect(within(panel).queryByRole('radiogroup')).toBeNull();
-    expect(within(panel).queryByRole('radio')).toBeNull();
-    expect(row(panel, 'Paired with')).toHaveTextContent('SOL: this site pairs this token with SOL only');
-    // Not a dead end: a USDC and BAYLA pool is the same pool read from BAYLA's side (and so for each island coin), and the row says so.
-    expect(row(panel, 'Paired with')).toHaveTextContent(
-      'SOL: this site pairs this token with SOL only. To find or open a pool of USDC with BAYLA, BOBO, SOY, BRAINLET or RIZZ, look up that coin and pair it with USDC.',
-    );
+    // Not a dead end: a USDC and BAYLA pool is BAYLA's pool, and Another coin sends there (outsideCoin.ts `choosePair`).
+    expect((within(panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => [o.value, o.checked])).toEqual([['SOL', true], ['Another coin', false]]);
+    expect(within(panel).queryByText('Paired with')).toBeNull();
     expect(coinBox(panel, 'SOL')).toBeInTheDocument();
   });
 });
@@ -265,7 +262,7 @@ describe('Pair with: the coins a token can be paired with', () => {
 // is BAYLA's pool, listed under BAYLA). The page names the coins that WERE searched, and
 // says where the other pool is before the form is opened.
 describe('a pairing coin looked up as the token: the page names the coins that were searched', () => {
-  const OTHER_SIDE = 'To find or open a pool of USDC with BAYLA, BOBO, SOY, BRAINLET or RIZZ, look up that coin and pair it with USDC.';
+  const OTHER_SIDE = 'To find or open a pool of USDC with BAYLA, BOBO, SOY, BRAINLET, RIZZ or any other coin, look up that coin and pair it with USDC.';
   const said = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const status = () => said(screen.getByTestId('lp-status'));
 
@@ -313,7 +310,7 @@ describe('a pairing coin looked up as the token: the page names the coins that w
   });
 
   it('BAYLA: SOL or USDC were searched, and the four coins ranked below it are pointed to from the other side', async () => {
-    const BAYLA_OTHER_SIDE = 'To find or open a pool of BAYLA with BOBO, SOY, BRAINLET or RIZZ, look up that coin and pair it with BAYLA.';
+    const BAYLA_OTHER_SIDE = 'To find or open a pool of BAYLA with BOBO, SOY, BRAINLET, RIZZ or any other coin, look up that coin and pair it with BAYLA.';
     mount(readers(), { mint: BAYLA });
     const card = await offered();
     expect(said(screen.getByTestId('lp-no-pools'))).toBe(`No pools pairing this token with SOL or USDC found. ${BAYLA_OTHER_SIDE}`);
@@ -323,14 +320,15 @@ describe('a pairing coin looked up as the token: the page names the coins that w
     expect(card).not.toHaveTextContent(BAYLA_OTHER_SIDE);
   });
 
-  it('RIZZ: every coin but itself was searched. No coin ranks below RIZZ, so no other side is named', async () => {
+  it('RIZZ: every coin but itself was searched. No listed coin ranks below RIZZ, so the other side names only any other coin', async () => {
+    const RIZZ_OTHER_SIDE = 'To find or open a pool of RIZZ with any other coin, look up that coin and pair it with RIZZ.';
     mount(readers(), { mint: RIZZ_QUOTE.mint });
     const card = await offered();
-    expect(said(screen.getByTestId('lp-no-pools'))).toBe('No pools pairing this token with SOL, USDC, BAYLA, BOBO, SOY or BRAINLET found.');
-    expect(status()).toBe('No pools pairing this token with SOL, USDC, BAYLA, BOBO, SOY or BRAINLET found.');
+    expect(said(screen.getByTestId('lp-no-pools'))).toBe(`No pools pairing this token with SOL, USDC, BAYLA, BOBO, SOY or BRAINLET found. ${RIZZ_OTHER_SIDE}`);
+    expect(status()).toBe(`No pools pairing this token with SOL, USDC, BAYLA, BOBO, SOY or BRAINLET found. ${RIZZ_OTHER_SIDE}`);
     expect(card).toHaveTextContent('There is no SOL, USDC, BAYLA, BOBO, SOY or BRAINLET pool to add liquidity to yet. Opening one is how the first liquidity goes in.');
     expect(card).toHaveTextContent('No SOL, USDC, BAYLA, BOBO, SOY or BRAINLET pool for this token yet. You can open the first one on the public fee tier (read just now):');
-    expect(document.body).not.toHaveTextContent('To find or open a pool of');
+    expect(card).not.toHaveTextContent(RIZZ_OTHER_SIDE);
   });
 
   it('any other token: all seven coins were searched, and every sentence is word for word what it was', async () => {
@@ -1680,5 +1678,118 @@ describe('an opening whose own share could never be taken out', () => {
     await waitFor(() => expect(alert).toHaveTextContent(cannotLeave(symbol)));
     expect(alert).not.toHaveTextContent('the token');
     expect(reviewButton(panel)).toBeDisabled();
+  }, LONG);
+});
+
+// Owner, 2026-12-15: "pair any token with any token". The form's last choice, Another coin,
+// takes any coin's address. A coin that prices the pool here is chosen under Another coin,
+// never as a chip of its own (owner, 2026-12-15: the chips are this site's own coins), named by
+// its own ticker with its whole address beside it; a pool that is the other coin's opens from
+// that coin's page; anything else is refused in words. Nothing is built for a coin the page
+// did not read (write/createPool.ts `shownCoin`).
+describe('Another coin: pair the token with any coin', () => {
+  // LOW sorts below any random key and HIGH above it: with both under the classic program, the lower prices the pool.
+  const LOW = new PublicKey(Uint8Array.from({ length: 32 }, (_, i) => (i === 31 ? 7 : 0))).toBase58();
+  const HIGH = new PublicKey(new Uint8Array(32).fill(255)).toBase58();
+  const named = (mint: string, symbol: string): TokenSafety => ({ ...tokenFor(mint), name: symbol, symbol }) as TokenSafety;
+  const anyPair = (more: Record<string, TokenSafety>) =>
+    readers({
+      safety: vi.fn(async (mints: string[]) => new Map(mints.map((m) => [m, more[m] ?? tokenFor(m)]))),
+      findPools: vi.fn(async (mint: PublicKey) => search([], { mint: mint.toBase58() })),
+    });
+  const ask = async (panel: HTMLElement, address: string) => {
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Another coin' }));
+    type(within(panel).getByLabelText('The other coin’s address'), address);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Use it' }));
+  };
+
+  it('a coin that prices the pool here is chosen under Another coin, with its whole address, and Review builds with the coin as read', async () => {
+    const r = anyPair({ [LOW]: named(LOW, 'WIF') });
+    const prepareLpCreate = notBuilt();
+    mount(r, { api: { prepareLpCreate } });
+    const { panel } = await openPanel();
+    await ask(panel, LOW);
+    expect(await within(panel).findByText('WIF address', {}, { timeout: LONG })).toBeInTheDocument();
+    // The chips stay this site's own coins; Another coin stays chosen, its box keeping the address.
+    expect((within(panel).getAllByRole('radio') as HTMLInputElement[]).map((o) => [o.value, o.checked])).toEqual([
+      ['SOL', false], ['USDC', false], ['BAYLA', false], ['BOBO', false], ['SOY', false], ['BRAINLET', false], ['RIZZ', false], ['Another coin', true],
+    ]);
+    expect(within(panel).getByLabelText('The other coin’s address')).toHaveValue(LOW);
+    // The pair's own pool address was searched with the token (poolFinder.ts `knownPoolAddresses`).
+    expect(r.findPools).toHaveBeenCalledWith(MINT, undefined, [LOW]);
+    expect(row(panel, 'WIF address')).toHaveTextContent(LOW);
+    await within(panel).findByRole('button', { name: 'Max WIF' });
+    type(coinBox(panel, 'WIF' as QuoteSymbol), '50');
+    type(tokens(panel), '50');
+    await waitFor(() => expect(reviewButton(panel)).toBeEnabled());
+    await act(async () => {
+      fireEvent.click(reviewButton(panel));
+    });
+    expect(handed(prepareLpCreate)).toMatchObject({
+      quoteMint: new PublicKey(LOW),
+      quote: 50_000_000n,
+      token: 50_000_000n,
+      shownCoin: { mint: LOW, symbol: 'WIF', decimals: 6, native: false, program: TOKEN_PROGRAM, risk: null, outside: true },
+    });
+  }, LONG);
+
+  it('a chip takes the form back to that coin and closes the box; Another coin and Use it bring the coin back', async () => {
+    mount(anyPair({ [LOW]: named(LOW, 'WIF') }));
+    const { panel } = await openPanel();
+    await ask(panel, LOW);
+    expect(await within(panel).findByText('WIF address', {}, { timeout: LONG })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('radio', { name: 'SOL' }));
+    expect(within(panel).queryByTestId('lp-create-another')).toBeNull();
+    expect(within(panel).queryByText('WIF address')).toBeNull();
+    expect(coinBox(panel, 'SOL')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Another coin' }));
+    // The box opens on the coin it last used, and the form waits for a press.
+    expect(within(panel).getByLabelText('The other coin’s address')).toHaveValue(LOW);
+    expect(within(panel).queryByLabelText('SOL to put in')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Use it' }));
+    expect(await within(panel).findByText('WIF address')).toBeInTheDocument();
+    expect((within(panel).getByRole('radio', { name: 'Another coin' }) as HTMLInputElement).checked).toBe(true);
+  }, LONG);
+
+  it('a pool that would be priced in this token opens from the other coin’s page, with this token as its coin', async () => {
+    mount(anyPair({ [HIGH]: named(HIGH, 'HIGHC') }));
+    const { panel } = await openPanel();
+    await ask(panel, HIGH);
+    const there = await within(panel).findByTestId('lp-create-there', {}, { timeout: LONG });
+    expect(there).toHaveTextContent(`A pool of these two coins is priced in this token, so it opens from HIGHC’s page (${HIGH}), with this token as the coin it is paired with.`);
+    expect(within(there).getByRole('link', { name: 'Open it from HIGHC’s page' })).toHaveAttribute('href', `/pools?mint=${HIGH}&pair=${M}&task=create`);
+    // Nothing to build here: no amount boxes, no Review.
+    expect(within(panel).queryByRole('button', { name: 'Review: open the pool' })).toBeNull();
+  }, LONG);
+
+  it('that page opens the form by itself, on this token as the coin, under Another coin', async () => {
+    const r = anyPair({ [HIGH]: named(HIGH, 'HIGHC'), [M]: named(M, 'CORN') });
+    render(
+      <MemoryRouter initialEntries={[`/pools?mint=${HIGH}&pair=${M}&task=create`]}>
+        <LpInner readers={r} writes={{ mode: 'on', load: vi.fn(async () => fakeLpApi({ readCreateFacts: vi.fn(async () => readyFacts()) })), gateRpc: unusedGateRpc }} />
+      </MemoryRouter>,
+    );
+    const panel = await screen.findByTestId('lp-create-panel', {}, { timeout: LONG });
+    expect(await within(panel).findByText('CORN address', {}, { timeout: LONG })).toBeInTheDocument();
+    expect(row(panel, 'CORN address')).toHaveTextContent(M);
+    expect(within(panel).queryByRole('radio', { name: 'CORN' })).toBeNull();
+    expect((within(panel).getByRole('radio', { name: 'Another coin' }) as HTMLInputElement).checked).toBe(true);
+    expect(within(panel).getByLabelText('The other coin’s address')).toHaveValue(M);
+    // Its amount box is the coin's.
+    expect(coinBox(panel, 'CORN' as QuoteSymbol)).toBeInTheDocument();
+  }, LONG);
+
+  it('a coin already on the chips is that chip; the token itself and a coin not there are refused in words', async () => {
+    const absent = key().toBase58();
+    const r = anyPair({ [absent]: { kind: 'absent', mint: absent } });
+    mount(r);
+    const { panel } = await openPanel();
+    await ask(panel, USDC);
+    await waitFor(() => expect((within(panel).getByRole('radio', { name: 'USDC' }) as HTMLInputElement).checked).toBe(true));
+    expect(r.findPools).not.toHaveBeenCalledWith(MINT, undefined, [USDC]);
+    await ask(panel, M);
+    expect(within(panel).getByTestId('lp-create-another')).toHaveTextContent('That is this token itself. Paste the other coin.');
+    await ask(panel, absent);
+    await waitFor(() => expect(within(panel).getByTestId('lp-create-another')).toHaveTextContent('There is no token at that address.'), { timeout: LONG });
   }, LONG);
 });

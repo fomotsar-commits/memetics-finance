@@ -367,7 +367,7 @@ describe('your positions', () => {
     const aside = await screen.findByTestId('lp-positions-set-aside');
     const rows = within(aside).getAllByTestId('lp-position');
     expect(rows.map((r) => r.getAttribute('data-pool-kind'))).toEqual(['other-pair', 'absent', 'not-a-pool']);
-    expect(rows[0]).toHaveTextContent(`Neither side of this pool is ${QUOTE_COINS_OR}. This site does not show those pools, so nothing about it is checked here.`);
+    expect(rows[0]).toHaveTextContent('This pool is priced in a coin this site never prices a pool in (one that keeps back part of every transfer, say). This site does not show those pools, so nothing about it is checked here.');
     expect(rows[0]).toHaveTextContent(t0);
     expect(rows[1]).toHaveTextContent(/could not be confirmed on chain/);
     expect(rows[2]).toHaveTextContent(/not owned by the pool program/);
