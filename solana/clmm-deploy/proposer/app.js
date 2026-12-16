@@ -46,11 +46,11 @@ if (POOLFEE) {
   $('title').textContent = `Our pools on Solana: the swap fee, from ${from} to ${to}`;
   const row = (c) => `<tr><td>${esc(settingName(c))}</td><td>${pct(c.from)}</td><td>${pct(c.to)}</td>${split(want(c), c.to)}<td><code>${core.settingOf(c).toBase58()}</code></td></tr>`;
   $('what').innerHTML = `<h2>What this one proposal does, when it executes</h2>
-<p>It sets the fee of each swap on the fee settings below from ${from} to ${to}, and changes nothing else about them: the split, the owners and every other field stay as they are. It applies to every pool on each setting, and to every position in them. The vault signs it; it costs the vault nothing. It cannot execute before the notice's end: seven days after the notice line went public on mvp-launch, and not before ${esc(cfg.notice.notBefore)}.</p>
+<p>It sets the fee of each swap on the fee settings below from ${from} to ${to}, and changes nothing else about them: the split, the owners and every other field stay as they are. It applies to every pool on each setting, and to every position in them. The vault signs it; it costs the vault nothing. ${cfg.notice.waived ? `The owner waived the seven days' notice for this change on ${esc(String(cfg.notice.waived.at).slice(0, 10))} (&ldquo;${esc(cfg.notice.waived.words)}&rdquo;): it can execute 48 hours after the second approval.` : `It cannot execute before the notice's end: seven days after the notice line went public on mvp-launch, and not before ${esc(cfg.notice.notBefore)}.`}</p>
 <table><tr><th>Fee setting</th><th>Now</th><th>After</th><th>LPs keep, after</th><th>Venue (vault), after</th><th>Island (Workshop), after</th><th>Account</th></tr>
 ${POOLFEE.map(row).join('\n')}</table>
 <p>Range program <code>${esc(cfg.programId)}</code> · standard-pool program <code>${esc(cfg.pool.programId)}</code> · vault <code>${esc(cfg.addr.vault)}</code> · Workshop <code>${esc(cfg.addr.workshop)}</code></p>
-<p>The notice, exactly as it must stand on mvp-launch: <q>${esc(cfg.notice.line)}</q></p>`;
+<p>${cfg.notice.waived ? 'The notice as it went public on mvp-launch (its date no longer holds the execute)' : 'The notice, exactly as it must stand on mvp-launch'}: <q>${esc(cfg.notice.line)}</q></p>`;
 } else if (FEE) {
   const t = cfg.tiers.find((x) => x.index === FEE.index);
   document.title = `Range pools: fee tier ${FEE.index} to ${pct(FEE.to)}`;

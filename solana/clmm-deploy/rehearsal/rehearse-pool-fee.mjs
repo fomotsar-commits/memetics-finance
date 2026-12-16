@@ -9,7 +9,9 @@
 // staging the mainnet pool-fee folder requires.
 //
 //   node rehearse-pool-fee.mjs --range-binary <the deployed raydium_clmm.so> --pool-binary <the deployed cp_swap.so>
-//   env: CLMM_WORK (a work folder of its own), CLMM_TIME_LOCK (default 20), CLMM_FEATURES_FROM (a work
+//   env: CLMM_WAIVE_NOTICE (the owner's words: rehearse a folder whose notice the owner waived; member B
+//        approves at once and the lock alone holds the execute),
+//        CLMM_WORK (a work folder of its own), CLMM_TIME_LOCK (default 20), CLMM_FEATURES_FROM (a work
 //        folder whose deactivate-features.txt to copy: mainnet's feature set), TF_FRONTEND_MODULES
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,6 +38,7 @@ const FAKE_PORT = 18991;
 const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
 const LOCK = Number(process.env.CLMM_TIME_LOCK ?? 20);
 const NOTICE_SECONDS = 45;
+const WAIVE = process.env.CLMM_WAIVE_NOTICE?.trim() || null;
 const MAINNET = 'https://api.mainnet-beta.solana.com';
 const RANGE = '7ghzbbmq59QEbdweSzM1ggpeBH1Q2CyxZg4Tr2x8Aso';
 const POOL = 'EKS4C6xvV9A5DMWaWtVnFvi7ru78EhqRAoddEMpQ2BtT';
@@ -144,7 +147,7 @@ try {
   // ---- the folder, staged against this chain ----------------------------------------------------------
   rmSync(PACK, { recursive: true, force: true });
   const st = spawnSync(process.execPath, [join(DEPLOY, 'stage-pool-fee.mjs'), '--kind', 'rehearsal', '--range-binary', rangeSo, '--pool-binary', poolSo, '--out', PACK, '--rpc', RPC,
-    '--notice-repo', FAKE, '--notice-days', String(NOTICE_SECONDS / 86400), '--notice-since', SINCE, '--notice-not-before', NOT_BEFORE, '--port', String(PAGE_PORT)], { encoding: 'utf-8' });
+    '--notice-repo', FAKE, '--notice-days', String(NOTICE_SECONDS / 86400), '--notice-since', SINCE, '--notice-not-before', NOT_BEFORE, '--port', String(PAGE_PORT), ...(WAIVE ? ['--waive-notice', WAIVE] : [])], { encoding: 'utf-8' });
   step('R0', 'stage-pool-fee.mjs makes a rehearsal folder against the running programs', st.status === 0, (st.stdout + st.stderr).trim().split('\n').slice(-4).join(' | '));
   const CFG = JSON.parse(readFileSync(join(PACK, 'config.json'), 'utf-8'));
   if (base.split('\n').includes(CFG.notice.line)) throw new Error('the stand-in GitHub starts with the notice line already merged');
@@ -154,7 +157,7 @@ try {
   const bad = spawnSync(process.execPath, [join(DEPLOY, 'stage-pool-fee.mjs'), '--kind', 'devnet'], { encoding: 'utf-8' });
   step('R2', 'stage-pool-fee.mjs refuses a devnet folder', bad.status === 2 && /--kind mainnet \| rehearsal/.test(bad.stderr), bad.stderr.trim());
   const paper = readFileSync(join(PACK, 'START-HERE.md'), 'utf-8');
-  step('R3', 'the paper is filled: no blank left, the three settings and the split after (0.42%, 0.052%, 0.028%) named', !/\{\{\w+\}\}/.test(paper) && [SETTINGS.range0, SETTINGS.range1, SETTINGS.pool1, '0.42%', '0.052%', '0.028%'].every((x) => paper.includes(x)));
+  step('R3', 'the paper is filled: no blank left, the three settings and the split after (0.42%, 0.052%, 0.028%) named', !/\{\{\w+\}\}/.test(paper) && !/<!--\/?(NOTICE|WAIVED)-->/.test(paper) && (WAIVE ? paper.includes(WAIVE) && !paper.includes('Record the notice.**') : paper.includes('Record the notice.**') && !paper.includes('You waived that notice')) && [SETTINGS.range0, SETTINGS.range1, SETTINGS.pool1, '0.42%', '0.052%', '0.028%'].every((x) => paper.includes(x)));
 
   const url = (f) => new URL(`file:///${f.replace(/\\/g, '/')}`);
   const { makeCore } = await import(url(join(PACK, 'scripts', 'lib', 'tiers.mjs')));
@@ -293,19 +296,27 @@ try {
   step('F6', 'member A, having approved, has nothing more to sign', d.action === null && /has your approval/.test(d.lines.at(-1).w));
 
   // ---- the notice -------------------------------------------------------------------------------------
-  d = decidePoolFee(CFG, await state(B));
-  step('N0', 'before the notice is recorded, member B is offered no approval', d.action === null && /has not been recorded/.test(d.lines.at(-1).w), d.lines.at(-1).w);
-  let rec = packStep('5-record-notice.mjs');
-  step('N1', 'before the notice line merges, 5-record-notice.mjs says it is not public and records nothing', rec.code === 1 && /not public/.test(rec.out) && !noticeRec(), rec.result);
-  const merged = ghCommit(isoS(Date.now()), base.replace('## [Unreleased]\n', `## [Unreleased]\n\n### rehearsal\n\n${CFG.notice.line}\n`));
-  rec = packStep('5-record-notice.mjs');
-  const mergedAt = Date.parse(merged.date) / 1000;
-  step('N2', '5-record-notice.mjs then records the notice as public from its merge', rec.code === 0 && noticeRec()?.continuousSince === merged.date && noticeRec()?.firstCommit === merged.sha, rec.result);
-  const ends = Math.max(mergedAt + NOTICE_SECONDS, Date.parse(NOT_BEFORE) / 1000);
-  d = decidePoolFee(CFG, await state(B));
-  const clockNow = await core.clock(conn);
-  step('N3', 'member B\'s approval waits until its lock would end no sooner than the notice\'s end', (clockNow >= ends - LOCK) || (d.action === null && /waits for your approval from/.test(d.lines.at(-1).w)), `${d.lines.at(-1).w}; the notice ends ${new Date(ends * 1000).toISOString()}`);
-  while ((await core.clock(conn)) < ends - LOCK) await sleep(1000);
+  let rec = null;
+  let ends = 0;
+  if (WAIVE) {
+    d = decidePoolFee(CFG, await state(B));
+    step('NW', 'the owner waived the notice: member B is offered the approval at once, with no notice recorded, and the page names the owner\'s words',
+      d.action === 'approve' && d.index === idx && !noticeRec() && d.lines.some((l) => l.ok && l.w.includes(`("${WAIVE}"): only the`)) && CFG.notice.waived?.words === WAIVE, d.lines.at(-2)?.w);
+  } else {
+    d = decidePoolFee(CFG, await state(B));
+    step('N0', 'before the notice is recorded, member B is offered no approval', d.action === null && /has not been recorded/.test(d.lines.at(-1).w), d.lines.at(-1).w);
+    rec = packStep('5-record-notice.mjs');
+    step('N1', 'before the notice line merges, 5-record-notice.mjs says it is not public and records nothing', rec.code === 1 && /not public/.test(rec.out) && !noticeRec(), rec.result);
+    const merged = ghCommit(isoS(Date.now()), base.replace('## [Unreleased]\n', `## [Unreleased]\n\n### rehearsal\n\n${CFG.notice.line}\n`));
+    rec = packStep('5-record-notice.mjs');
+    const mergedAt = Date.parse(merged.date) / 1000;
+    step('N2', '5-record-notice.mjs then records the notice as public from its merge', rec.code === 0 && noticeRec()?.continuousSince === merged.date && noticeRec()?.firstCommit === merged.sha, rec.result);
+    ends = Math.max(mergedAt + NOTICE_SECONDS, Date.parse(NOT_BEFORE) / 1000);
+    d = decidePoolFee(CFG, await state(B));
+    const clockNow = await core.clock(conn);
+    step('N3', 'member B\'s approval waits until its lock would end no sooner than the notice\'s end', (clockNow >= ends - LOCK) || (d.action === null && /waits for your approval from/.test(d.lines.at(-1).w)), `${d.lines.at(-1).w}; the notice ends ${new Date(ends * 1000).toISOString()}`);
+    while ((await core.clock(conn)) < ends - LOCK) await sleep(1000);
+  }
 
   // Member B approves, on the page: the lock starts.
   p = await open(B);
@@ -317,11 +328,11 @@ try {
   const early = await core.simulate(conn, A.publicKey.toBase58(), [core.executeIx(A.publicKey.toBase58(), idx)]);
   step('F9', 'an execute sent around the page before the lock ends is refused by Squads itself', !early.ok && early.logs.some((l) => /TimeLockNotReleased/.test(l)));
   const pr = core.decodeProposal((await conn.getAccountInfo(core.proposalPda(idx))).data);
-  step('F9b', 'the chain\'s lock ends no sooner than the notice', pr.timestamp + LOCK >= ends, `lock ends ${new Date((pr.timestamp + LOCK) * 1000).toISOString()}, notice ${new Date(ends * 1000).toISOString()}`);
+  if (!WAIVE) step('F9b', 'the chain\'s lock ends no sooner than the notice', pr.timestamp + LOCK >= ends, `lock ends ${new Date((pr.timestamp + LOCK) * 1000).toISOString()}, notice ${new Date(ends * 1000).toISOString()}`);
   while ((await core.clock(conn)) < pr.timestamp + LOCK + 1) await sleep(1000);
-  rec = packStep('5-record-notice.mjs');
+  rec = WAIVE ? null : packStep('5-record-notice.mjs');
   d = decidePoolFee(CFG, await state(A));
-  step('F10', 'after the lock and the notice, the page offers the execute', rec.code === 0 && d.action === 'execute' && d.index === idx, d.lines.at(-1).w);
+  step('F10', WAIVE ? 'after the lock alone (the notice waived), the page offers the execute' : 'after the lock and the notice, the page offers the execute', (WAIVE || rec.code === 0) && d.action === 'execute' && d.index === idx, d.lines.at(-1).w);
 
   // The execute, on the page.
   const vaultBefore = await bal(CFG.addr.vault);
@@ -347,14 +358,14 @@ try {
   d = decidePoolFee(CFG, await state(B));
   step('V3', 'the decision now says done, for either member', d.action === 'done');
 
-  const about = `Rehearsed ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC on a local chain: both pool programs byte for byte as they run on mainnet (range sha256 ${sha(readFileSync(rangeSo))}, standard pools ${sha(readFileSync(poolSo))}), each at its own address with the vault as its upgrade authority; their four fee settings copied byte for byte from mainnet; the real Squads program; and a copy of the vault's multisig with its two members swapped for local keys and a time lock of ${LOCK} seconds standing in for 48 hours. A stand-in for GitHub served mvp-launch's history, and the notice line merged into it partway through; ${NOTICE_SECONDS} seconds stood in for seven days. This folder's page, in a headless browser with a stand-in wallet holding each member's local key, proposed (member A), held member B's approval until the lock would end no sooner than the notice, approved (member B) and, after the lock, checked the execute's effect with the network and executed it. Member A's proposal cost it ${(Number(aSpent) / 1e9).toFixed(6)} SOL at that chain's rent.
+  const about = `Rehearsed ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC on a local chain: both pool programs byte for byte as they run on mainnet (range sha256 ${sha(readFileSync(rangeSo))}, standard pools ${sha(readFileSync(poolSo))}), each at its own address with the vault as its upgrade authority; their four fee settings copied byte for byte from mainnet; the real Squads program; and a copy of the vault's multisig with its two members swapped for local keys and a time lock of ${LOCK} seconds standing in for 48 hours. ${WAIVE ? `The owner's waiver of the seven days' notice was staged into the folder ("${WAIVE}"), and no notice was recorded.` : `A stand-in for GitHub served mvp-launch's history, and the notice line merged into it partway through; ${NOTICE_SECONDS} seconds stood in for seven days.`} This folder's page, in a headless browser with a stand-in wallet holding each member's local key, proposed (member A), ${WAIVE ? 'offered member B\'s approval at once,' : 'held member B\'s approval until the lock would end no sooner than the notice,'} approved (member B) and, after the lock, checked the execute's effect with the network and executed it. Member A's proposal cost it ${(Number(aSpent) / 1e9).toFixed(6)} SOL at that chain's rent.
 
 | | What was tried | |
 |---|---|---|
 ${results.map((x) => `| ${x.id} | ${x.what} | ${x.pass ? 'passed' : 'FAILED'} |`).join('\n')}
 
 What it could not cover: mainnet itself (its fees, its load, its rate limits), GitHub itself, your wallet app on the page (the rehearsal signed with key files), and the 48 hours and the seven days themselves.`;
-  const out = { at: new Date().toISOString(), purpose: 'pool-fee', changes: CFG.changes, range: { sha256: CFG.binary.sha256, bytes: CFG.binary.bytes }, pool: { sha256: CFG.pool.binary.sha256, bytes: CFG.pool.binary.bytes }, timeLock: LOCK, noticeSeconds: NOTICE_SECONDS, about, results };
+  const out = { at: new Date().toISOString(), purpose: 'pool-fee', changes: CFG.changes, range: { sha256: CFG.binary.sha256, bytes: CFG.binary.bytes }, pool: { sha256: CFG.pool.binary.sha256, bytes: CFG.pool.binary.bytes }, timeLock: LOCK, noticeSeconds: NOTICE_SECONDS, noticeWaived: !!WAIVE, about, results };
   writeFileSync(join(R, 'rehearsal-results.json'), JSON.stringify(out, null, 1));
   const failed = results.filter((x) => !x.pass);
   console.log(`\nrehearsal: ${results.length} steps, ${failed.length} failed${failed.length ? ': ' + failed.map((x) => x.id).join(', ') : ''}`);
