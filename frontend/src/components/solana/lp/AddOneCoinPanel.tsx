@@ -33,6 +33,7 @@ import { CHECK_KEEPS_FAILING, LOST_ANSWER_TITLE, LOST_NO_SIGNATURE, OWN_POOL_REV
 import type { AggregatorSeen } from '../../../lib/launcher/solana/write/types';
 import { useVenueSwap } from '../../swap/useVenueSwap';
 import { CoinName } from '../../ui/CoinName';
+import { Tell } from '../../ui/Tell';
 import { FinePrint } from '../../ui/FinePrint';
 import { PendingTradeCard } from '../curve/PendingTradeCard';
 import { noteKey, readPendingTrades, swapPendingScope } from '../curve/pendingTrade';
@@ -126,7 +127,8 @@ type Phase =
 /** Is `p` the step 2 of `owner` whose step 1 was `step`? The floor's pour is that step's only while it is. */
 const isStepTwo = (p: Phase, owner: string, step: string) => p.kind === 'step2' && p.owner === owner && p.note.signature === step;
 
-type Said = { title: string; text: string; tone: 'warn' | 'bad' | 'info' };
+/** `short`: the line in view when the title alone does not carry the fact; the title and text are folded under it. */
+type Said = { title: string; text: string; tone: 'warn' | 'bad' | 'info'; short?: string };
 
 /**
  * "Add with one coin", in place inside a pool card (owner, 2026-10-13). Step 1 swaps the
@@ -560,7 +562,7 @@ function OneCoinInner({
       setSaid(
         end === 'failed'
           ? { title: 'Step 1 did not land', text: `${shortSig(w.signature)} was refused on chain. Only the network fee was spent.`, tone: 'warn' }
-          : { title: 'Step 1 not confirmed', text: `Whether ${shortSig(w.signature)} landed could not be read. Check your wallet before you press again.`, tone: 'warn' },
+          : { title: 'Step 1 not confirmed', short: 'Step 1 not confirmed: check your wallet first', text: `Whether ${shortSig(w.signature)} landed could not be read. Check your wallet before you press again.`, tone: 'warn' },
       );
       setPhase({ kind: 'form' });
     })();
@@ -687,7 +689,7 @@ function OneCoinInner({
     setPhase({ kind: 'planning' });
     const read = await readPool();
     if (!read) {
-      setSaid({ title: 'Not read', text: 'This pool could not be read just now. Nothing was sent. Try again in a moment.', tone: 'warn' });
+      setSaid({ title: 'Not read', short: 'Pool not read: nothing sent', text: 'This pool could not be read just now. Nothing was sent. Try again in a moment.', tone: 'warn' });
       setPhase({ kind: 'form' });
       return;
     }
@@ -741,6 +743,7 @@ function OneCoinInner({
       const pool = venueSwap.unavailable ?? 'this pool cannot price it';
       setSaid({
         title: 'No route',
+        short: 'No route: nothing sent',
         text: jup === 'no-route' ? `Jupiter has no route for this swap, and this pool cannot take it here (${pool}). Nothing was sent.` : `Jupiter’s price could not be fetched just now, and this pool cannot take this swap here (${pool}). Nothing was sent. Try again in a moment.`,
         tone: 'warn',
       });
@@ -839,7 +842,7 @@ function OneCoinInner({
       return;
     }
     setWaitingFor({ plan: p, signature: end.signature, least });
-    setSaid({ title: 'Sent, not confirmed yet', text: `${shortSig(end.signature)}. Step 2 is offered here once the network says it landed.`, tone: 'warn' });
+    setSaid({ title: 'Sent, not confirmed yet', short: 'Sent, not confirmed: do not send again', text: `${shortSig(end.signature)}. Step 2 is offered here once the network says it landed.`, tone: 'warn' });
     setPhase({ kind: 'waiting', plan: p, signature: end.signature });
   }
 
@@ -934,9 +937,9 @@ function OneCoinInner({
     <SlippagePicker valueBps={slippageBps} onChange={setSlippageBps} hint="Used by both steps. If a price moves more than this first, that step is refused and only its network fee is spent." />
   );
   const line = (
-    <p className="text-white/60" data-testid="lp-one-line">
+    <Tell testId="lp-one-line" short="Swap, then add: two signatures">
       {ONE_COIN_LINE}
-    </p>
+    </Tell>
   );
   const loadingOwn = venueSwap.loading;
   const canReview = !!signer && total !== null && total >= 2n && !bad && !over && !shortOfSol && slippageBps !== null && !held && !loadingOwn && phase.kind === 'form';
@@ -966,7 +969,7 @@ function OneCoinInner({
       {!signer && (!sheet || writes.signerState.kind === 'cannot-sign') && <WalletNeeded state={writes.signerState} />}
       {said && (
         <div role="alert" data-testid="lp-one-said">
-          <Notice tone={said.tone}>
+          <Notice tone={said.tone} short={said.short ?? said.title}>
             {said.title}: {said.text}
           </Notice>
         </div>
@@ -979,8 +982,12 @@ function OneCoinInner({
           lead={
             <>
               <Notice tone="warn">It may still land. Swapping again now could make you pay twice.</Notice>
-              {notes.some((n) => n.signature !== null) && <Notice>Step 1 stays off for this wallet until the network answers: 10 minutes at most.</Notice>}
-              {notes.some((n) => n.signature === null) && <Notice>Step 1 stays off for this wallet until this swap can no longer land: 2 minutes at most.</Notice>}
+              {notes.some((n) => n.signature !== null) && (
+                <Notice short="Step 1 off: 10 minutes at most">Step 1 stays off for this wallet until the network answers: 10 minutes at most.</Notice>
+              )}
+              {notes.some((n) => n.signature === null) && (
+                <Notice short="Step 1 off: 2 minutes at most">Step 1 stays off for this wallet until this swap can no longer land: 2 minutes at most.</Notice>
+              )}
             </>
           }
           describe={(n) => <p className="text-white/70">{n.signature === null ? LOST_NO_SIGNATURE : n.kind === 'jupiter-swap' ? 'Through Jupiter' : 'In our own pool'}</p>}
@@ -999,7 +1006,7 @@ function OneCoinInner({
           signer={signer}
           extraReview={
             <>
-              <Notice>Step 1 of 2 is this swap, in this pool (below). Step 2 adds both coins once it lands, with its own review.</Notice>
+              <Notice short="Step 1 of 2: this swap">Step 1 of 2 is this swap, in this pool (below). Step 2 adds both coins once it lands, with its own review.</Notice>
               <StepTwoRows plan={phase.plan} about={about} quoteIsToken0={view.quoteIsToken0} lpDecimals={pool.lpMintDecimals} />
             </>
           }
@@ -1363,7 +1370,12 @@ function PriceChangeRows({ quote }: { quote: JupiterQuote }) {
 /** Step 2 as the review of step 1 expects it, and what stays in the wallet. */
 function StepTwoRows({ plan, about, quoteIsToken0, lpDecimals }: { plan: Plan; about: (side: Side, v: bigint, up?: boolean) => string; quoteIsToken0: boolean; lpDecimals: number }) {
   const two = plan.two;
-  if (!two) return <Notice tone="warn">What step 2 adds could not be worked out from these figures. It has its own review.</Notice>;
+  if (!two)
+    return (
+      <Notice tone="warn" short="Step 2 not worked out yet">
+        What step 2 adds could not be worked out from these figures. It has its own review.
+      </Notice>
+    );
   const cost = { quote: quoteIsToken0 ? two.plan.cost0 : two.plan.cost1, token: quoteIsToken0 ? two.plan.cost1 : two.plan.cost0 };
   return (
     <div className="space-y-1.5" data-testid="lp-one-step2-plan">

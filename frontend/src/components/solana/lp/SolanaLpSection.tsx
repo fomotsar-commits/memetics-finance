@@ -10,6 +10,7 @@ import { lpWriteMode, type LpWriteMode } from '../../../lib/launcher/solana/lpWr
 import { isLpKind } from '../../../lib/launcher/solana/write/lpKinds';
 import { Card, Row } from '../curve/ui';
 import { CardArt } from '../../ui/CardArt';
+import { Tell } from '../../ui/Tell';
 import { FinePrint } from '../../ui/FinePrint';
 import { PendingTradeCard } from '../curve/PendingTradeCard';
 import type { GateRpc, LpKind, LpWriteApi } from '../curve/ports';
@@ -363,17 +364,18 @@ function LpWritesTop() {
           title="Your last liquidity change may still be landing"
           testId="lp-pending"
           lead={
-            <>
+            // "Sent, do not send again" stays in view; why, one press away.
+            <Tell tone="warn" short="Sent, not confirmed: do not send again">
               <p>Sent, not confirmed yet. Adding or removing on that pool stays off until it is checked.</p>
-              <p className="text-white/70">
+              <p>
                 It may still go through. Sending it again could make you pay twice, or take out more than you meant. Another browser tab
                 does not know about it.
               </p>
-            </>
+            </Tell>
           }
           describe={(n) => (
             <>
-              <Row label="Pool" value={n.pool ?? 'could not be read back: every pool is held until this is checked'} mono={n.pool !== null} />
+              <Row label="Pool" value={n.pool ?? 'not read back: all pools held until checked'} mono={n.pool !== null} />
               <Row label="What" value={isLpKind(n.kind) ? NOTE_WHAT[n.kind] : 'a liquidity change'} mono={false} />
             </>
           )}

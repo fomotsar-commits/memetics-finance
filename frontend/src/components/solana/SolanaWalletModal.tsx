@@ -35,6 +35,7 @@ import {
 } from '../../lib/solanaWalletConnect';
 import { markSolanaHandoff, shortSolanaAddress } from '../../lib/solanaSurface';
 import { useWalletResync } from './useWalletResync';
+import { Tell } from '../ui/Tell';
 import { usePhoneWalletFailure, type PhoneWalletFailure } from './usePhoneWalletFailure';
 
 /**
@@ -445,16 +446,20 @@ function SolanaWalletModal({ phoneWallet }: { phoneWallet: PhoneWalletFailure })
                 </p>
               )}
               {opensApps && (
-                <p className="wallet-adapter-modal-note" data-testid="wallet-opens-apps">
-                  No wallet was found in this browser. Open app hands you to that wallet’s own app to connect; most
-                  load this page inside it. The app has to be installed on this device.
-                </p>
+                <div className="wallet-adapter-modal-note" data-testid="wallet-opens-apps">
+                  <Tell short="No wallet in this browser: Open app uses its app">
+                    No wallet was found in this browser. Open app hands you to that wallet’s own app to connect; most
+                    load this page inside it. The app has to be installed on this device.
+                  </Tell>
+                </div>
               )}
               {waitingFor && (
-                <p role="status" className="wallet-adapter-modal-note">
-                  Waiting for {waitingFor} to answer. Open {waitingFor}: it may be locked, or waiting for you to
-                  approve this site. Or pick another wallet below.
-                </p>
+                <div role="status" className="wallet-adapter-modal-note">
+                  <Tell short={`Waiting on ${waitingFor}: open it to approve`}>
+                    Waiting for {waitingFor} to answer. Open {waitingFor}: it may be locked, or waiting for you to
+                    approve this site. Or pick another wallet below.
+                  </Tell>
+                </div>
               )}
               {pairing.phase === 'failed' && (
                 <p role="alert" className="wallet-adapter-modal-note">
@@ -462,10 +467,12 @@ function SolanaWalletModal({ phoneWallet }: { phoneWallet: PhoneWalletFailure })
                 </p>
               )}
               {phoneWalletFailed && (
-                <p role="alert" className="wallet-adapter-modal-note">
-                  Could not connect to a wallet app on this device. Pick a wallet below to open this page inside
-                  its app.
-                </p>
+                <div role="alert" className="wallet-adapter-modal-note">
+                  <Tell tone="warn" short="No wallet app connected: pick one below">
+                    Could not connect to a wallet app on this device. Pick a wallet below to open this page inside
+                    its app.
+                  </Tell>
+                </div>
               )}
               <ul className="wallet-adapter-modal-list">
                 {ordered.map((wallet) => (
@@ -481,10 +488,12 @@ function SolanaWalletModal({ phoneWallet }: { phoneWallet: PhoneWalletFailure })
               {/* On a Solana page the top bar's Connect opens this list
                   (lib/solanaSurface.ts). An Ethereum wallet connected on
                   another page is a separate connection and never shows here. */}
-              <p className="wallet-adapter-modal-note">
-                Only wallets that work on Solana are listed. This connects your Solana account. An Ethereum or
-                Base connection is separate and stays as it is.
-              </p>
+              <div className="wallet-adapter-modal-note">
+                <Tell short="Solana wallets only: Ethereum stays connected">
+                  Only wallets that work on Solana are listed. This connects your Solana account. An Ethereum or
+                  Base connection is separate and stays as it is.
+                </Tell>
+              </div>
             </>
           ) : (
             <h1 id={titleId} className="wallet-adapter-modal-title">
@@ -570,7 +579,7 @@ function WalletConnectQr({
           {`Approve in ${appLabel}`}
         </h1>
         <p className="wallet-adapter-modal-note">
-          {`${appLabel} opens to approve this site. Tap your card when it asks, then come back here.`}
+          {`${appLabel} opens to approve this site. Tap your card, then come back.`}
         </p>
         <button type="button" className="wallet-adapter-button" onClick={() => (window.location.href = app)}>
           {`Open ${appLabel}`}
@@ -598,11 +607,13 @@ function WalletConnectQr({
               <Cuer.Finder fill="currentColor" radius={0.25} />
             </Cuer.Root>
           </div>
-          <p className="wallet-adapter-modal-note">
-            {scanFor
-              ? `Open ${scanFor.label} on your phone and scan this code with its scanner. It connects your Solana account.`
-              : 'Use a wallet app that supports Solana through WalletConnect, such as Trust Wallet or Jupiter. Phantom and Solflare can’t connect this way.'}
-          </p>
+          <div className="wallet-adapter-modal-note">
+            <Tell short={scanFor ? `Scan with ${scanFor.label}’s own scanner` : 'Not Phantom or Solflare: try Trust Wallet or Jupiter'}>
+              {scanFor
+                ? `Open ${scanFor.label} on your phone and scan this code with its scanner. It connects your Solana account.`
+                : 'Use a wallet app that supports Solana through WalletConnect, such as Trust Wallet or Jupiter. Phantom and Solflare can’t connect this way.'}
+            </Tell>
+          </div>
           <button type="button" className="wallet-adapter-button" onClick={copyLink}>
             {copy === 'copied' ? 'Link copied' : copy === 'failed' ? 'Couldn’t copy — scan instead' : 'Copy link'}
           </button>
