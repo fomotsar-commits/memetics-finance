@@ -15,8 +15,9 @@ every account a swap on BAYLA/SOL and BIG BRAIN/SOL reads, and over their refere
   reference its pool names; only the admin sets the rule; and the compute units.
 - `tests/sdk_parity.rs`: the Jupiter SDK (`../jupiter-sdk`) quotes, with the rule on, exactly
   what the new build pays through a program (Jupiter's own kit always loads the deployed build,
-  so its check runs here): both pools, fair and 10% stale each way, a CPMM reference, and the
-  limit, refused by both at the same unit.
+  so its check runs here): both pools, fair and 10% stale each way; a venue the program has no
+  reader for (3, Raydium CPMM in the first draft), refused by both; and the limit, refused by
+  both at the same unit.
 
 - `tests/rehearsal.rs` (plan step 3, `#[ignore]`d: it needs the venue programs): the attacker
   plays against the rule with the real outside venues running beside our pool, each swap through

@@ -38,7 +38,6 @@ pub const POOL_WINDOW_FLOW: usize = POOL_PADDING + 8 * 18;
 
 pub const VENUE_PUMPSWAP: u64 = 1;
 pub const VENUE_RAYDIUM_AMM_V4: u64 = 2;
-pub const VENUE_RAYDIUM_CPMM: u64 = 3;
 
 pub mod venues;
 
@@ -472,17 +471,6 @@ impl World {
                     (a0 - pnl_coin, a1 - pnl_pc)
                 } else {
                     (a0 - pnl_pc, a1 - pnl_coin)
-                }
-            }
-            VENUE_RAYDIUM_CPMM => {
-                // A CPMM pool (our PoolState's layout): token_0_vault 72, token_1_vault 104, and
-                // the fees it still owes on each, protocol 341/349, fund 357/365, creator 397/405.
-                let owed = |a: usize, b: usize, c: usize| u64_at(&d, a) + u64_at(&d, b) + u64_at(&d, c);
-                let (first, second) = (owed(341, 357, 397), owed(349, 365, 405));
-                if vault_at(72) == p.ref_vault_0 {
-                    (a0 - first, a1 - second)
-                } else {
-                    (a0 - second, a1 - first)
                 }
             }
             _ => unreachable!(),

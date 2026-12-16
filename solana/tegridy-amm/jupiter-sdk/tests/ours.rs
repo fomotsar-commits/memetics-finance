@@ -62,10 +62,6 @@ const READ_ONLY_VENUES: &[(&str, &str)] = &[
         "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
         "Raydium AMM v4's program: owns an AMM v4 price reference",
     ),
-    (
-        "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
-        "Raydium CPMM's program: owns a CPMM price reference",
-    ),
 ];
 
 fn read_only_venue(key: &Pubkey) -> bool {

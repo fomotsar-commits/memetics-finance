@@ -7,8 +7,8 @@
 //!
 //! - our pool fair, and 10% stale each way, on both pools (PumpSwap and AMM v4 references),
 //!   bands 0 and 0.25%, both directions, three sizes: quote == chain, to the unit;
-//! - a CPMM reference (a copy of the BAYLA pool's own account under Raydium CPMM's program): the
-//!   same;
+//! - a pool whose words name venue 3 (Raydium CPMM in the first draft, taken out of the program):
+//!   both refuse;
 //! - the window: the SDK refuses exactly the swaps the program refuses, the room to the unit,
 //!   and quotes again in the next leader group.
 use std::collections::HashMap;
@@ -25,7 +25,6 @@ const SOL: u64 = 1_000_000_000;
 const FACTOR: u64 = 1_000_000;
 const WINDOW: u64 = 4;
 const OUTSIDE_FEE: u64 = 2_500;
-const RAYDIUM_CPMM_PROGRAM: &str = "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C";
 
 fn settings(w: &World, p: &Pool, band: u64) -> Settings {
     Settings {
@@ -181,42 +180,25 @@ fn the_sdk_quotes_what_the_program_pays_with_the_rule_on() {
 }
 
 #[test]
-fn a_cpmm_reference_is_read_the_same_way() {
-    // A Raydium CPMM pool for BAYLA/SOL: the BAYLA pool's own account (the same program family
-    // and layout, fees owed included) owned by CPMM's program, holding its own two vaults.
-    let base = bayla();
-    let mut w = World::new(Build::New);
-    let cpmm_pool = named("a CPMM pool for BAYLA/SOL");
-    let (v0, v1) = (named("its WSOL vault"), named("its BAYLA vault"));
-    let mut pool_account = w.account(&base.pool);
-    pool_account.owner = key(RAYDIUM_CPMM_PROGRAM);
-    // PoolState: token_0_vault at 72, token_1_vault at 104 (with the discriminator).
-    pool_account.data[72..104].copy_from_slice(v0.as_ref());
-    pool_account.data[104..136].copy_from_slice(v1.as_ref());
-    w.svm.set_account(cpmm_pool, pool_account).unwrap();
-    // Its vaults: copies of ours, ten times deeper, at our price.
-    for (k, ours) in [(v0, base.vault_0), (v1, base.vault_1)] {
-        let mut a = w.account(&ours);
-        let amount = w.amount(&ours) * 10;
-        a.data[64..72].copy_from_slice(&amount.to_le_bytes());
-        w.svm.set_account(k, a).unwrap();
-    }
-    let p = Pool { venue: VENUE_RAYDIUM_CPMM, ref_pool: cpmm_pool, ref_vault_0: v0, ref_vault_1: v1, ..base };
-    for percent in [0i64, 10, -10] {
-        let mut w2 = World::new(Build::New);
-        for k in [cpmm_pool, v0, v1] {
-            w2.svm.set_account(k, w.account(&k)).unwrap();
-        }
-        let s = settings(&w2, &p, 0);
-        w2.configure(&p, s);
-        move_reference(&mut w2, &p, percent);
-        let u = trader(&mut w2, &p);
+fn a_venue_without_a_reader_is_refused_by_both() {
+    // Venue 3 was Raydium CPMM in the first draft; the program took it out (its id is one upstream
+    // hard-codes, solana/guards/key-guard.mjs). set_price_reference refuses it (tests/fair_price.rs),
+    // so only words written some other way could name it: the SDK gives no quote (its update
+    // refuses, as for any reference it cannot read) and the program refuses the swap (6022).
+    for p in [bayla(), big_brain()] {
+        let mut w = World::new(Build::New);
+        let s = settings(&w, &p, 0);
+        let p3 = Pool { venue: 3, ..p };
+        w.configure(&p3, s);
+        let u = trader(&mut w, &p3);
+        let refused = amm(&w, &p3).err().expect("the SDK refuses venue 3");
+        assert!(refused.contains("ReferenceUnreadable"), "{refused}");
         for side in [Side::Buy, Side::Sell] {
-            w2.warp(WINDOW);
-            let amount = if side == Side::Buy { SOL / 20 } else { coin_for(&w2, &p, SOL / 20) };
-            let (q, c) = quote_and_chain(&mut w2, &p, &u, side, amount);
-            let paid = assert_parity(&format!("CPMM ref {percent:+}% {side:?}"), q, c);
-            assert!(paid > 0);
+            w.warp(WINDOW);
+            let amount = if side == Side::Buy { SOL / 20 } else { coin_for(&w, &p3, SOL / 20) };
+            let swap = Swap { side, kind: Kind::ExactIn, amount, limit: 0, with_reference: true, route: Route::Cpi };
+            let f = w.swap(&p3, &u, swap).expect_err("the program refuses venue 3");
+            assert!(f.is("FairPriceReferenceUnreadable"), "{} {side:?}: {f:?}", p.name);
         }
     }
 }

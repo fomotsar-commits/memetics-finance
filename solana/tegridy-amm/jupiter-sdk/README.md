@@ -32,7 +32,7 @@ shares would go anywhere else.
 
 Not deployed yet (`../programs/cp-swap/src/states/fair_price.rs`, branch
 `feat/fair-price-rule-trunk`), and off on every tier until the admin switches a tier on. Once a
-tier has it on and a pool names an outside pool (PumpSwap, Raydium AMM v4 or Raydium CPMM) as its
+tier has it on and a pool names an outside pool (PumpSwap or Raydium AMM v4) as its
 price reference, `src/fair_price.rs` quotes what the program does:
 
 - `update` also reads the reference's pool and its two vaults (`get_accounts_to_update` lists
@@ -48,8 +48,8 @@ price reference, `src/fair_price.rs` quotes what the program does:
 `../fair-price-sim/tests/sdk_parity.rs` checks the quotes against the build that carries the
 rule, through a program as Jupiter's router calls it: 72 swaps on both pools, fair and 10% stale
 each way, two bands, three sizes, each paid exactly what it was quoted (35 with the rule cutting
-the price); a CPMM reference; and the limit, where the SDK refuses exactly what the program
-refuses. Jupiter's own kit cannot run that check here: it always loads
+the price); a venue the program has no reader for (3, Raydium CPMM's number in the first draft),
+refused by both; and the limit, where the SDK refuses exactly what the program refuses. Jupiter's own kit cannot run that check here: it always loads
 `tests/fixtures/memetics.so`, the deployed build, on a runtime without SBPF v3.
 
 ## Run the tests

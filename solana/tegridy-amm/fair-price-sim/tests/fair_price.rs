@@ -460,6 +460,7 @@ fn the_admin_alone_sets_the_rule_and_writes_the_bytes_the_swaps_read() {
     refused(&mut w, set(stranger, 1, OUTSIDE_FEE, r1, vaults), &stranger, "InvalidOwner");
     refused(&mut w, set(admin, 1, OUTSIDE_FEE, r1, [b.ref_vault_1, b.ref_vault_0]), &admin, "FairPriceReferenceUnreadable");
     refused(&mut w, set(admin, 2, OUTSIDE_FEE, r1, vaults), &admin, "FairPriceReferenceUnreadable");
+    refused(&mut w, set(admin, 3, OUTSIDE_FEE, r1, vaults), &admin, "FairPriceReferenceUnreadable");
     refused(&mut w, set(admin, 9, OUTSIDE_FEE, r1, vaults), &admin, "FairPriceReferenceUnreadable");
     refused(&mut w, set(admin, 1, 0, r1, vaults), &admin, "InvalidInput");
     refused(&mut w, set(admin, 1, 100_001, r1, vaults), &admin, "InvalidInput");

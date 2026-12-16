@@ -216,7 +216,8 @@ fn the_fair_price_words_are_the_programs() {
         assert_eq!(theirs, ours, "{name} moved");
     }
     // The four words of each key, and both arrays' sizes, are the program's.
-    assert!(src.contains("key_from_words(&padding[POOL_REFERENCE_POOL..POOL_REFERENCE_POOL + 4])"));
+    assert!(src.contains("pool: words4(&padding, POOL_REFERENCE_POOL)"));
+    assert!(src.contains("KeyWords(padding[at..at + 4].try_into().unwrap())"));
     assert_eq!(pool_fields::PADDING.size, 28 * 8);
     assert_eq!(config_fields::PADDING.size, 10 * 8);
 }

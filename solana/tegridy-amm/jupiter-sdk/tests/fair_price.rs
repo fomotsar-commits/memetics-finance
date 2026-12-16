@@ -17,7 +17,7 @@ use std::sync::atomic::Ordering;
 
 use jupiter_amm_interface::{Amm, AmmContext, ClockRef, KeyedAccount, Quote, QuoteParams, SwapMode, SwapParams};
 use memetics_jupiter_sdk::fair_price::{
-    PUMPSWAP_POOL_DISCRIMINATOR, PUMPSWAP_PROGRAM, RAYDIUM_AMM_V4_PROGRAM, RAYDIUM_CPMM_PROGRAM,
+    PUMPSWAP_POOL_DISCRIMINATOR, PUMPSWAP_PROGRAM, RAYDIUM_AMM_V4_PROGRAM,
     VENUE_PUMPSWAP, fair_max_out, window_limit,
 };
 use memetics_jupiter_sdk::state::{PoolState, config_fields, fair_price_words as w, pool_fields};
@@ -290,7 +290,7 @@ fn rp_of(w: &World) -> Pubkey {
     w.reference.0
 }
 
-/// The three venue programs the SDK names are the program's (states/fair_price.rs).
+/// The two venue programs the SDK names are the program's (states/fair_price.rs).
 #[test]
 fn the_venue_programs_are_the_programs() {
     let src = std::fs::read_to_string("../programs/cp-swap/src/states/fair_price.rs")
@@ -298,7 +298,6 @@ fn the_venue_programs_are_the_programs() {
     for (name, key) in [
         ("PUMPSWAP_PROGRAM", PUMPSWAP_PROGRAM),
         ("RAYDIUM_AMM_V4_PROGRAM", RAYDIUM_AMM_V4_PROGRAM),
-        ("RAYDIUM_CPMM_PROGRAM", RAYDIUM_CPMM_PROGRAM),
     ] {
         assert!(src.contains(&format!("pub const {name}: Pubkey = pubkey!(\"{key}\");")), "{name}");
     }

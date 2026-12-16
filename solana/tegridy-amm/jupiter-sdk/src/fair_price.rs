@@ -23,7 +23,6 @@
 use solana_pubkey::{Pubkey, pubkey};
 
 use crate::math::FEE_RATE_DENOMINATOR_VALUE;
-use crate::state::{POOL_STATE_DISCRIMINATOR, POOL_STATE_LEN, PoolState};
 
 /// The tier's rule: off, on for all but the tier's keeper, on for all.
 pub const FAIR_PRICE_OFF: u64 = 0;
@@ -33,12 +32,12 @@ pub const FAIR_PRICE_ON_FOR_ALL: u64 = 2;
 /// The outside venues a reference can be on, as the program numbers them.
 pub const VENUE_PUMPSWAP: u64 = 1;
 pub const VENUE_RAYDIUM_AMM_V4: u64 = 2;
-pub const VENUE_RAYDIUM_CPMM: u64 = 3;
+// 3 is not a venue: the program took Raydium CPMM out (solana/guards/key-guard.mjs; owner ruling
+// 2026-10-13), so a pool can never name it and the SDK reads it as no price, as the program does.
 
-/// The three venues' programs: each owns the reference pools on it. Read only, never paid.
+/// The two venues' programs: each owns the reference pools on it. Read only, never paid.
 pub const PUMPSWAP_PROGRAM: Pubkey = pubkey!("pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA");
 pub const RAYDIUM_AMM_V4_PROGRAM: Pubkey = pubkey!("675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8");
-pub const RAYDIUM_CPMM_PROGRAM: Pubkey = pubkey!("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
 
 /// PumpSwap's `Pool` account: sha256("account:Pool")[..8].
 pub const PUMPSWAP_POOL_DISCRIMINATOR: [u8; 8] = [241, 154, 109, 4, 17, 177, 109, 188];
@@ -266,44 +265,6 @@ pub fn reference_reserves(
                 amount_0.checked_sub(owed_0).ok_or(Unreadable)?,
                 amount_1.checked_sub(owed_1).ok_or(Unreadable)?,
             )
-        }
-        VENUE_RAYDIUM_CPMM => {
-            if *pool.owner != RAYDIUM_CPMM_PROGRAM
-                || data.len() != POOL_STATE_LEN
-                || data[..8] != POOL_STATE_DISCRIMINATOR
-            {
-                return Err(Unreadable);
-            }
-            let outside = PoolState::decode(data).ok_or(Unreadable)?;
-            // pool.rs `vault_amount_without_fee`: each vault less every fee it still owes.
-            let owed = |protocol: u64, fund: u64, creator: u64| {
-                protocol.checked_add(fund).and_then(|f| f.checked_add(creator))
-            };
-            // The program's own error there is MathOverflow / InsufficientVault; a quote just
-            // refuses.
-            let owed_first = owed(
-                outside.protocol_fees_token_0,
-                outside.fund_fees_token_0,
-                outside.creator_fees_token_0,
-            )
-            .ok_or(Unreadable)?;
-            let owed_second = owed(
-                outside.protocol_fees_token_1,
-                outside.fund_fees_token_1,
-                outside.creator_fees_token_1,
-            )
-            .ok_or(Unreadable)?;
-            if order(outside.token_0_vault, outside.token_1_vault)? {
-                (
-                    amount_0.checked_sub(owed_first).ok_or(Unreadable)?,
-                    amount_1.checked_sub(owed_second).ok_or(Unreadable)?,
-                )
-            } else {
-                (
-                    amount_0.checked_sub(owed_second).ok_or(Unreadable)?,
-                    amount_1.checked_sub(owed_first).ok_or(Unreadable)?,
-                )
-            }
         }
         _ => return Err(Unreadable),
     };
