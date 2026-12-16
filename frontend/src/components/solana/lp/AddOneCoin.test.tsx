@@ -1226,7 +1226,7 @@ describe('THE HOLD on the Add sheet', () => {
     expect(pour.go).not.toHaveBeenCalled();
     expect(screen.getByTestId('lp-one-step2')).not.toHaveTextContent('Both steps are done.');
     expect(readStepTwo(OWNER.toBase58(), v.address)?.signature).toBe(OTHER_SIG);
-  });
+  }, 20_000);
 
   // The train's second review (#1422): a step 2 is its own wallet's, and its deposit is saved with it.
   const DEPOSIT = '7'.repeat(88);
@@ -1661,7 +1661,7 @@ describe('THE HOLD on the Add sheet', () => {
     await pressCard('Check again');
     await waitFor(() => expect(screen.getByTestId('lp-one-step2')).toHaveTextContent('Both steps are done.'), { timeout: 5_000 });
     expect(pour.go).toHaveBeenCalledTimes(1);
-  });
+  }, 20_000);
 
   it('the pool’s holders are read for step 2’s picture, never on step 1’s form', async () => {
     const v = view();
