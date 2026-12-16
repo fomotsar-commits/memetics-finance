@@ -330,7 +330,7 @@ describe('your positions', () => {
     mount(r, '/pools');
     const row = await screen.findByTestId('lp-position');
     expect(row).toHaveAttribute('data-pool', v.address);
-    expect(within(row).getByText('Your share: 25.0000% of the pool')).toBeInTheDocument();
+    expect(within(row).getByTestId('lp-position-row')).toHaveTextContent('25.0000%');
     // To the unit, whichever side of the pool SOL sorts to: one lamport and two token units, or two and one.
     expect(within(row).getByText('Worth now').nextElementSibling?.textContent).toMatch(/^0\.00000000[12] SOL and 0\.00000[12] \S+$/);
     expect(within(row).getByText('no problems found')).toBeInTheDocument();
