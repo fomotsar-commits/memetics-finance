@@ -164,6 +164,14 @@ restarting it there is yours.
   or added. Do not go on: ask a session.
 - **A line says `NOT KNOWN` or `UNREAD`.** Something did not answer. That is not a pass and not a
   fault. Check again later.
+- **After you sign, the log says `UNKNOWN: sent N times, and its time ran out with no answer`.** The
+  page sent your signed transaction through two networks until its blockhash ran out (about 30
+  seconds), and no answer came. Nothing landed unless the chain shows it: wait a minute, then click
+  **Check again**. If the checks still say the proposal is not there, signing again is safe: an old
+  signed copy can never land once its time ran out.
+- **The log says `NOT SENT: the transaction's time ran out while your wallet was signing it`.** The
+  wallet window stayed open past the transaction's ~30 seconds. Nothing was sent or spent: check
+  again, then sign again, and approve in the wallet within a few seconds.
 - **Anything else.** Stop, and paste what you see to a session.
 
 ## What the rehearsal covered, and what it could not

@@ -85,7 +85,8 @@ const node = (script, args = []) => spawnSync(process.execPath, [script, ...args
 const packStep = (script) => {
   const r = spawnSync(process.execPath, [join(PACK, 'scripts', script), '--rpc', RPC], { encoding: 'utf-8', maxBuffer: 64 << 20 });
   const out = (r.stdout ?? '') + (r.stderr ?? '');
-  return { code: r.status, out, result: /RESULT: (.*)/.exec(out)?.[1] ?? out.trim().split('\n').pop() };
+  // An UNREAD line says what could not be read: keep it with the result.
+  return { code: r.status, out, result: [/UNREAD: .*/.exec(out)?.[0], /RESULT: (.*)/.exec(out)?.[1] ?? out.trim().split('\n').pop()].filter(Boolean).join(' | ') };
 };
 try {
   // ---- the builds: byte for byte the programs on mainnet ------------------------------------------
@@ -130,7 +131,9 @@ try {
   step('P1', 'the four fee settings on the local chain are byte for byte mainnet\'s (range tiers 0 and 1, standard-pool settings 0 and 1)', before.every((b, i) => b.equals(Object.values(onMainnet)[i])), Object.values(SETTINGS).join(', '));
 
   // ---- GitHub's stand-in, before the notice -------------------------------------------------------------
-  const base = readFileSync(join(REPO, 'CHANGELOG.md'), 'utf-8').replace(/\r/g, '');
+  // The checkout's CHANGELOG, less any notice line: once the real notice merged (#1487, 2026-12-16)
+  // the checkout has it, and the rehearsal must start before its merge and merge it partway through.
+  const base = readFileSync(join(REPO, 'CHANGELOG.md'), 'utf-8').replace(/\r/g, '').split('\n').filter((l) => !l.startsWith('- Notice: ')).join('\n');
   ghCommit(isoS(Date.now() - 120_000), base);
   fake = spawn(process.execPath, [join(HERE, 'fake-github.mjs'), STATE, String(FAKE_PORT)], { stdio: 'ignore' });
   await sleep(800);
@@ -144,6 +147,7 @@ try {
     '--notice-repo', FAKE, '--notice-days', String(NOTICE_SECONDS / 86400), '--notice-since', SINCE, '--notice-not-before', NOT_BEFORE, '--port', String(PAGE_PORT)], { encoding: 'utf-8' });
   step('R0', 'stage-pool-fee.mjs makes a rehearsal folder against the running programs', st.status === 0, (st.stdout + st.stderr).trim().split('\n').slice(-4).join(' | '));
   const CFG = JSON.parse(readFileSync(join(PACK, 'config.json'), 'utf-8'));
+  if (base.split('\n').includes(CFG.notice.line)) throw new Error('the stand-in GitHub starts with the notice line already merged');
   const want = [{ program: 'range', index: 0, param: 0, from: 10000, to: 5000 }, { program: 'range', index: 1, param: 0, from: 10000, to: 5000 }, { program: 'pool', index: 1, param: 0, from: 10000, to: 5000 }];
   step('R1', 'its config sets range tiers 0 and 1 and standard-pool setting 1 from 10,000 to 5,000 per million, and nothing else', CFG.purpose === 'pool-fee' && JSON.stringify(CFG.changes) === JSON.stringify(want)
     && CFG.programId === RANGE && CFG.pool.programId === POOL && CFG.binary.sha256 === sha(readFileSync(rangeSo)) && CFG.pool.binary.sha256 === sha(readFileSync(poolSo)) && CFG.notice.rule === 'days-and-date', JSON.stringify(CFG.changes));
@@ -267,6 +271,23 @@ try {
   step('F5', 'member A creates and approves the fee proposal on the page', new RegExp(`proposal #${idx} is created`).test(log), `#${idx}, member A spent ${aSpent} lamports; ${log.slice(0, 120)}`);
   step('F5b', 'the stored proposal is byte for byte the folder\'s, and the folder sized its accounts right', core.isOurs(core.decodeVaultTransaction(vtInfo.data)) && vtInfo.data.length === CFG.squads.vaultTransactionBytes && prInfo.data.length === CFG.squads.proposalBytes,
     `${vtInfo.data.length} / ${CFG.squads.vaultTransactionBytes}, ${prInfo.data.length} / ${CFG.squads.proposalBytes}`);
+  // The page's own transaction, read back: it asked for only the compute it used (plus the margin),
+  // not the default 600,000, at the folder's price (mainnet 2026-12-16: five sends at the default dropped).
+  const sentSig = /sent ([1-9A-HJ-NP-Za-km-z]{64,90})/.exec(log)?.[1]; // base58: the log's next line starts with a 0
+  const sentTx = sentSig && (await conn.getTransaction(sentSig, { maxSupportedTransactionVersion: 1, commitment: 'confirmed' }));
+  const asked = {};
+  if (sentTx) {
+    const m = sentTx.transaction.message; const keys = m.staticAccountKeys;
+    for (const ix of m.compiledInstructions) {
+      if (keys[ix.programIdIndex].toBase58() !== 'ComputeBudget111111111111111111111111111111') continue;
+      const dd = Buffer.from(ix.data);
+      if (dd[0] === 2) asked.limit = dd.readUInt32LE(1); else if (dd[0] === 3) asked.price = Number(dd.readBigUInt64LE(1));
+    }
+    asked.used = sentTx.meta.computeUnitsConsumed;
+  }
+  step('F5c', 'the page\'s proposal transaction asked for only the compute it needed, at the folder\'s price', !!sentTx && asked.price === CFG.cuPrice
+    && asked.used > 0 && asked.limit >= asked.used && asked.limit < 200_000,
+    `asked ${asked.limit} units, used ${asked.used}, at ${asked.price} micro-lamports a unit`);
   await p.ctx.close();
   d = decidePoolFee(CFG, await state(A));
   step('F6', 'member A, having approved, has nothing more to sign', d.action === null && /has your approval/.test(d.lines.at(-1).w));

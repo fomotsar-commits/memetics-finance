@@ -196,7 +196,9 @@ const cfg = {
       : { api: 'https://api.github.com/repos/fomotsar-commits/tegridy-farms', raw: 'https://raw.githubusercontent.com/fomotsar-commits/tegridy-farms', branch: 'mvp-launch' },
   },
   page: { port: Number(opt('--port') ?? 5492) },
-  cuPrice: 10_000,
+  // Micro-lamports a unit of compute. Every proposal of this vault that landed paid ~50,000-70,000;
+  // at ~70,000 units this is ~0.000007 SOL a transaction.
+  cuPrice: 100_000,
   disc: D,
   squads: { multisigDisc: D.Multisig, proposalBytes: 8 + 32 + 8 + 9 + 1 + 3 * (4 + 32 * members.length) },
 };
