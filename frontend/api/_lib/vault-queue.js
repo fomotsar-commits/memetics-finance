@@ -1107,9 +1107,15 @@ const NAMING_LEAVES_TRIES = 3;
 function namingRead(keys, deps, slot) {
   const deadline = deps.deadline - NAMING_LEAVES_MS;
   if (deadline - deps.now() < MIN_TRY_MS) return Promise.reject(own("no time was left to name the payees"));
-  const fetchImpl = (url, init) => (deps.triesLeft() > NAMING_LEAVES_TRIES ? deps.fetchImpl(url, init) : Promise.reject(own("the read's last tries are the closing check's")));
-  return accounts(keys, { ...deps, fetchImpl, deadline, failed: new Set(deps.failed), stop: null }, after(slot));
+  return accounts(keys, { ...deps, fetchImpl: leavingClosingTries(deps), deadline, failed: new Set(deps.failed), stop: null }, after(slot));
 }
+
+/**
+ * A part's fetch that starts no try while NAMING_LEAVES_TRIES or fewer are left: those are the
+ * queue's closing check's. The payees' read and the programs' read, which runs beside the queue's,
+ * both use it (CodeRabbit, 2026-12-11).
+ */
+const leavingClosingTries = (deps) => (url, init) => (deps.triesLeft() > NAMING_LEAVES_TRIES ? deps.fetchImpl(url, init) : Promise.reject(own("the read's last tries are the closing check's")));
 
 /**
  * One venue program's row: the live read beside the registry's, green only when they agree.
@@ -1293,7 +1299,10 @@ async function readOnce({ fetchImpl, env, nowMs, answerBy = Infinity }) {
   // time go with them (`programs_slot`, `programs_read_at`): the page dates a match by its own read.
   const programKeys = [...VENUE_PROGRAMS.flatMap((p) => [p.program, p.programData]), CLOCK];
   const readPrograms = async () => {
-    const deps = part();
+    // Beside the queue's read, from the same tries: it leaves the queue's closing check its last
+    // ones, and when it cannot read without them the programs are not read (CodeRabbit, 2026-12-11).
+    const base = part();
+    const deps = { ...base, fetchImpl: leavingClosingTries(base) };
     const read = (min) => accounts(programKeys, deps, { dataSlice: { offset: 0, length: 45 }, ...after(min) });
     let r = await read(slotFloor);
     const msSlot = await first.then((x) => x.slot, () => 0);
@@ -1606,6 +1615,20 @@ export async function readVaultQueue({
 }
 
 /**
+ * A request waits for the read no longer than its own deadline. One that joined a read another
+ * request started would otherwise wait on that request's deadline, past its own and past the page's
+ * own wait; it says "not read" instead, and the read goes on for the request that started it
+ * (CodeRabbit, 2026-12-11).
+ */
+function byOwnDeadline(read, answerBy, nowMs) {
+  let timer;
+  const late = new Promise((_, no) => {
+    timer = setTimeout(() => no(own("this request ran out of time waiting for the read")), Math.max(0, answerBy - nowMs()));
+  });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * The breaker, charged once for the read about to start. A request that comes while that charge is
  * asked waits on it and shares its answer; one that comes while the read runs joins the read, not
  * charged. The charge is asked with a reply that only records, and a refusal is written to each
@@ -1681,7 +1704,7 @@ export async function handleVaultQueue(req, res, { fetchImpl = globalThis.fetch,
     if (!kept(nowMs) && !(await breakerAdmits(res, read))) return;
   }
   try {
-    const answer = await read();
+    const answer = await byOwnDeadline(read(), answerBy, nowMs);
     // An answer older than its cache time (the last whole one, given when the budget refused) is
     // this instance's to give, dated as read: the edge never keeps it as if just read.
     const edge = isWhole(answer) && nowMs() - answer.read_at < CACHE_MS;

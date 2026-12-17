@@ -46,6 +46,7 @@ const {
   MAX_CHAIN_LAG_MS,
   CACHE_MS,
   READ_DEADLINE_MS,
+  ANSWER_WITHIN_MS,
   MAX_TRIES,
   RETRY_AFTER_MS,
   REFRESHES_PER_MIN,
@@ -2070,6 +2071,35 @@ describe("nothing older is given over something newer this instance saw", () => 
     expect(r.statusCode).toBe(502);
     expect(r.body.detail).toMatch(/ran out of time/);
   });
+
+  // CodeRabbit at vault-queue.js:1681 (2026-12-11): a request that joins a read another request
+  // started waited on that request's deadline, past its own and past the page's own wait.
+  it("a request that joins a read another started waits no longer than its own deadline, and says not read; the read goes on for the other", async () => {
+    let release;
+    const gate = new Promise((ok) => { release = ok; });
+    const open = served.fetchImpl;
+    const fetchImpl = async (url, init) => { await gate; return open(url, init); };
+    const askHeld = async () => {
+      const r = respondR12();
+      await handleVaultQueue(GET, r, { fetchImpl, env: ENV, nowMs: () => t, mayRefresh: async () => budget });
+      return r;
+    };
+    let other;
+    checkRateLimit.mockImplementationOnce(async () => {
+      t += ANSWER_WITHIN_MS - 100; // this request's own limit takes nearly all its time
+      other = askHeld(); // and meanwhile another request comes, and starts the read
+      await new Promise((ok) => setTimeout(ok, 0));
+      return true;
+    });
+    const started = Date.now();
+    const first = await Promise.race([askHeld(), new Promise((ok) => setTimeout(() => ok("still waiting"), 3_000))]);
+    expect(first).not.toBe("still waiting");
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(first.statusCode).toBe(502);
+    expect(first.body.detail).toMatch(/ran out of time/);
+    release();
+    expect((await other).statusCode).toBe(200);
+  });
 });
 
 // ── Round 13c: token accounts the named vaults own are named, by owner (the independent read, 2026-12-11) ──
@@ -2354,6 +2384,39 @@ describe("money to a token account one of the named vaults owns is money to that
     expect(q.queued.find((p) => p.index === 39).actions[0].paysTo).toEqual([{ address: K(94) }]);
     expect(served.calls.filter((c) => c.keys.includes(K(94)))).toHaveLength(0);
     expect(served.calls).toHaveLength(MAX_TRIES);
+  });
+
+  // CodeRabbit at vault-queue.js:1365 (2026-12-11): the programs' read, beside the queue's, could take
+  // the last tries the queue's closing check needs.
+  it("the programs' read leaves the closing check its last tries: a programs read that fails late is not read, and the queue is still said", async () => {
+    __resetVaultQueue();
+    const env = { SOLANA_RPC_URL: "https://rpc.test", SOLANA_RPC_URL_FALLBACK: "https://fallback.test" };
+    const ms = Buffer.from(FX.multisig.data, "base64");
+    ms.writeBigUInt64LE(1000n, 78);
+    const props = new Set(Array.from({ length: 1000 }, (_, k) => proposalAddress(k + 1)));
+    const PROGRAM = VENUE_PROGRAMS[0].program;
+    let release;
+    const late = new Promise((ok) => { release = ok; });
+    let fallbackFailed = 0;
+    const served = chain({
+      override: { [FX.multisig.address]: { ...FX.multisig, data: ms.toString("base64") } },
+      onCall: async ({ url, keys }) => {
+        // Two tries from the end, the programs' first read, held since the start, fails.
+        if (served.calls.length === MAX_TRIES - 2) release();
+        if (keys.includes(PROGRAM) && url === env.SOLANA_RPC_URL) {
+          await late;
+          throw new TypeError("fetch failed");
+        }
+        if (!keys.some((k) => props.has(k))) return;
+        if (url === env.SOLANA_RPC_URL || (url === env.SOLANA_RPC_URL_FALLBACK && fallbackFailed++ < 5)) throw new TypeError("fetch failed");
+      },
+    });
+    const q = await readVaultQueue({ fetchImpl: served.fetchImpl, env, nowMs: () => NOW });
+    expect(q.state).toBe("ok");
+    expect(q.multisig.checked_at_end).toBe(true);
+    expect(q.programs.every((p) => p.read === false)).toBe(true);
+    expect(served.calls.filter((c) => c.keys.includes(PROGRAM) && c.url === env.SOLANA_RPC_URL_FALLBACK)).toHaveLength(0);
+    expect(served.calls.length).toBeLessThanOrEqual(MAX_TRIES);
   });
 
   it("USDC to the LPs' fund's account already on chain: read, and named by its owner", async () => {
