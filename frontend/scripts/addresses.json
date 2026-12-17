@@ -617,8 +617,8 @@
       "id": "ladder-pool-btrumpet",
       "address": "9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4",
       "role": "The btrumpet ladder pool, shown on the site as Call to Arms (owner, 2026-12-17: btrumpet stakes \"same like bayla\", on its own Earn page, not an island bungalow) — PDA seeds ['pool', btrumpet mint 5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump, nonce 0] off bayla-ladder-program, the same program as bayla-ladder-pool. Token-2022 token (like BAYLA), 6 decimals, mint and freeze authority none, extensions metadataPointer + tokenMetadata only (read 2026-12-17). To be created with the rooms' terms: min stake 100, deposit cap = the whole supply floored, 10,000,000 per wallet.",
-      "custody": "program-derived, no key. PENDING: the deployer Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6 creates it and proposes squads-vault GRMtSxgseKdesExU1BQ22abEspTXV55UPcLaHCd18osd in the same transaction; the vault then accepts it in one vault proposal. solanaFields asserts authority = squads-vault and pendingAuthority unset, so the chain read stays red until the vault holds it.",
-      "status": "PENDING, not created yet: absent on chain 2026-12-17. Replace with the chain facts (slot, transaction, terms) once the vault holds it.",
+      "custody": "program-derived, no key. PENDING: the deployer Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6 creates it and proposes squads-vault GRMtSxgseKdesExU1BQ22abEspTXV55UPcLaHCd18osd in the same transaction; the vault then accepts it in one vault proposal, 48 hours later. Until then solanaFields lists it under notAsserted (only the vault may be named as a holder); once the vault holds it, it moves back to solanaFields.accounts with authority = squads-vault and pendingAuthority unset.",
+      "status": "PENDING, not created yet: absent on chain 2026-12-17. Replace with the chain facts (slot, transaction, terms) once the pool exists, and again once the vault holds it.",
       "expect": {
         "type": "program-owned"
       }
@@ -3129,7 +3129,6 @@
       "ladder-pool-soy": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "ladder-pool-brainlet": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "ladder-pool-rizz": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
-      "ladder-pool-btrumpet": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "cp-swap-amm-config-restart": {
         "layout": "cp-swap-amm-config",
         "owner": "cp-swap-program-restart",
@@ -3191,7 +3190,8 @@
       }
     },
     "notAsserted": {
-      "tegridy-launch-global": "The closed 2026-08 tegridy-launch's global account. Its program's data account is gone (tegridy-launch-programdata is expected absent), so no code can act on it and no field of it can move money."
+      "tegridy-launch-global": "The closed 2026-08 tegridy-launch's global account. Its program's data account is gone (tegridy-launch-programdata is expected absent), so no code can act on it and no field of it can move money.",
+      "ladder-pool-btrumpet": "For the 48 hours of the vault's lock only (owner, 2026-12-17: the page goes live once the pool exists): the deployer bayla-ladder-deployer creates the pool and holds it, with squads-vault named as pending authority, until the vault's take-over proposal (#T, pack ladder-btrumpet-2026-12) executes. Only the vault may be named as a holder here, so the row is not asserted in that window. The pool's authority cannot move staked or reward tokens. Once #T executes, move this row back to accounts with authority squads-vault and pendingAuthority system-program."
     }
   },
   "cardano": [
