@@ -11,8 +11,8 @@ Written 2026-09-29. Retargeted 2026-09-30, when GitHub came back as the primary 
   repository, one workflow at a time in turn, whatever the crons ask. So Synthetic Monitor
   (every 30 minutes) runs 2 to 4 times a day, and each hourly job about as often (section 1A).
 - **The fix is a clock outside GitHub.** A free cron-job.org account asks GitHub's API to run
-  the five 30-minute and hourly jobs on time. A run started that way is created at once
-  (section 1B). The crons stay in the files as a fallback. Setting it up is yours
+  the five 30-minute and hourly jobs on time. A run started that way is created within seconds
+  (sections 1B and 1C). The crons stay in the files as a fallback. Setting it up is yours
   (TODO_OPERATOR.md, 2026-12-17).
 - **In September 2026 those schedules stopped for more than five days, and nothing told
   anyone.** Every alarm they had lived on GitHub too. Three additions were made for that:
@@ -101,8 +101,8 @@ Content-Type: application/json
 {"ref":"mvp-launch"}
 ```
 
-GitHub answers 200 with the new run's id, and the run is created at once (section 1C has the
-measurement). The five jobs, and the owner's steps, are in TODO_OPERATOR.md (2026-12-17). The
+GitHub answers 200 with the new run's id, and the run is created within seconds (section 1C
+has the measurement). The five jobs, and the owner's steps, are in TODO_OPERATOR.md (2026-12-17). The
 minutes match each workflow's cron, so a run from either source looks the same. Only the minute
 is set, so the account's time zone does not matter (any whole-hour zone).
 
@@ -137,6 +137,36 @@ with no answer", meant as 6 hours, is 6 hours again only once the clock runs.
 - This PC: it is off at night.
 
 ## 1C. Measured cadence, before and after
+
+**Before: GitHub's cron alone,** 2026-12-14 00:00 to 2026-12-17 13:20 UTC (about 85 hours).
+
+| Job | Its cron asks | Scheduled runs | A day | Longest wait between runs |
+|---|---|---|---|---|
+| Synthetic Monitor | 48 a day | 7 | 2.0 | 21.9 hours |
+| Open writes watch | 24 a day | 0 (merged 2026-12-17 07:10) | 0 | 6 hours and counting |
+| Data retention | 24 a day | 7 | 2.0 | 20.4 hours |
+| Revenue watch | 24 a day | 8 | 2.3 | 21.0 hours |
+| Venue volume | 24 a day | 7 | 2.0 | 21.3 hours |
+
+**After: a stand-in for the outside clock,** 2026-12-17 13:23 to 17:53 UTC (4.5 hours). A loop on
+this PC sent section 1B's request at each job's cron minutes, with the owner's existing `gh`
+login (no token was made). All 28 requests got 200, and each run was created 1 to 13 seconds
+after its request.
+
+| Job | Slots | Runs started | Slot minute to first job: median, slowest | GitHub's cron, same window |
+|---|---|---|---|---|
+| Synthetic Monitor | 9 | 9 | 21 s, 23.3 min | 1 run |
+| Open writes watch | 5 | 5 | 58 s, 10.4 min | 1 run |
+| Data retention | 5 | 5 | 3.2 min, 9.1 min | 1 run |
+| Revenue watch | 4 | 4 | 29 s, 3.1 min | none |
+| Venue volume | 5 | 5 | 1.9 min, 2.5 min | 1 run |
+
+Every slot got its run: 24 of 28 had a runner within 5 minutes, half within a minute. The four
+slowest (23.3, 10.4, 9.1 and 8.3 minutes) all came between 13:23 and 15:45, while pull-request
+CI held the runners: 290 pull-request runs were created in the window, and one push at 13:51
+started 12 workflows, so the 14:00 Synthetic Monitor got a runner at 14:23. From 16:00 on,
+every run had a runner within 63 seconds. Synthetic Monitor's nine runs were all red, from the
+`keeper` job alone (issue #1482); `swap-build` and `probe` passed. The other 19 runs passed.
 
 ## 2. Set up the alarms once (healthchecks.io, free)
 

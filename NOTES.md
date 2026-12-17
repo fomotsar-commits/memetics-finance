@@ -27,9 +27,10 @@ starts them one workflow at a time, in turn (2026-12-16: venue volume, synthetic
 linkage, revenue watch, data retention, and round again; the daily jobs at any hour), so a new
 cron thins every other one. Synthetic Monitor never ran every 30 minutes, not even in July (12
 to 15 a day). The heartbeat that should have said so never ran either: its secret was never
-set, and "No heartbeat" is a warning on a run, not a red one. A run started through the dispatch
-API was created within a second, but its jobs can still wait up to 45 minutes for a runner
-while pull-request CI holds the account's runners.
+set, and "No heartbeat" is a warning on a run, not a red one. Started through the dispatch API
+at their cron minutes for 4.5 hours, all 28 runs were created within 13 seconds, but a job can
+still wait for a runner while pull-request CI holds the account's runners: up to 23 minutes
+that afternoon, 45 that morning.
 
 **Do:** a job that must run on time is started from outside GitHub (`workflow_dispatch` through
 the API), and its silence is watched from outside too (`docs/OPS_SCHEDULER.md` 1A to 1C). Before

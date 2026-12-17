@@ -34,8 +34,8 @@ stop and say so — a surprise is information.
 GitHub starts this repository's scheduled jobs only about 20 times a day in all, so Synthetic
 Monitor (meant every 30 minutes) runs 2 to 4 times a day, and each hourly job about as often.
 The swap alarm, the chat write-hole probe and the hourly open-writes watch can each take a day
-to notice anything. A run started through GitHub's API is created at once. These steps give the
-five 30-minute and hourly jobs a clock outside GitHub. No money moves; nothing on
+to notice anything. A run started through GitHub's API is created within seconds. These steps
+give the five 30-minute and hourly jobs a clock outside GitHub. No money moves; nothing on
 memetics.finance changes. The why, and the numbers: [OPS_SCHEDULER.md](OPS_SCHEDULER.md) 1A to 1C.
 
 1. **Arm the alarm: O-0929-OPS1** (below). It was never done: the secret
