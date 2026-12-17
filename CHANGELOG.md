@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-17
+
+- Pools on Solana: every pool's LP token carries its pair's name in explorers and wallets that read our name file, with each coin's whole address. That now includes a pool of two coins that are neither SOL, USDC nor an island coin (for example "btrumpet/BIG BRAIN LP"), and a coin that gives itself no ticker, named by its short address as on the pools page. Before, both read "Memetics Pool Share". A check every 30 minutes now opens an incident if any pool's LP token reads the generic name.
+
 ### 2026-12-16
 
 - Swap on Ethereum: APEMAN (Ape Man, 0xabAb3B0DB38f2303ACbCAB672905E41A18e396d8) can be picked in the coin list. On the pools page, the APEMAN / ETH pool offers Swap once the venue has switched that pool on.
