@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, memo } from "react";
+import { Tell } from "../../components/ui/Tell";
 import { formatListingPrice } from "../lib/formatPrice";
 import { Eth } from "./Icons";
 import NftImage from "./NftImage";
@@ -8,7 +9,7 @@ import OrderBookPanel from "./OrderBookPanel";
 import { FilterPills } from "./FilterSidebar";
 import DepthChart from "./DepthChart";
 import MakeOfferModal from "./MakeOfferModal";
-import { OPENSEA_ITEM } from "../constants";
+import { OPENSEA_ITEM, openseaTraitOffersOn } from "../constants";
 import { useActiveCollection } from "../contexts/CollectionContext";
 import { useTradingMode } from "../contexts/TradingModeContext";
 import { fetchTokensByIds, fulfillSeaportOrder } from "../api";
@@ -768,8 +769,8 @@ export default function Listings({ tokens, stats, listings, listingsLoading, lis
         <div style={{ flex: 1 }}>
           <CollectionOffersPanel wallet={wallet} onConnect={onConnect} addToast={addToast} />
         </div>
-        {/* Trait Offer button + dropdown */}
-        <div style={{ position: "relative", flexShrink: 0, marginTop: 20 }}>
+        {/* Trait Offer button + dropdown, where OpenSea takes trait bids */}
+        {openseaTraitOffersOn(collection) && <div style={{ position: "relative", flexShrink: 0, marginTop: 20 }}>
           <button
             onClick={() => setTraitOfferOpen(prev => !prev)}
             className="btn-primary"
@@ -838,7 +839,7 @@ export default function Listings({ tokens, stats, listings, listingsLoading, lis
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
       </details>
@@ -1042,10 +1043,13 @@ export default function Listings({ tokens, stats, listings, listingsLoading, lis
                 {activitiesEmpty ? "No Recent Sales" : "No Listings Available"}
               </div>
               <div className="empty-state-text">
-                {activitiesEmpty
-                  ? `No recorded sales found for ${collection.name}. This collection may have low trading volume or trades may occur on unlisted marketplaces.`
-                  : `There are currently no active listings for ${collection.name}. Check back soon or browse on OpenSea.`
-                }
+                {activitiesEmpty ? (
+                  <Tell short={`No recorded sales for ${collection.name}`}>
+                    {`No recorded sales found for ${collection.name}. This collection may have low trading volume or trades may occur on unlisted marketplaces.`}
+                  </Tell>
+                ) : (
+                  `There are currently no active listings for ${collection.name}. Check back soon or browse on OpenSea.`
+                )}
               </div>
               <a
                 href={`https://opensea.io/collection/${osSlug}`}
