@@ -553,3 +553,27 @@ describe('an invoice that lapses while the page is open', () => {
     await waitFor(() => expect(row()).not.toBe(first), { timeout: 4000 });
   }, 10_000);
 });
+
+// A receipt mined before the invoice's own date is refused as older than the invoice, so a
+// payment sent while the merchant's clock is still ahead of the chain's cannot be proved.
+describe('an invoice dated ahead of this device', () => {
+  const clockNow = () => Math.floor(Date.now() / 1000);
+
+  it('does not offer Pay while the invoice is dated ahead', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now + 120, expiresAt: now + 900 }));
+    expect(await screen.findByText(/dated ahead of this device/i)).toBeInTheDocument();
+    expect(payButton()).toBeNull();
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('offers Pay by itself once the clocks agree', async () => {
+    const now = clockNow();
+    // Thirteen seconds old: still inside the wait that lets the chain's clock pass the invoice's.
+    draw(verified({ createdAt: now - 13, expiresAt: now + 900 }));
+    expect(await screen.findByText(/dated ahead of this device/i)).toBeInTheDocument();
+    expect(payButton()).toBeNull();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i }, { timeout: 6000 })).toBeEnabled();
+    expect(screen.queryByText(/dated ahead of this device/i)).toBeNull();
+  }, 12_000);
+});
