@@ -165,7 +165,8 @@ function browserLocks() {
       if (held.get(name) === mine) held.delete(name);
     });
   };
-  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+  const query = () => Promise.resolve({ held: [...held.keys()].map((name) => ({ name })), pending: [] });
+  Object.defineProperty(navigator, 'locks', { value: { request, query }, configurable: true });
   return api;
 }
 
@@ -563,6 +564,31 @@ describe('a wallet that never answered the page', () => {
       });
       expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
       expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the line once the other tab is closed, though its wallet never answered', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      locks.leave();
+      await waitFor(() => expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull(), { timeout: 4000 });
+      // Nothing was answered, so the page still holds Pay until the buyer says they checked.
+      expect(release()).not.toBeNull();
+      expect(payButton()).toBeNull();
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the line for as long as the other tab waits', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(() => new Promise((seen) => setTimeout(seen, 2300)));
+      expect(screen.getByText(/still waiting for your wallet/i)).toBeInTheDocument();
+      expect(payButton()).toBeNull();
     });
   });
 });

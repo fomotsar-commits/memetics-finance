@@ -24,6 +24,7 @@ import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
 import {
   anotherTabIsAsking,
+  askLockIsHeld,
   clearAsk,
   forgetSentPayment,
   holdAskLock,
@@ -198,6 +199,20 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   // The ask whose release was refused because another tab still waits on it (its mark, or '').
   const [stillAskingFor, setStillAskingFor] = useState<string | null>(null);
   const waitsElsewhere = stillAskingFor !== null && stillAskingFor === (askMark ?? '');
+  // That tab writes nothing when it is closed or reloaded: only its lock goes, so the lock is watched.
+  useEffect(() => {
+    if (!sentKey || !waitsElsewhere) return;
+    let shown = true;
+    const watch = setInterval(() => {
+      void askLockIsHeld(sentKey).then((held) => {
+        if (shown && !held) setStillAskingFor(null);
+      });
+    }, 1000);
+    return () => {
+      shown = false;
+      clearInterval(watch);
+    };
+  }, [sentKey, waitsElsewhere]);
 
   const { writeContractAsync, data: txHash, isPending, reset } = useWriteContract();
   // wagmi's own hash belongs to the invoice it was pressed on, never to another one drawn here.

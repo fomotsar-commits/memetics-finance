@@ -99,6 +99,16 @@ export async function anotherTabIsAsking(key: string): Promise<boolean> {
   }
 }
 
+/** Whether a page still holds that lock, read without taking it. A browser that cannot say counts as held. */
+export async function askLockIsHeld(key: string): Promise<boolean> {
+  try {
+    const now = await locks()?.query();
+    return !now || [...(now.held ?? []), ...(now.pending ?? [])].some((lock) => lock.name === lockName(key));
+  } catch {
+    return true;
+  }
+}
+
 /** The buyer checked, or a payment is about to be asked for: no note and no mark. */
 export function forgetSentPayment(key: string): void {
   write(key, null);
