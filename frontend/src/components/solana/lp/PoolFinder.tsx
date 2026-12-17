@@ -285,8 +285,11 @@ export function PoolFinder({
   doorAsked = false,
   pair = null,
   onPair,
+  deep = false,
   ref,
 }: {
+  /** Draw each pool under its card, as deep as its money (PoolDeep.tsx): the Pools page, where All pools reads the dollars. */
+  deep?: boolean;
   /** For the section: a position's "Add more liquidity" starts its lookup here. */
   ref?: Ref<PoolFinderHandle>;
   readers: LpReaders;
@@ -700,6 +703,7 @@ export function PoolFinder({
           only={only}
           onRetry={reread}
           onPair={onPair}
+          deep={deep}
         />
       )}
     </>
@@ -771,7 +775,10 @@ function SearchResults({
   only,
   onRetry,
   onPair,
+  deep,
 }: {
+  /** Draw each pool under its card (PoolFinder `deep`). */
+  deep: boolean;
   /** The Open a pool form's Another coin (PoolFinder `onPair`). */
   onPair?: (m: string | null) => void;
   /** The home card's one pool (PoolFinder `only`). */
@@ -929,6 +936,7 @@ function SearchResults({
                     showNow={named === p.view.address ? showNamed : 0}
                     fromDoor={named === p.view.address && wish?.door === true}
                     atTop={wish?.top === true && (addTo === p.view.address || named === p.view.address)}
+                    deep={deep}
                     onActed={onActed}
                   />
                 ) : (

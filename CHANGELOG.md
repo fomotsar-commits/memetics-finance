@@ -13,6 +13,11 @@ The site's Changelog tab shows both files.
 - Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
 - Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
 - City: press a building and the view flies down to it, with Buy, Add to the pool, Stake and Go in where they apply. Back returns you to the same spot.
+- Pools on Solana: on the Pools page, each pool you look up is drawn under its card, as deep as the money in it, with $1,000 always the same depth. The wall above the water is stained where its price has been, darker where it stood longer.
+- Your pool shares on Solana: once a share's history is worked out, it is drawn. A dashed outline is what went in, the water is what is there now, and your fees are in a jar beside it. A drop falls in when a read of the pool finds a new trade.
+- Range pools: a range is drawn as a pair of gates, open while the price is between them and shut when it is not, for a range you are picking and for a position you hold. Behind them is where that pool's price has been.
+- Range pools: a position out of range now says the right side. For most pairs, BAYLA / SOL among them, it said the price was below the range when it was above, and above when it was below. The position itself was never affected.
+- Pools: a figure that was not read is marked with hatching beside its words, and a pool with no dollar price for one of its coins says so in the list.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
 - Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
