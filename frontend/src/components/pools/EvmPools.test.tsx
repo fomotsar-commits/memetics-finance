@@ -149,6 +149,38 @@ describe('the pool list', () => {
     expect(within(rowOf(/BRB \/ ETH/)).getByRole('button', { name: /^Add/ })).toBeInTheDocument();
   });
 
+  it('APEMAN / ETH on Ethereum: no Swap while its venue cut is off, a Swap into APEMAN once it is on', () => {
+    // The pool as read on chain 2026-12-16 (lib/tokenList.ts ETHEREUM_SWAP_TOKENS).
+    const APEMAN = '0xabAb3B0DB38f2303ACbCAB672905E41A18e396d8';
+    const weth = liquidityVenueOn(1)!.weth;
+    const apemanPool = (kLast: bigint): EvmPool => ({
+      ...pairViewOf(1, weth, {
+        index: 0,
+        factory: '0xf73C993A1303Fe3612c5F878783CEf63D080834E',
+        address: '0xD45dB7ec5DC812AAADdf1a4fA41b3Ea9c28B24Af',
+        token0: { address: APEMAN, symbol: 'APEMAN', decimals: 9 },
+        token1: { address: weth, symbol: 'WETH', decimals: 18 },
+        reserve0: 382_734_778_865_383_557n,
+        reserve1: 201_942_552_795_136_242n,
+        kLast,
+      }),
+      worth: null,
+    });
+    const listOf = (p: EvmPool) => (
+      <MemoryRouter>
+        <EvmPoolList chainId={1} name="Ethereum" read={{ status: 'listed', total: 1, pairs: [p.pair] }} pools={[p]} onPick={onPick} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(listOf(apemanPool(0n)));
+    offersNothing(rowOf(/APEMAN \/ ETH/));
+
+    rerender(listOf(apemanPool(1n)));
+    const on = rowOf(/APEMAN \/ ETH/);
+    expect(on).not.toHaveTextContent('has not switched it on');
+    expect(within(on).getByRole('link', { name: 'Swap APEMAN / ETH' })).toHaveAttribute('href', `/swap?c=1&buy=${APEMAN}`);
+    expect(within(on).getByText(APEMAN)).toBeVisible();
+  });
+
   it('says the split is not read when kLast did not answer, and offers no Add and no Swap', () => {
     oneBrbPool();
     fake.answers.delete(`${BRB_PAIR.toLowerCase()}:kLast:`);
