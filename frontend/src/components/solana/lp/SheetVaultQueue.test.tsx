@@ -8,7 +8,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import { LpInner } from './SolanaLpSection';
 import type { LpReaders } from './readers';
 import { SheetContext, type SheetPlace } from '../../sheet/sheetContext';
@@ -18,11 +18,18 @@ import { __resetVaultQueueStore } from '../../../lib/solana/vaultQueue';
 vi.mock('../../../../api/_lib/ratelimit.js', () => ({ checkRateLimit: vi.fn(async () => true), checkGlobalLimit: vi.fn(async () => true), takeGlobalToken: vi.fn(async () => true) }));
 vi.mock('../../ArtImg', () => ({ ArtImg: () => null }));
 vi.mock('@solana/wallet-adapter-react', () => ({ useWallet: () => ({ publicKey: null }), useConnection: () => ({ connection: null }) }));
-// The forms themselves are their own tests: here, only where the warning sits beside them.
+// The forms themselves are their own tests: here, only where the warning sits beside them. As the
+// real finder, it draws `underTasks` under its actions and above its forms.
 vi.mock('./PoolFinder', () => ({
-  PoolFinder: forwardRef(function Finder(_p, ref) {
+  PoolFinder: forwardRef(function Finder(p: { underTasks?: ReactNode }, ref) {
     useImperativeHandle(ref, () => ({ openAdd: () => undefined, openView: () => undefined }));
-    return <div data-testid="the-forms" />;
+    return (
+      <>
+        <div data-testid="the-actions" />
+        {p.underTasks}
+        <div data-testid="the-forms" />
+      </>
+    );
   }),
 }));
 vi.mock('./YourPositions', () => ({ YourPositions: () => <div data-testid="your-positions" /> }));
@@ -133,4 +140,14 @@ describe.each(Object.entries(PAGES))('%s', (_name, draw) => {
     await new Promise((ok) => setTimeout(ok, 20));
     expect(screen.queryByTestId('vault-queue-warning')).toBeNull();
   });
+});
+
+// Above the actions it pushed Open a pool off a phone's first screen (e2e/tab-target-size.spec.ts,
+// CI on 3f41399b3, 2026-12-17).
+it("on the Pools page the line stands under the actions, and still above the forms", async () => {
+  serve(LOUD);
+  render(<MemoryRouter>{PAGES['the Pools page']()}</MemoryRouter>);
+  const warning = await screen.findByTestId('vault-queue-warning');
+  expect(screen.getByTestId('the-actions').compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(warning.compareDocumentPosition(screen.getByTestId('the-forms')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

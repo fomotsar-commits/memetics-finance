@@ -461,8 +461,8 @@ describe('your positions: a share too small to take out', () => {
 // actions, the positions, the rates, the routes, the full notice last. No risk line on the page
 // (owner, 2026-10-17: "remove this warning from everywhere"): it leads the notice's Risks.
 describe('the order of the section', () => {
-  // The vault's one line is not one of the section's own cards: it stands between the earn line and
-  // the actions only when it has something to say (the last test here, and SheetVaultQueue.test.tsx).
+  // The vault's one line is not one of the section's own cards: it stands under the actions, inside
+  // the finder, only when it has something to say (the first test here, and SheetVaultQueue.test.tsx).
   // Here its read never answers, so no earlier test's read can put it on screen.
   beforeEach(() => {
     __resetVaultQueueStore();
@@ -470,12 +470,21 @@ describe('the order of the section', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("the vault could not be read: its one quiet line stands between the earn line and the actions", async () => {
+  // Above the actions it pushed Open a pool off a phone's first screen (e2e/tab-target-size.spec.ts,
+  // CI on 3f41399b3, 2026-12-17): under them, it is still above the tokens and the form they open.
+  it("the vault could not be read: its one quiet line stands under the actions, above the tokens they open", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'unread', read_at: Date.now(), detail: 'x' }), { status: 502 })));
     mount(readers(), '/pools');
     const line = await screen.findByTestId('vault-queue-warning');
     expect(line).toHaveAttribute('data-tone', 'quiet');
-    expect(parts()).toEqual(['lp-earn-line', 'vault-queue-warning', ...ORDER.slice(1)]);
+    expect(parts()).toEqual(ORDER);
+    expect(screen.getAllByTestId('vault-queue-warning')).toHaveLength(1);
+    // In the finder's card, under its heading (and its actions, which need writes: the e2e spec
+    // measures those), and above the address field a form starts from.
+    const finder = screen.getByTestId('lp-finder');
+    expect(finder).toContainElement(line);
+    expect(within(finder).getByRole('heading', { level: 2 }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(within(finder).getByLabelText(/Token mint address/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   const RISK_LINE =

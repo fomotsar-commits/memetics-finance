@@ -270,6 +270,8 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
       doorAsked={doorTask === 'add' && mint !== null}
       pair={pair}
       onPair={homeMint ? undefined : onPair}
+      // /pools: the vault's one line under the three actions, which stay on a phone's first screen.
+      underTasks={homeMint || module ? undefined : <QueuedVaultWarning />}
     />
   );
   const positions = (
@@ -332,9 +334,9 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
     <div className="flex flex-col gap-4" data-testid="lp-section" data-lp-mode={mode}>
       <LpEarnLine />
       {writesTop}
-      {/* Above the Add form, where a deposit starts: the vault's one line, when it has one (as the sheet's).
-          The Risks at the end hold the list (the independent read, 2026-12-10: it was 2,896 px down). */}
-      <QueuedVaultWarning />
+      {/* The vault's one line, when it has one, is in the finder: under the three actions and above the
+          form a deposit starts in (`underTasks`). Above the actions it pushed them off a phone's first
+          screen. The Risks at the end hold the list (the independent read, 2026-12-10: it was 2,896 px down). */}
       {finder}
       {positions}
       {allPools}
