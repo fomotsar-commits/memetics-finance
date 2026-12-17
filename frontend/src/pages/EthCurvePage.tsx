@@ -11,7 +11,6 @@ import { useReadContracts } from 'wagmi';
 import { isAddress, type Address } from 'viem';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useCurveChainId } from '../hooks/useCurveChainId';
-import { trackPageView } from '../lib/analytics';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { CardArt } from '../components/ui/CardArt';
 import { FinePrint } from '../components/ui/FinePrint';
@@ -185,9 +184,6 @@ function ChainLaunchCounts({
 
 export default function EthCurvePage() {
   usePageTitle('Memetics Curve', 'Launch and trade on the zero-toll Memetics bonding curve.');
-  useEffect(() => {
-    trackPageView('/eth-curve');
-  }, []);
 
   // The create success card hands the fresh token here — the creator lands on
   // their coin's permanent, shareable page, not a dead-end toast.

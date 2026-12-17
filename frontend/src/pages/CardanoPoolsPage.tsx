@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { trackPageView } from '../lib/analytics';
 import { loadCsl, type Csl } from '../lib/cardano/csl';
 import { OWN_POOLS } from '../lib/cardano/ownPools/deployment';
 import { CardanoPools } from '../components/cardano/CardanoPools';
@@ -11,9 +10,6 @@ import { FinePrint } from '../components/ui/FinePrint';
 /** /cardano-pools: the venue's own Cardano pools, on the sheet every network's pools are on. */
 export default function CardanoPoolsPage() {
   usePageTitle('Cardano Pools', 'The venue’s own Cardano pools on memetics.finance: add ADA and a coin, earn from every trade.');
-  useEffect(() => {
-    trackPageView('cardano-pools');
-  }, []);
   const [csl, setCsl] = useState<Csl | null>(null);
   const [cslError, setCslError] = useState<string | null>(null);
   useEffect(() => {
