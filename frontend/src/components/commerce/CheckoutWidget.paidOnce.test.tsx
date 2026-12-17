@@ -566,6 +566,29 @@ describe('a wallet that never answered the page', () => {
       expect(h.send).toHaveBeenCalledTimes(1);
     });
 
+    it('shows the payment the other tab noted when this tab, never told of it, is pressed', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      // Every read the page makes on opening has landed: nothing but the press redraws it now.
+      await act(() => new Promise((settled) => setTimeout(settled, 200)));
+      // The other tab's wallet said yes, and no storage event reaches this page: it was in the
+      // browser's page cache, or the event was lost. Its button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      localStorage.removeItem(`${sentPaymentKey(invoice())}:asked`);
+      await act(() => new Promise((seen) => setTimeout(seen, 200)));
+      expect(screen.queryByText(/have not seen the answer/i)).not.toBeNull();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/have not seen the answer/i)).toBeNull();
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
     it('names the tab that waits, and says the way out when the wallet shows no request', async () => {
       heldAnswer();
       await askAndLeave();

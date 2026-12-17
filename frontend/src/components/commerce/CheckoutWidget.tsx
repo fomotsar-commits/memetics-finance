@@ -34,6 +34,7 @@ import {
   readAsk,
   readSentPayment,
   recordSentPayment,
+  rereadSentPayments,
   sentPaymentKey,
   setAsking,
   subscribeSentPayments,
@@ -353,10 +354,11 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   /** The buyer pressed "I checked my wallet": not while a tab of this page still waits on the wallet. */
   async function checkedWallet(button: HTMLElement) {
     if (!sentKey) return;
-    // Another tab may have answered before this page was told: it shows what is gone, so do nothing.
+    // Another tab may have answered before this page was told: it shows what is gone, so it lets
+    // nothing go and draws what storage holds now. A page may never be told (the browser's page cache).
     const stale = () => readSentPayment(sentKey) !== noted || readAsk(sentKey) !== askMark;
     const waitingTab = await anotherTabIsAsking(sentKey);
-    if (stale()) return;
+    if (stale()) return rereadSentPayments();
     if (waitingTab) {
       setRefused({ button });
       return setStillAskingFor(readAsk(sentKey) ?? '');

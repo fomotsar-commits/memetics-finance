@@ -115,6 +115,11 @@ export function forgetSentPayment(key: string): void {
   write(askKey(key), null);
 }
 
+/** For a page found drawing what storage no longer holds: it was not told, so it reads again. */
+export function rereadSentPayments(): void {
+  listeners.forEach((l) => l());
+}
+
 /** Told when a payment is noted or let go, in this tab or another. */
 export function subscribeSentPayments(listener: () => void): () => void {
   listeners.add(listener);
