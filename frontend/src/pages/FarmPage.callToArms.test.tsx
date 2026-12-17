@@ -31,6 +31,13 @@ vi.mock('../components/bungalow/SolanaLadderPoolLive', () => ({
   ),
 }));
 
+// jsdom loads no picture: say every picture was read, so the drawings lay their art.
+vi.mock('../lib/isoMural', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/isoMural')>()),
+  usePictures: () => undefined,
+  pictureFacts: () => ({ w: 480, h: 480, luma: 0.3 }),
+}));
+
 const MAINNET = 'EJLP5GEJXEyPTdoKbGtp2xJiREJpE4DkHSWbVEs9FfUQ';
 const BTRUMPET = '5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump';
 const POOL = '9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4';
@@ -80,6 +87,31 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     // The drawing is drawn: the rooms' houses are there, and this pool's is not.
     expect(container.querySelector('[data-pool="bayla"]')).not.toBeNull();
     expect(container.querySelector('[data-pool="call-to-arms"]')).toBeNull();
+  }, 30_000);
+
+  // Owner, 2026-12-17: "btrumpet doesnt have a house as the visual instead give it a chicken pen with
+  // its art on the grass ... i just dont want to confuse bungalows with call to arms".
+  it('draws a chicken pen with the coin on its grass, not a house, and no doorway', async () => {
+    const { container } = await at('/earn/call-to-arms', MAINNET);
+    await screen.findByTestId('ladder-card');
+    const fig = container.querySelector('svg[data-figure]');
+    expect(fig?.getAttribute('data-figure')).toBe('pen');
+    expect(container.querySelector('svg[data-figure="house"]')).toBeNull();
+    expect(fig!.querySelector('[data-pen-art] image')?.getAttribute('href')).toMatch(/btrumpet/);
+    expect(fig!.querySelectorAll('[data-chicken]').length).toBeGreaterThan(0);
+    // The lock ladder is still drawn, leaning on the roost.
+    expect(fig!.querySelector('[data-ladder]')).not.toBeNull();
+    expect(fig!.querySelector('[data-pen-roost]')).not.toBeNull();
+    // A bungalow's doorway (Fig. 02) is not on this page.
+    expect(container.querySelector('.s01-door')).toBeNull();
+    expect(container.querySelector('[data-door]')).toBeNull();
+  }, 30_000);
+
+  it("leaves a room's page its house", async () => {
+    const { container } = await at('/earn/bayla', MAINNET);
+    await vi.waitFor(() => expect(container.querySelector('svg[data-figure]')).not.toBeNull(), { timeout: 10_000 });
+    expect(container.querySelector('svg[data-figure]')?.getAttribute('data-figure')).toBe('house');
+    expect(container.querySelector('[data-pen]')).toBeNull();
   }, 30_000);
 
   it('does not exist without the mainnet program: the address draws the list', async () => {

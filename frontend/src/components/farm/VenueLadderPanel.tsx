@@ -46,8 +46,8 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
         <BackToEarn />
         <div className="dwg-sheet s01-sheet" style={{ '--s01-accent': pool.accent ?? EDITORIAL_GREEN } as CSSProperties}>
           <SheetRuler />
-          <div className="mb-8 s01-hero dwg-grain" data-door="">
-            <span className="s01-door" aria-hidden="true"><i /><b data-t="Fig. 02" /></span>
+          {/* No doorway (Fig. 02) and no house: a bungalow's marks; this page draws a chicken pen (LadderHouse, IsoPen). */}
+          <div className="mb-8 s01-hero dwg-grain">
             <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t={poolOf ? `Sheet S-01 · Pool ${poolOf}` : 'Sheet S-01'} /></p>
             <h1 className="dwg-word s01-word" data-break style={{ '--sym': pool.title.length } as CSSProperties}>
               <span data-echo={word}>{word}</span>
