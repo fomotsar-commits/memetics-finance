@@ -7,10 +7,17 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-17
+
+- Pools on Solana: every pool's LP token carries its pair's name in explorers and wallets that read our name file, with each coin's whole address. That now includes a pool of two coins that are neither SOL, USDC nor an island coin (for example "btrumpet/BIG BRAIN LP"), and a coin that gives itself no ticker, named by its short address as on the pools page. Before, both read "Memetics Pool Share". A check every 30 minutes now opens an incident if any pool's LP token reads the generic name.
+
 ### 2026-12-16
 
+- Swap on Ethereum: APEMAN (Ape Man, 0xabAb3B0DB38f2303ACbCAB672905E41A18e396d8) can be picked in the coin list. On the pools page, the APEMAN / ETH pool offers Swap once the venue has switched that pool on.
 - Privacy page: section 3 now lists exactly the analytics events the site sends, and a notice at the top says that from 4 January 2027 a liquidity add on Solana is counted too (the two tickers and one coin or both, no amount and no wallet address).
 - Privacy page: the notice at the top now also says that from 4 January 2027 the site counts visits with a bare request that carries nothing (no cookie, no identifier, no IP kept), and section 3 says swaps on Ethereum send a size band instead of the amount.
+- Every coin is drawn with its own logo in the pool forms, the coin lists and the tanks, found by its address: the site's own file, or the picture DEX Screener shows for it. A coin with no picture is its first letter, and so is a copy of a known coin.
+- The row of networks on the pools pages no longer has a Cardano link while our own Cardano pools are not open. It led to a page that does not exist.
 - Pools, opening one or adding to one: hold a coin over the tank and it pours in, drag its water to set the amount, or type it. The review shows what you put in, the opening price, what it costs and your share, and the last button is held. Taking out on Solana is held too, and its tank drains by the part you pick.
 - Pools on Ethereum, Base, Robinhood Chain, HyperEVM and Cardano have the same page as Solana's: what you can do, your positions, then every pool, on phones too. The home page's pools card and the Add sheet show the same list.
 - Pools on Ethereum, Base and Robinhood Chain: a new pool the venue has not switched on yet is now listed, and says so. It has no Add button, and this site still sends it no swaps.
