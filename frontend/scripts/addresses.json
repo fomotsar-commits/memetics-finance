@@ -614,6 +614,36 @@
       }
     },
     {
+      "id": "ladder-pool-btrumpet",
+      "address": "9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4",
+      "role": "The btrumpet ladder pool, shown on the site as Call to Arms (owner, 2026-12-17: btrumpet stakes \"same like bayla\", on its own Earn page, not an island bungalow) — PDA seeds ['pool', btrumpet mint 5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump, nonce 0] off bayla-ladder-program, the same program as bayla-ladder-pool. Token-2022 token (like BAYLA), 6 decimals, mint and freeze authority none, extensions metadataPointer + tokenMetadata only (read 2026-12-17). To be created with the rooms' terms: min stake 100, deposit cap = the whole supply floored, 10,000,000 per wallet.",
+      "custody": "program-derived, no key. PENDING: the deployer Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6 creates it and proposes squads-vault GRMtSxgseKdesExU1BQ22abEspTXV55UPcLaHCd18osd in the same transaction; the vault then accepts it in one vault proposal. solanaFields asserts authority = squads-vault and pendingAuthority unset, so the chain read stays red until the vault holds it.",
+      "status": "PENDING, not created yet: absent on chain 2026-12-17. Replace with the chain facts (slot, transaction, terms) once the vault holds it.",
+      "expect": {
+        "type": "program-owned"
+      }
+    },
+    {
+      "id": "ladder-stake-vault-btrumpet",
+      "address": "9pEpHZ2DYnH7eACJbZWZW6NYirAGJutzQcAVbFE3CVxi",
+      "role": "Stake vault for ladder-pool-btrumpet — PDA seeds ['svault', pool]. Token-2022 token account holding every btrumpet staker's PRINCIPAL. Its token-account `owner` field is the pool PDA, so only the program can move it.",
+      "custody": "program-derived, authority is the pool PDA — no key exists. No instruction lets the pool authority withdraw principal.",
+      "status": "PENDING, not created yet: absent on chain 2026-12-17 (initialize_pool creates it with the pool).",
+      "expect": {
+        "type": "token-account"
+      }
+    },
+    {
+      "id": "ladder-reward-vault-btrumpet",
+      "address": "3NwzLmaYyMTmu5grQyBWGienyB5tBzi4QMKGiTe9kGCJ",
+      "role": "Reward vault for ladder-pool-btrumpet — PDA seeds ['rvault', pool]. Token-2022 token account holding the btrumpet emission budget. REWARDS ARE ONE-WAY: no instruction returns btrumpet from here to the authority, so anything funded in is spent.",
+      "custody": "program-derived, authority is the pool PDA — no key exists, and no recovery path exists either.",
+      "status": "PENDING, not created yet: absent on chain 2026-12-17 (initialize_pool creates it with the pool). It opens with no rewards: a balance here is a SPEND, not a deposit.",
+      "expect": {
+        "type": "token-account"
+      }
+    },
+    {
       "id": "bayla-ladder-deployer",
       "address": "Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6",
       "role": "Deployer of bayla-ladder. It holds NEITHER of the ladder's authorities now. From the deploy on 2026-09-20 until 2026-09-30 it held both: the ProgramData upgrade authority AND the pool's `authority` field (set_deposit_cap, notify_reward, set_degraded, the authority handover itself); both are squads-vault today, and so is the IDL authority. WHAT IT STILL HOLDS, read at finalized slot 455,316,026 (2026-10-10): the `authority` field of the five Streamflow stake pools registered here (lighthouse-bobo, lighthouse-soy, lighthouse-brainlet, lighthouse-rizz, lighthouse-bayla), which it took over from GCCSLE7dBPMijj5F4pDxe592mcGAK83N84R2w5HPauV9 on 2026-09-21T09:21:46Z (slot 449,013,404). Compiled into the build as the only key that could call initialize_pool. Rotated 2026-09-20 away from GCCSLE7dBPMijj5F4pDxe592mcGAK83N84R2w5HPauV9, which was also a devnet faucet hot key in a cloud-synced folder.",
@@ -3099,6 +3129,7 @@
       "ladder-pool-soy": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "ladder-pool-brainlet": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "ladder-pool-rizz": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
+      "ladder-pool-btrumpet": { "layout": "bayla-ladder-pool", "owner": "bayla-ladder-program", "authority": "squads-vault", "pendingAuthority": "system-program" },
       "cp-swap-amm-config-restart": {
         "layout": "cp-swap-amm-config",
         "owner": "cp-swap-program-restart",
