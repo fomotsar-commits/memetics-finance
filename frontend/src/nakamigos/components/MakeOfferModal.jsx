@@ -9,16 +9,12 @@ import { lockScroll, unlockScroll } from "../lib/scrollLock";
 import { getFriendlyError } from "../lib/errorMessages";
 import { toastTxNotice } from "../lib/txOutcome";
 import { sanitizeDecimalInput } from "../../lib/formatting";
+import { capBidPriceText } from "../lib/seaportOffer";
 
-// Bids go in steps of 0.00001 WETH (lib/seaportOffer.js PRICE_TICK_WEI: on the
-// tick every fee is exact and divides by the quantity), so the price field takes
-// at most 5 decimals and what is typed is exactly what is signed.
-const BID_PRICE_DECIMALS = 5;
-function toBidPrice(raw) {
-  const s = sanitizeDecimalInput(raw);
-  const dot = s.indexOf(".");
-  return dot < 0 ? s : s.slice(0, dot + 1 + BID_PRICE_DECIMALS);
-}
+// OpenSea takes a bid to 4 decimals under 0.1 WETH, 3 under 1 WETH and 2 from 1
+// WETH up, and refuses it otherwise only after the wrap and approval cost gas
+// (lib/seaportOffer.js bidPriceRefusal). So the price field keeps no more and says
+// why when it drops a digit: what is typed is exactly what is signed.
 
 const EXPIRATION_OPTIONS = [
   { label: "1 hour", hours: 1 },
@@ -39,6 +35,7 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
   const modalRef = useRef(null);
 
   const [price, setPrice] = useState("");
+  const [priceRule, setPriceRule] = useState(null); // why a typed digit was dropped
   const [expiration, setExpiration] = useState(168);
   const [step, setStep] = useState("input"); // input | submitting | done
   const [stepLabel, setStepLabel] = useState("");
@@ -167,6 +164,10 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
     } else if (result.error === "build-failed") {
       setStep("input");
       addToast?.("Could not build this offer. Check that the collection supports offers.", "error");
+    } else if (result.error === "post-unconfirmed") {
+      // Sent and signed, its answer never read: it may stand. Never "rejected".
+      setStep("input");
+      addToast?.(result.message, "warning", { duration: 30_000 });
     } else if (result.error === "post-failed") {
       setStep("input");
       addToast?.("Offer was rejected. It may be below the minimum or the collection is not eligible.", "error");
@@ -361,7 +362,11 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
                   inputMode="decimal"
                   placeholder="0.00"
                   value={price}
-                  onChange={(e) => setPrice(toBidPrice(e.target.value))}
+                  onChange={(e) => {
+                    const { value, rule } = capBidPriceText(sanitizeDecimalInput(e.target.value));
+                    setPrice(value);
+                    setPriceRule(rule);
+                  }}
                   disabled={step === "submitting"}
                   style={{
                     flex: 1, background: "transparent", border: "none", outline: "none",
@@ -370,6 +375,11 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
                 />
                 <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-dim)" }}>WETH</span>
               </div>
+              {priceRule && (
+                <div role="status" style={{ fontFamily: "var(--mono)", fontSize: 11, marginTop: 6, color: "var(--yellow, #f2c14e)" }}>
+                  {priceRule}
+                </div>
+              )}
               {price && wethBal !== null && parseFloat(price) > 0 && (() => {
                 const [whole = "0", frac = ""] = price.split(".");
                 const priceWei = BigInt(whole || "0") * BigInt(1e18) + BigInt((frac + "000000000000000000").slice(0, 18));

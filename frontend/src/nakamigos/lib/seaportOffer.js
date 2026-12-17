@@ -119,6 +119,61 @@ export function roundUnitPriceDown(wei) {
 }
 
 /**
+ * OPENSEA'S PRICE STEPS FOR A BID: its changelog "Offer Precision Changes", in
+ * force since 2025-01-28. An ETH or WETH offer from 0.0001 to under 0.1 carries
+ * at most 4 decimals, from 0.1 to under 1 at most 3, from 1 up at most 2, and one
+ * under 0.0001 is refused. 263 live bids on the venue's collections, read
+ * 2026-12-17, all keep to it. OpenSea says no only to the post, after the wallet
+ * has wrapped and approved (gas), so a bid is held to it before anything else.
+ * Every step is a multiple of PRICE_TICK_WEI, so an allowed price is on the tick.
+ */
+export const BID_MIN_UNIT_WEI = 10n ** 14n;
+
+/** The most decimals OpenSea takes for a bid at this unit price (wei). */
+export function bidPriceDecimals(wei) {
+  const v = toBigInt(wei, "price");
+  return v >= 10n ** 18n ? 2 : v >= 10n ** 17n ? 3 : 4;
+}
+
+const BID_PRICE_BANDS = Object.freeze({ 4: "Under 0.1 WETH", 3: "From 0.1 to under 1 WETH", 2: "From 1 WETH up" });
+
+/** The rule for a band, in one line. */
+export function bidPriceRule(decimals) {
+  return `${BID_PRICE_BANDS[decimals]}, OpenSea takes at most ${decimals} decimals.`;
+}
+
+/** A whole number of wei as an exact decimal, without trailing zeros. */
+function exactWeth(wei) {
+  const frac = (wei % 10n ** 18n).toString().padStart(18, "0").replace(/0+$/, "");
+  return frac ? `${wei / 10n ** 18n}.${frac}` : `${wei / 10n ** 18n}`;
+}
+
+/** Why OpenSea would refuse a bid at this unit price (wei), or null. */
+export function bidPriceRefusal(wei) {
+  const v = toBigInt(wei, "price");
+  if (v < BID_MIN_UNIT_WEI) return { error: "price-too-small", message: "OpenSea's smallest bid is 0.0001 WETH." };
+  const decimals = bidPriceDecimals(v);
+  const step = 10n ** BigInt(18 - decimals);
+  if (v % step === 0n) return null;
+  return { error: "price-precision", message: `${bidPriceRule(decimals)} Try ${exactWeth(v - (v % step))} WETH.` };
+}
+
+/**
+ * A typed bid price held to OpenSea's steps: a decimal past what its band takes
+ * is dropped as it is typed, so what is typed is what is signed. `rule` says why
+ * when a digit was dropped, else null.
+ */
+export function capBidPriceText(text) {
+  const s = String(text ?? "");
+  const dot = s.indexOf(".");
+  if (dot < 0) return { value: s, rule: null };
+  const frac = s.slice(dot + 1);
+  const decimals = /[1-9]/.test(s.slice(0, dot)) ? 2 : /^[1-9]/.test(frac) ? 3 : 4;
+  if (frac.length <= decimals) return { value: s, rule: null };
+  return { value: s.slice(0, dot + 1 + decimals), rule: bidPriceRule(decimals) };
+}
+
+/**
  * The order type of a bid. OpenSea's SDK builds every offer with
  * `restrictedByZone: true` and `allowPartialFills: true` (opensea-js
  * OrdersManager._buildOfferOrder and createCollectionOffer), and seaport-js maps

@@ -8,7 +8,7 @@ import { buysAnyTokenOrder } from "./lib/offerScope";
 import { collectionOfferQuantity, normalizeCollectionOffer, safePriceFromWei, feeBpsOf } from "./lib/offerNormalize";
 import { cancelChainFor, venueCollectionByContract, venueCollectionBySlug, venueRefusal, venueRefusalError, venueSlugRefusal, buyChainFor, bookCollectionByContract, VENUE_CHAIN_IDS } from "./lib/venue";
 import {
-  SEAPORT_16_ADDRESS, roundUnitPriceDown, validateBuildResponse, buildBidParameters, typedDataFor,
+  SEAPORT_16_ADDRESS, roundUnitPriceDown, bidPriceRefusal, validateBuildResponse, buildBidParameters, typedDataFor,
   wethApprovalTarget, isSeaport16SignedZoneOrder, isBidOrder,
 } from "./lib/seaportOffer";
 import { seaportCallNftTokens } from "./lib/seaportCalldata";
@@ -363,15 +363,19 @@ async function tokenExistenceRefusal(ethers, contract, tokenId, readProvider = n
 
 /**
  * The unit price a bid is signed at: rounded DOWN to the 0.00001 WETH tick
- * (lib/seaportOffer PRICE_TICK_WEI), never up, or a refusal. On the tick every
- * fee is exact and divides by the quantity, which a partial fill needs.
+ * (lib/seaportOffer PRICE_TICK_WEI), never up, then held to OpenSea's own price
+ * steps (lib/seaportOffer bidPriceRefusal), or a refusal. OpenSea refuses an
+ * off-step price only at the post, after the wrap and the approval cost gas, so
+ * it is refused here, before the wallet is asked anything. On the tick every fee
+ * is exact and divides by the quantity, which a partial fill needs.
  */
 function bidUnitPrice(priceEth) {
   let wei = null;
   try { wei = parseEther(String(priceEth ?? "").trim()); } catch { /* not a decimal number */ }
   if (wei == null || wei <= 0n) return { error: "bad-price", message: "Enter a price above zero." };
   const unit = roundUnitPriceDown(wei);
-  if (unit <= 0n) return { error: "price-too-small", message: "Bids go in steps of 0.00001 WETH, so this one is too small." };
+  const refusal = bidPriceRefusal(unit);
+  if (refusal) return refusal;
   return { unit };
 }
 
@@ -479,6 +483,39 @@ const POST_REFUSED = {
   collection: "OpenSea rejected the collection offer",
   trait: "OpenSea rejected the trait offer",
 };
+const POST_UNCONFIRMED = "OpenSea did not confirm this offer. It may be live: check your offers on OpenSea before making it again.";
+const POST_BUSY = "Too many requests just now, so the offer was not made. Try again in a minute.";
+const POST_429_RESENDS = 2;
+
+/**
+ * THE SIGNED BID IS POSTED ONCE. A timeout, a lost answer, a 5xx or a body the
+ * proxy could not read says nothing about whether OpenSea took it (the proxy
+ * turns 401, 403, 409, every 5xx and any unreadable answer into 502), and a
+ * second send of the same order is refused once the first has landed
+ * (ORDER_ALREADY_EXISTS). Re-sent blindly, a bid that stands was told as
+ * "rejected". Two answers are sure: OpenSea's own refusal (`upstream-rejected`,
+ * isOrderGoneRefusal), and a 429, from the proxy's limit or OpenSea's, which
+ * takes nothing. Only a 429 is sent again, after the wait it names.
+ * Returns { result } or { error } (an error for the bidder, worded here).
+ */
+async function postSignedBid(kind, path, body) {
+  for (let sent = 0; ; sent++) {
+    try {
+      return { result: await rawOpenseaPost(path, body) };
+    } catch (err) {
+      console.error("OpenSea offer POST failed:", err?.message);
+      const busy = Number(err?.status) === 429;
+      if (busy && sent < POST_429_RESENDS) {
+        const waitMs = Number(err.retryAfter) > 0 ? Number(err.retryAfter) * 1000 : 2000 * (sent + 1);
+        await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 30_000)));
+        continue;
+      }
+      if (busy) return { error: { error: "post-busy", message: POST_BUSY } };
+      if (isOrderGoneRefusal(err)) return { error: { error: "post-failed", message: POST_REFUSED[kind] } };
+      return { error: { error: "post-unconfirmed", message: POST_UNCONFIRMED } };
+    }
+  }
+}
 
 /** The one bid flow behind createItemOffer, createCollectionOffer and createTraitOffer. */
 async function placeBid({ kind, collection, chain, chainId, tokenId, quantity, priceEth, expirationHours, criteria }) {
@@ -578,17 +615,12 @@ async function placeBid({ kind, collection, chain, chainId, tokenId, quantity, p
     const signature = await signer.signTypedData(typed.domain, typed.types, typed.message);
     // Both posts carry the counter inside `parameters` (OpenAPI SeaportParameters).
     const posted = { ...parameters, counter: counter.toString() };
-    let result;
-    try {
-      result = kind === "item"
-        // post_offer: an item offer, on the NFT's own chain.
-        ? await openseaPost(`orders/${chain}/seaport/offers`, { parameters: posted, signature, protocol_address: SEAPORT_16_ADDRESS })
-        // post_criteria_offer_v2: a collection or trait offer.
-        : await openseaPost("offers", { criteria, protocol_address: SEAPORT_16_ADDRESS, protocol_data: { parameters: posted, signature } });
-    } catch (err) {
-      console.error("OpenSea offer POST failed:", err.message);
-      return { error: "post-failed", message: POST_REFUSED[kind] };
-    }
+    const { result, error } = kind === "item"
+      // post_offer: an item offer, on the NFT's own chain.
+      ? await postSignedBid(kind, `orders/${chain}/seaport/offers`, { parameters: posted, signature, protocol_address: SEAPORT_16_ADDRESS })
+      // post_criteria_offer_v2: a collection or trait offer.
+      : await postSignedBid(kind, "offers", { criteria, protocol_address: SEAPORT_16_ADDRESS, protocol_data: { parameters: posted, signature } });
+    if (error) return error;
     return { success: true, orderHash: result?.order_hash || result?.order?.order_hash || null };
   } catch (err) {
     if (err.code === 4001 || err.code === "ACTION_REJECTED") {

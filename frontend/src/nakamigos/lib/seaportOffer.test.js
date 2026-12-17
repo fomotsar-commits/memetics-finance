@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { hashStruct, hashTypedData, hashDomain } from "viem";
+import { hashStruct, hashTypedData, hashDomain, parseEther } from "viem";
 import {
   SEAPORT_16_ADDRESS, OPENSEA_SIGNED_ZONE, OPENSEA_CONDUIT_KEY, ZERO_HASH, BID_WETH_BY_CHAIN, SEAPORT_ORDER_TYPES,
   PRICE_TICK_WEI, ORDER_TYPE, roundUnitPriceDown, isOnPriceTick, orderTypeFor, validateBuildResponse,
-  buildBidParameters, typedDataFor, seaport16Domain, wethApprovalTarget, isBidOrder,
+  buildBidParameters, typedDataFor, seaport16Domain, wethApprovalTarget, isBidOrder, bidPriceRefusal, capBidPriceText,
 } from "./seaportOffer";
 import * as constants from "../constants";
 
@@ -433,5 +433,41 @@ describe("isBidOrder: only a bid takes OpenSea's free cancel", () => {
 
   it("nor anything unreadable", () => {
     for (const p of [undefined, null, {}, { offer: [], consideration: [] }]) expect(isBidOrder(p, 1)).toBe(false);
+  });
+});
+
+// OpenSea's "Offer Precision Changes" (in force since 2025-01-28): an ETH or WETH
+// offer takes 4 decimals under 0.1, 3 from 0.1 to under 1, 2 from 1 up, and nothing
+// under 0.0001. It says no only to the post, after the wrap and the approval have
+// cost gas, so the site refuses such a price first, and its fields never take one.
+describe("OpenSea's price steps for a bid", () => {
+  it("takes 4 decimals under 0.1 WETH, 3 under 1 WETH, 2 from 1 WETH up, and nothing under 0.0001 WETH", () => {
+    for (const ok of ["0.0001", "0.0003", "0.0335", "0.0999", "0.1", "0.123", "0.999", "1", "1.23", "4.11", "99.99"]) {
+      expect(bidPriceRefusal(parseEther(ok)), ok).toBeNull();
+    }
+    expect(bidPriceRefusal(parseEther("0.00009"))).toEqual({ error: "price-too-small", message: "OpenSea's smallest bid is 0.0001 WETH." });
+    expect(bidPriceRefusal(0n).error).toBe("price-too-small");
+    expect(bidPriceRefusal(parseEther("0.03351"))).toEqual({
+      error: "price-precision", message: "Under 0.1 WETH, OpenSea takes at most 4 decimals. Try 0.0335 WETH.",
+    });
+    expect(bidPriceRefusal(parseEther("0.00012")).message).toBe("Under 0.1 WETH, OpenSea takes at most 4 decimals. Try 0.0001 WETH.");
+    expect(bidPriceRefusal(parseEther("0.00035")).message).toBe("Under 0.1 WETH, OpenSea takes at most 4 decimals. Try 0.0003 WETH.");
+    expect(bidPriceRefusal(parseEther("0.1234")).message).toBe("From 0.1 to under 1 WETH, OpenSea takes at most 3 decimals. Try 0.123 WETH.");
+    expect(bidPriceRefusal(parseEther("1.234")).message).toBe("From 1 WETH up, OpenSea takes at most 2 decimals. Try 1.23 WETH.");
+    expect(bidPriceRefusal(parseEther("12.005")).message).toBe("From 1 WETH up, OpenSea takes at most 2 decimals. Try 12 WETH.");
+  });
+
+  it("every price it takes is on the 0.00001 WETH tick, so the fee maths is unchanged", () => {
+    for (const ok of ["0.0001", "0.0335", "0.123", "1.23", "100"]) expect(isOnPriceTick(parseEther(ok)), ok).toBe(true);
+  });
+
+  it("a typed price keeps only the decimals its band takes, and says why when a digit was dropped", () => {
+    expect(capBidPriceText("0.03351")).toEqual({ value: "0.0335", rule: "Under 0.1 WETH, OpenSea takes at most 4 decimals." });
+    expect(capBidPriceText("0.0335")).toEqual({ value: "0.0335", rule: null });
+    expect(capBidPriceText("0.00012")).toEqual({ value: "0.0001", rule: "Under 0.1 WETH, OpenSea takes at most 4 decimals." });
+    expect(capBidPriceText("0.1234")).toEqual({ value: "0.123", rule: "From 0.1 to under 1 WETH, OpenSea takes at most 3 decimals." });
+    expect(capBidPriceText("1.234")).toEqual({ value: "1.23", rule: "From 1 WETH up, OpenSea takes at most 2 decimals." });
+    expect(capBidPriceText(".5555").value).toBe(".555");
+    for (const same of ["", "0", "0.", "12", "0.1", "1.2"]) expect(capBidPriceText(same), same).toEqual({ value: same, rule: null });
   });
 });

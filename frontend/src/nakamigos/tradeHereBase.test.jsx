@@ -134,16 +134,28 @@ describe("the Base trade panel", () => {
     expect(screen.getByText(/they get your offer minus OpenSea's 1% and the venue's 0\.5%\./)).toBeInTheDocument();
   });
 
-  // Offers are signed in steps of 0.00001 WETH, rounded down. The field took 18
-  // decimals, so 0.0123456 was signed as 0.01234 while the toast said 0.0123456.
-  it("takes an offer to 5 decimals at most: what is typed is what is signed and said", async () => {
+  // OpenSea takes an offer to 4 decimals under 0.1 WETH, 3 under 1 WETH and 2 from
+  // 1 WETH up, and refuses it otherwise only after the wrap and approval cost gas.
+  // The field took 18 decimals, then 5: 0.0123456 was signed as 0.01234, which
+  // OpenSea refuses. Now it keeps what OpenSea takes, and says why.
+  it("takes an offer to the decimals OpenSea takes: what is typed is what is signed and said", async () => {
     const { addToast } = await renderPanel(COLLECTIONS.bojungles);
     const field = screen.getByPlaceholderText("Offer in WETH");
     fireEvent.change(field, { target: { value: "0.0123456" } });
-    expect(field).toHaveValue("0.01234");
+    expect(field).toHaveValue("0.0123");
+    expect(screen.getByRole("alert")).toHaveTextContent("Under 0.1 WETH, OpenSea takes at most 4 decimals.");
     fireEvent.click(screen.getByRole("button", { name: "Make offer" }));
-    await waitFor(() => expect(m.createItemOffer).toHaveBeenCalledWith({ tokenId: "7", priceEth: "0.01234", contract: COLLECTIONS.bojungles.contract }));
-    await waitFor(() => expect(addToast).toHaveBeenCalledWith("Offer of 0.01234 WETH made on #7", "success"));
+    await waitFor(() => expect(m.createItemOffer).toHaveBeenCalledWith({ tokenId: "7", priceEth: "0.0123", contract: COLLECTIONS.bojungles.contract }));
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith("Offer of 0.0123 WETH made on #7", "success"));
+  });
+
+  it("an offer OpenSea never answered is said as it is, not as rejected", async () => {
+    const said = "OpenSea did not confirm this offer. It may be live: check your offers on OpenSea before making it again.";
+    m.createItemOffer = vi.fn(async () => ({ error: "post-unconfirmed", message: said }));
+    await renderPanel(COLLECTIONS.bojungles);
+    fireEvent.change(screen.getByPlaceholderText("Offer in WETH"), { target: { value: "0.01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make offer" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(said));
   });
 });
 

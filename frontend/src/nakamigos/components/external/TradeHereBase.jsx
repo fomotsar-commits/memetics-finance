@@ -8,14 +8,14 @@ import { getFriendlyError } from "../../lib/errorMessages";
 import { isTxNotice } from "../../lib/txOutcome";
 import { exactEth, shownEth } from "../../lib/formatPrice";
 import { askWalletToSwitch } from "../../lib/walletSwitch";
+import { capBidPriceText } from "../../lib/seaportOffer";
 
 const PRICE_RE = /^\d{1,6}(\.\d{1,18})?$/;
 const short = (a) => (typeof a === "string" && a.length > 10 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a || "");
-// An offer is signed in steps of 0.00001 WETH, rounded down (lib/seaportOffer.js
-// PRICE_TICK_WEI), so its field takes 5 decimals at most, as MakeOfferModal's does:
-// what is typed, and what the toast repeats, is what is signed.
-const OFFER_DECIMALS = 5;
-const capOfferDecimals = (s) => (s.includes(".") ? s.slice(0, s.indexOf(".") + 1 + OFFER_DECIMALS) : s);
+// OpenSea takes an offer to 4 decimals under 0.1 WETH, 3 under 1 WETH and 2 from
+// 1 WETH up (lib/seaportOffer.js bidPriceRefusal), so its field keeps no more, as
+// MakeOfferModal's does, and says why when it drops a digit: what is typed, and
+// what the toast repeats, is what is signed.
 
 /**
  * The venue's own trading of one Base buy collection item, on Base: its
@@ -186,7 +186,14 @@ export default function TradeHereBase({ collection, item, wallet, onConnect, add
       <form className="ext-trade-form" onSubmit={(e) => { e.preventDefault(); offer(); }}>
         <label className="ext-fact-label" htmlFor={`ext-offer-${tokenId}`}>Make an offer</label>
         <div className="ext-trade-inputs">
-          <input id={`ext-offer-${tokenId}`} inputMode="decimal" placeholder="Offer in WETH" value={offerPrice} onChange={(e) => setOfferPrice(capOfferDecimals(e.target.value.trim()))} />
+          <input
+            id={`ext-offer-${tokenId}`} inputMode="decimal" placeholder="Offer in WETH" value={offerPrice}
+            onChange={(e) => {
+              const { value, rule } = capBidPriceText(e.target.value.trim());
+              setOfferPrice(value);
+              if (rule) setNotice({ text: rule });
+            }}
+          />
           <button type="submit" className="btn-primary ext-trade-btn" disabled={busy === "offer"}>
             {busy === "offer" ? "Confirming..." : !wallet ? "Connect Wallet" : "Make offer"}
           </button>

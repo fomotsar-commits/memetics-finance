@@ -96,12 +96,13 @@ vi.mock("ethers", async (importOriginal) => {
   }
   return { ...actual, ethers: { ...actual.ethers, BrowserProvider: MockBrowserProvider, Contract: MockContract } };
 });
-vi.mock("./lib/proxy", () => ({
+vi.mock("./lib/proxy", async (importOriginal) => ({
   alchemyGet: vi.fn(async () => ({})),
   alchemyPost: vi.fn(async () => ({})),
   openseaGet: (...a) => h.openseaGet(...a),
   openseaPost: (...a) => h.openseaPost(...a),
-  ApiError: class ApiError extends Error {},
+  // The real one: what is retried is decided by its status (isRetryable).
+  ApiError: (await importOriginal()).ApiError,
 }));
 vi.mock("./lib/weth", () => ({
   getWethBalance: vi.fn(async () => h.wethBalance),
@@ -286,8 +287,28 @@ describe("a bid on one NFT", () => {
 describe("the price", () => {
   it("is rounded DOWN to the 0.00001 WETH tick, never up", async () => {
     const offers = await import("./api-offers");
-    await offers.createItemOffer({ tokenId: "7", priceEth: "0.012345678", contract: GNSS });
-    expect(postBody("orders/ethereum/seaport/offers").parameters.offer[0].startAmount).toBe("12340000000000000");
+    await offers.createItemOffer({ tokenId: "7", priceEth: "0.0123000009", contract: GNSS });
+    expect(postBody("orders/ethereum/seaport/offers").parameters.offer[0].startAmount).toBe("12300000000000000");
+  });
+
+  // OpenSea takes 4 decimals under 0.1 WETH, 3 under 1 WETH, 2 from 1 WETH up, and
+  // refuses the post otherwise: after the wrap and the approval have cost gas.
+  it("a price OpenSea would refuse is refused before any wallet call, and says why", async () => {
+    const offers = await import("./api-offers");
+    const said = {};
+    for (const priceEth of ["0.03351", "0.00012", "0.1234", "1.234", "0.00005"]) {
+      const res = await offers.createItemOffer({ tokenId: "7", priceEth, contract: GNSS });
+      expect(["price-precision", "price-too-small"], priceEth).toContain(res.error);
+      said[priceEth] = res.message;
+    }
+    expect(said["0.03351"]).toBe("Under 0.1 WETH, OpenSea takes at most 4 decimals. Try 0.0335 WETH.");
+    expect(said["0.00005"]).toBe("OpenSea's smallest bid is 0.0001 WETH.");
+    const collection = await offers.createCollectionOffer({ priceEth: "0.1234", slug: "junglebay", openseaSlug: "junglebay" });
+    expect(collection.message).toBe("From 0.1 to under 1 WETH, OpenSea takes at most 3 decimals. Try 0.123 WETH.");
+    expect(h.contractCalls).toEqual([]);
+    expect(h.wrapEth).not.toHaveBeenCalled();
+    expect(h.signTypedData).not.toHaveBeenCalled();
+    expect(h.openseaPost).not.toHaveBeenCalled();
   });
 
   it("a float price is read as its decimal, then rounded down", async () => {
@@ -305,6 +326,77 @@ describe("the price", () => {
     }
     expect(h.contractCalls).toEqual([]);
     expect(h.openseaPost).not.toHaveBeenCalled();
+  });
+});
+
+// The post is the last step: the bid is signed and its WETH approved. "Rejected" is
+// said only when OpenSea itself said no (the proxy's `upstream-rejected`). An answer
+// nobody read (a timeout, a 5xx, a body the proxy could not read) may hide a bid that
+// stands, and a second send of the same order is refused when the first one landed,
+// so it is not sent again, and the bidder is told to check before bidding again.
+describe("the offer post", () => {
+  const UNCONFIRMED = "OpenSea did not confirm this offer. It may be live: check your offers on OpenSea before making it again.";
+  const itemPosts = () => posts().filter((p) => p === "orders/ethereum/seaport/offers");
+  const failPost = (...errors) => {
+    const queue = [...errors];
+    h.openseaPost = vi.fn(async (path) => {
+      if (path === "offers/build") return liveBuild(JBAC);
+      const next = queue.shift();
+      if (next) throw next;
+      return { order_hash: "0x" + "be".repeat(32) };
+    });
+  };
+
+  it("OpenSea's own refusal is 'rejected', said once", async () => {
+    const { ApiError } = await import("./lib/proxy");
+    for (const status of [400, 404, 410, 422]) {
+      failPost(new ApiError(`OpenSea proxy ${status}: {"error":"upstream-rejected","status":${status}}`, status));
+      const offers = await import("./api-offers");
+      expect(await offers.createItemOffer({ tokenId: "7", priceEth: "0.05", contract: GNSS }), String(status))
+        .toEqual({ error: "post-failed", message: "OpenSea rejected the offer" });
+      expect(itemPosts()).toHaveLength(1);
+    }
+  });
+
+  it("an answer that was never read is not 'rejected', and the post is not sent again", async () => {
+    const { ApiError } = await import("./lib/proxy");
+    for (const err of [
+      new ApiError("OpenSea proxy: network/timeout error — Request timed out", 0),
+      new ApiError('OpenSea proxy 502: {"error":"Upstream service error"}', 502),
+      new ApiError('OpenSea proxy 500: {"error":"Proxy fetch failed"}', 500),
+      new ApiError("OpenSea proxy: non-JSON response", 502),
+    ]) {
+      failPost(err, err, err);
+      const offers = await import("./api-offers");
+      const res = await offers.createItemOffer({ tokenId: "7", priceEth: "0.05", contract: GNSS });
+      expect(res, err.message).toEqual({ error: "post-unconfirmed", message: UNCONFIRMED });
+      expect(itemPosts(), err.message).toHaveLength(1);
+    }
+  });
+
+  it("the same for a collection bid", async () => {
+    const { ApiError } = await import("./lib/proxy");
+    failPost(new ApiError('OpenSea proxy 502: {"error":"Upstream service error"}', 502));
+    const offers = await import("./api-offers");
+    const res = await offers.createCollectionOffer({ priceEth: "0.03", slug: "junglebay", openseaSlug: "junglebay" });
+    expect(res).toEqual({ error: "post-unconfirmed", message: UNCONFIRMED });
+    expect(posts()).toEqual(["offers/build", "offers"]);
+  });
+
+  it("a 429 took nothing, so that alone is sent again; three in a row say the offer was not made", async () => {
+    const { ApiError } = await import("./lib/proxy");
+    const busy = () => new ApiError('OpenSea proxy 429: {"error":"upstream-rate-limited"}', 429, 0.001);
+    failPost(busy());
+    let offers = await import("./api-offers");
+    expect((await offers.createItemOffer({ tokenId: "7", priceEth: "0.05", contract: GNSS })).success).toBe(true);
+    expect(itemPosts()).toHaveLength(2);
+
+    failPost(busy(), busy(), busy());
+    offers = await import("./api-offers");
+    expect(await offers.createItemOffer({ tokenId: "7", priceEth: "0.05", contract: GNSS })).toEqual({
+      error: "post-busy", message: "Too many requests just now, so the offer was not made. Try again in a minute.",
+    });
+    expect(itemPosts()).toHaveLength(3);
   });
 });
 
@@ -366,7 +458,7 @@ describe("one WETH approval for every live bid", () => {
 
   it("a bid above 100 WETH in total is refused before any wallet call", async () => {
     const offers = await import("./api-offers");
-    const res = await offers.createItemOffer({ tokenId: "7", priceEth: "100.00001", contract: GNSS });
+    const res = await offers.createItemOffer({ tokenId: "7", priceEth: "100.01", contract: GNSS });
     expect(res.error).toBe("too-large");
     expect(h.contractCalls).toEqual([]);
   });
