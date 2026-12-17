@@ -531,10 +531,23 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
         {label}
       </button>
       {waitsElsewhere ? (
-        <p role="status" data-still-waiting className="mt-2 text-[12px] leading-relaxed text-amber-200/90">
-          Another tab of this page is still waiting for your wallet. Answer the request in your wallet, by approving it or
-          refusing it, and this page will follow.
-        </p>
+        <div role="status" data-still-waiting className="mt-2">
+          <p className="text-[12px] leading-relaxed text-amber-200/90">
+            The tab where you pressed Pay is still waiting for your wallet. Approve or refuse the request in your wallet
+            and this page updates by itself.
+          </p>
+          <FinePrint
+            summary="My wallet shows no request"
+            onToggle={(e) => {
+              if (e.currentTarget.open) bringIntoView(e.currentTarget, { block: 'nearest' });
+            }}
+          >
+            <p>
+              If your wallet shows no payment either, close the tab where you pressed Pay, then press the button above
+              again.
+            </p>
+          </FinePrint>
+        </div>
       ) : null}
     </>
   );

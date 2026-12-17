@@ -472,7 +472,7 @@ describe('a wallet that never answered the page', () => {
 
   describe('beside another tab that is still waiting on the wallet', () => {
     let locks: ReturnType<typeof browserLocks>;
-    const waitingElsewhere = () => screen.findByText(/another tab of this page is still waiting for your wallet/i);
+    const waitingElsewhere = () => screen.findByText(/the tab where you pressed pay is still waiting for your wallet/i);
     beforeEach(() => {
       locks = browserLocks();
     });
@@ -500,7 +500,7 @@ describe('a wallet that never answered the page', () => {
       await freshPage();
       await clickRelease();
       expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
-      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
     });
 
     it('does not forget a payment the other tab noted while this tab was asking the browser', async () => {
@@ -525,7 +525,7 @@ describe('a wallet that never answered the page', () => {
         fireEvent.click(release()!);
       });
       expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
-      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
     });
 
     it('follows the other tab when its wallet says no, and drops the line', async () => {
@@ -537,7 +537,7 @@ describe('a wallet that never answered the page', () => {
       await act(async () => answer.reject(await walletError(REFUSED)));
       await toldByStorage();
       expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
-      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
     });
 
     it('follows the other tab when its wallet hands back the hash, and offers no pay again', async () => {
@@ -549,7 +549,7 @@ describe('a wallet that never answered the page', () => {
       await act(async () => answer.resolve(HASH));
       await toldByStorage();
       expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
-      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
     });
 
     it('does not forget a payment the other tab noted just before this tab was told', async () => {
@@ -564,6 +564,22 @@ describe('a wallet that never answered the page', () => {
       });
       expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
       expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the tab that waits, and says the way out when the wallet shows no request', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      const said = (await waitingElsewhere()).closest('[data-still-waiting]');
+      expect(said).toHaveTextContent(/approve or refuse the request in your wallet and this page updates by itself/i);
+      // The way out, one press away under what the buyer would say: that tab's wallet may never answer.
+      expect(said?.querySelector('summary')).toHaveTextContent(/^my wallet shows no request$/i);
+      expect(said?.querySelector('details')).toHaveTextContent(
+        /if your wallet shows no payment either, close the tab where you pressed pay, then press the button above again/i,
+      );
+      expect(said?.textContent).not.toMatch(/another tab of this page/i);
+      expect(said?.textContent).not.toContain(String.fromCharCode(0x2014)); // law 1: no em dash
     });
 
     it('drops the line once the other tab is closed, though its wallet never answered', async () => {
@@ -600,6 +616,12 @@ describe('a wallet that never answered the page', () => {
         brought.length = 0;
         await clickRelease();
         await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The way out opens downwards, under that same bar: opening it brings it onto the screen too.
+        const wayOut = line.closest('[data-still-waiting]')!.querySelector('details')!;
+        brought.length = 0;
+        wayOut.open = true;
+        fireEvent(wayOut, new Event('toggle'));
+        expect(brought).toContain(wayOut);
       } finally {
         Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
       }
