@@ -10,6 +10,8 @@ import { CopyButton } from '../ui/CopyButton';
 import { FinePrint } from '../ui/FinePrint';
 import { SheetRuler } from '../dwg/SheetRuler';
 import { LadderHouse } from '../dwg/LadderHouse';
+import { FillWord } from '../ui/FillWord';
+import { useRewardLevel } from '../../lib/rewardLevel';
 import { BackToEarn } from './BackToEarn';
 import { HarvestCard } from './HarvestCard';
 
@@ -32,6 +34,8 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
   const rowAt = rows.findIndex((r) => r.id === pool.id);
   const poolOf = rowAt < 0 ? null : `${pad2(rowAt + 1)} / ${pad2(rows.length)}`;
   const word = `${pool.title}.`;
+  // The rooms' pages fill their word with the rewards still to be paid (BungalowFarmPanel); so does this one.
+  const rewards = useRewardLevel(pool.id);
   const trade = bungalowTradeRoute(pool, isSolanaSwapLive());
   const explorer = bungalowExplorerUrl(pool);
   const harvest = <HarvestCard quiet headingLevel={3} className="mt-4" />;
@@ -50,9 +54,13 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
           <div className="mb-8 s01-hero dwg-grain">
             <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t={poolOf ? `Sheet S-01 · Pool ${poolOf}` : 'Sheet S-01'} /></p>
             <h1 className="dwg-word s01-word" data-break style={{ '--sym': pool.title.length } as CSSProperties}>
-              <span data-echo={word}>{word}</span>
+              <FillWord text={word} level={rewards?.left ?? null} />
             </h1>
-            <p className="dwg-lede">The lock ladder is live for {pool.symbol} on Solana.</p>
+            <p className="dwg-lede">
+              The lock ladder is live for {pool.symbol} on Solana.
+              {/* What the word's water is: the share of the pool's rewards still to be paid, once its card has read it. */}
+              {rewards && <span className="s01-left" data-testid="reward-level">{rewards.text}</span>}
+            </p>
             <FinePrint summary="About" className="max-w-lg">
               <p>
                 A pool of the venue, not an island bungalow: the same program and terms as BAYLA&rsquo;s.

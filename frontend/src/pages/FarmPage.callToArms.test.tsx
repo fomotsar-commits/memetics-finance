@@ -8,7 +8,7 @@
  * none). The pool mounts only when the build points at the mainnet ladder program, as the rooms' do.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('wagmi', () => ({
@@ -105,6 +105,17 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     // A bungalow's doorway (Fig. 02) is not on this page.
     expect(container.querySelector('.s01-door')).toBeNull();
     expect(container.querySelector('[data-door]')).toBeNull();
+  }, 30_000);
+
+  it("fills its word with the rewards still to be paid, as the rooms' pages do", async () => {
+    await at('/earn/call-to-arms', MAINNET);
+    await screen.findByTestId('ladder-card');
+    expect(screen.queryByTestId('reward-level')).toBeNull();
+    // The card publishes what it read under the pool's id; the same module the page was loaded with.
+    const { publishRewardLevel } = await import('../lib/rewardLevel');
+    act(() => publishRewardLevel('call-to-arms', { left: 0.75, text: '75% of 10,000,000 btrumpet left, to Dec 16' }));
+    expect(await screen.findByTestId('reward-level')).toHaveTextContent('75% of 10,000,000 btrumpet left');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Call to Arms\./);
   }, 30_000);
 
   it("leaves a room's page its house", async () => {
