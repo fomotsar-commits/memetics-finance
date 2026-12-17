@@ -34,6 +34,8 @@ const h = vi.hoisted(() => ({
   /** What the wallet is asked to send; resolves with the hash. */
   send: vi.fn(),
   waits: [] as { hash?: string; chainId?: number }[],
+  /** The balance read asked for again. */
+  refetch: vi.fn(),
 }));
 
 const publicClient = {
@@ -47,7 +49,7 @@ vi.mock('wagmi', async () => {
     useAccount: () => ({ address: h.account, isConnected: !!h.account, chain: { id: 1 } }),
     useChainId: () => 1,
     usePublicClient: () => publicClient,
-    useReadContract: () => ({ data: h.balance, isLoading: false, isError: false, refetch: vi.fn() }),
+    useReadContract: () => ({ data: h.balance, isLoading: false, isError: false, refetch: h.refetch }),
     useBlock: ({ blockNumber }: { blockNumber?: bigint }) => ({ data: blockNumber ? { timestamp: BigInt(NOW) } : undefined }),
     // As wagmi: the hash is this mount's own state, gone with the component.
     useWriteContract: () => {
@@ -153,6 +155,7 @@ beforeEach(() => {
   h.balance = 10n ** 18n;
   h.account = BUYER;
   h.send.mockReset();
+  h.refetch.mockReset();
   h.send.mockResolvedValue(HASH);
 });
 afterEach(() => cleanup());
@@ -612,5 +615,26 @@ describe('the result is said to the buyer', () => {
     expect(release(), 'the merchant has the money: paying again pays twice').toBeNull();
     expect(payButton()).toBeNull();
     expect(document.body.textContent).not.toMatch(/spent twice|transfer to you/i);
+  });
+});
+
+// 'You hold the WETH' is said from a balance read. A payment that lands or reverts changes it.
+describe('what the wallet holds is read again after a payment is answered', () => {
+  it('reads the balance again when the payment reverts', async () => {
+    h.answers.set(HASH, 'reverted');
+    draw();
+    await screen.findByRole('button', { name: /pay the exact amount/i });
+    expect(h.refetch).not.toHaveBeenCalled();
+    await press();
+    await screen.findByText(/reverted on chain/i);
+    expect(h.refetch).toHaveBeenCalled();
+  });
+
+  it('reads the balance again when the payment lands', async () => {
+    h.answers.set(HASH, paid());
+    draw();
+    await press();
+    await screen.findByText(/^Paid\. This transaction sent/);
+    expect(h.refetch).toHaveBeenCalled();
   });
 });

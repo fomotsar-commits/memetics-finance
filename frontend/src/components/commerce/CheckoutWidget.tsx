@@ -229,6 +229,10 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   useEffect(() => {
     if (sentKey && replacementReason === 'repriced' && replacementHash) recordSentPayment(sentKey, replacementHash);
   }, [sentKey, replacementReason, replacementHash]);
+  // 'You hold the token' is said from a balance read, and a payment that lands or reverts changes it.
+  useEffect(() => {
+    if (isReceiptFetched || isReverted) void refetchBalance();
+  }, [isReceiptFetched, isReverted, refetchBalance]);
   // No money moved on a revert or a cancel. Anything else sent may have paid, so Pay stays off.
   const noMoneyMoved = isReverted || replacementReason === 'cancelled';
   const spent = hash !== undefined && !noMoneyMoved;
