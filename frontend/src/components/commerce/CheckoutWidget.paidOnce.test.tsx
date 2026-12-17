@@ -580,6 +580,31 @@ describe('a wallet that never answered the page', () => {
       expect(h.send).toHaveBeenCalledTimes(1);
     });
 
+    it('brings the line onto the screen at every refused press: a phone\'s bottom bar can cover it', async () => {
+      const brought: Element[] = [];
+      // jsdom has no scrollIntoView. The page's own helper (lib/bringIntoView.ts) calls it.
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element) {
+          brought.push(this);
+        },
+      });
+      try {
+        heldAnswer();
+        await askAndLeave();
+        await freshPage();
+        await clickRelease();
+        const line = await waitingElsewhere();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The buyer scrolled away and pressed again: brought back, though nothing new was drawn.
+        brought.length = 0;
+        await clickRelease();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+    });
+
     it('keeps the line for as long as the other tab waits', async () => {
       heldAnswer();
       await askAndLeave();

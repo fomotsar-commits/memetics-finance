@@ -38,6 +38,7 @@ import {
   setAsking,
   subscribeSentPayments,
 } from '../../lib/commerce/sentPayments';
+import { bringIntoView } from '../../lib/bringIntoView';
 import { nothingWasSent } from '../../lib/evm/nothingSent';
 import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, receiptOutcome, shortHash, STILL_PENDING_ADVICE } from '../../lib/txErrors';
 import { getTxUrl } from '../../lib/explorer';
@@ -213,6 +214,13 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
       clearInterval(watch);
     };
   }, [sentKey, waitsElsewhere]);
+  // The refusal is drawn under the button that was pressed, where a phone's bottom bar can cover
+  // it and the press would look dead. Each refused press brings it onto the screen.
+  const [refused, setRefused] = useState<{ button: HTMLElement } | null>(null);
+  useEffect(() => {
+    const line = refused?.button.nextElementSibling;
+    if (line?.hasAttribute('data-still-waiting')) bringIntoView(line, { block: 'nearest' });
+  }, [refused]);
 
   const { writeContractAsync, data: txHash, isPending, reset } = useWriteContract();
   // wagmi's own hash belongs to the invoice it was pressed on, never to another one drawn here.
@@ -343,13 +351,16 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   }
 
   /** The buyer pressed "I checked my wallet": not while a tab of this page still waits on the wallet. */
-  async function checkedWallet() {
+  async function checkedWallet(button: HTMLElement) {
     if (!sentKey) return;
     // Another tab may have answered before this page was told: it shows what is gone, so do nothing.
     const stale = () => readSentPayment(sentKey) !== noted || readAsk(sentKey) !== askMark;
     const waitingTab = await anotherTabIsAsking(sentKey);
     if (stale()) return;
-    if (waitingTab) return setStillAskingFor(readAsk(sentKey) ?? '');
+    if (waitingTab) {
+      setRefused({ button });
+      return setStillAskingFor(readAsk(sentKey) ?? '');
+    }
     setStillAskingFor(null);
     letGo();
   }
@@ -512,11 +523,15 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   const offerPay = canPay && !unanswered && (waiting || !spent);
   const release = (label: string) => (
     <>
-      <button type="button" onClick={() => void checkedWallet()} className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]">
+      <button
+        type="button"
+        onClick={(e) => void checkedWallet(e.currentTarget)}
+        className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]"
+      >
         {label}
       </button>
       {waitsElsewhere ? (
-        <p role="status" className="mt-2 text-[12px] leading-relaxed text-amber-200/90">
+        <p role="status" data-still-waiting className="mt-2 text-[12px] leading-relaxed text-amber-200/90">
           Another tab of this page is still waiting for your wallet. Answer the request in your wallet, by approving it or
           refusing it, and this page will follow.
         </p>
