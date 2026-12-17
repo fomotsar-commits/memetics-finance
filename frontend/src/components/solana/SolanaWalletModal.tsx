@@ -689,8 +689,13 @@ function WalletConnectQr({
           Approve in your wallet app
         </h1>
         <p className="wallet-adapter-modal-note">
-          Open the app that holds your Solana wallet and approve. Then come back here. Signing works the same way.
+          Open your wallet app and approve, then come back to this page. Each swap is approved the same way.
         </p>
+        <div className="wallet-adapter-modal-note">
+          <Tell short="Not Phantom or Solflare: try Trust Wallet or Jupiter">
+            Use a wallet app that supports Solana through WalletConnect, such as Trust Wallet or Jupiter. Phantom and Solflare can’t connect this way.
+          </Tell>
+        </div>
         {phonePairingLinks(uri).map((link) => (
           <button
             key={link.label}
@@ -735,7 +740,7 @@ function WalletConnectQr({
             </Tell>
           </div>
           <button type="button" className="wallet-adapter-button" onClick={copyLink}>
-            {copy === 'copied' ? 'Link copied' : copy === 'failed' ? 'Couldn’t copy — scan instead' : 'Copy link'}
+            {copy === 'copied' ? 'Link copied' : copy === 'failed' ? 'Couldn’t copy. Scan instead' : 'Copy link'}
           </button>
         </>
       )}

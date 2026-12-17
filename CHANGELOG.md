@@ -9,7 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
-- Swap (Solana): on a phone, WalletConnect is now on the connect list and opens Trust Wallet or another wallet app to approve. Short of SOL for a swap, the swap now says how to top up this wallet, by card where a card partner is switched on, with the partner's fee and this site's share said before you leave.
+- Swap (Solana): on a phone, WalletConnect is now on the connect list and opens Trust Wallet or another wallet app to approve. Short of SOL for a swap, the swap now says how to top up the wallet.
 - Pools on Solana: every pool's LP token carries its pair's name in explorers and wallets that read our name file, with each coin's whole address. That now includes a pool of two coins that are neither SOL, USDC nor an island coin (for example "btrumpet/BIG BRAIN LP"), and a coin that gives itself no ticker, named by its short address as on the pools page. Before, both read "Memetics Pool Share". A check every 30 minutes now opens an incident if any pool's LP token reads the generic name.
 
 ### 2026-12-16

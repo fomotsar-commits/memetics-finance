@@ -123,8 +123,9 @@ export function walletLabel(name: string): string {
 /**
  * The name to say for a wallet a connect is still waiting on ("Open Phantom: it
  * may be locked"), or null where that sentence would be untrue. WalletConnect
- * waits on its QR code in the list, or on the restore of its saved session:
- * there is no app of that name to open and nothing that can be locked. The
+ * waits on its own view in the list (a QR code, or on a phone the wallet-app
+ * links), or on the restore of its saved session: no app has that name and
+ * nothing can be locked. The
  * phone-wallet row waits on whichever app Android opened. One rule for the
  * list's notice and the card's (SolanaWalletModal, SolanaConnectButton).
  */

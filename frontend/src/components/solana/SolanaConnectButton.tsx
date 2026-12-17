@@ -53,8 +53,8 @@ export function SolanaConnectButton() {
     const timer = window.setTimeout(() => setSlow(true), SOLANA_CONNECT_WAIT_NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [wait]);
-  // Named as its row in the list names it. Null for WalletConnect, which has
-  // no app to open and nothing to unlock: no notice then, as in the list.
+  // Named as its row in the list names it. Null for WalletConnect: no app has
+  // that name and nothing can be locked, so no notice, as in the list.
   const waitingFor = wallet ? waitedOnWalletLabel(wallet.adapter.name) : 'your wallet';
 
   return (

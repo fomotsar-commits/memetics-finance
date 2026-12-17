@@ -646,6 +646,14 @@ describe('the WalletConnect row on a phone (change 12)', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'WalletConnect QR code' })).toBeNull();
     expect(screen.getByRole('dialog').textContent).not.toContain('\u2014');
+    // The one line says what to do and that every swap comes back to the app. Phantom and
+    // Solflare cannot connect this way, so the view says so, in the QR view's own words.
+    const view = screen.getByRole('dialog');
+    expect(view).toHaveTextContent(
+      'Open your wallet app and approve, then come back to this page. Each swap is approved the same way.',
+    );
+    expect(view).not.toHaveTextContent('Signing works the same way');
+    expect(view).toHaveTextContent('Not Phantom or Solflare: try Trust Wallet or Jupiter');
 
     await act(async () => client.approve());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

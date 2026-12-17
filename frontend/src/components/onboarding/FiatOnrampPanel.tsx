@@ -246,27 +246,20 @@ function SolanaTopUp({
   state: OnrampSessionState;
   prepare: () => void;
 }) {
-  const heading = <h3 className="text-white/85 font-semibold text-sm mb-1">Top up with a card</h3>;
+  const headingClass = 'text-white/85 font-semibold text-sm mb-1';
+  // No partner on: no card is offered, and the keys that would switch one on are listed
+  // in .env.example, never on a visitor's screen.
   if (status.providers.length === 0) {
     return (
       <div className="rounded-xl border border-white/10 bg-black/40 p-3 mt-2" data-testid="solana-top-up">
-        {heading}
+        <h3 className={headingClass}>Top up this wallet</h3>
         <p className="text-white/70 text-[12px] leading-relaxed">
-          Card top-ups are not switched on here yet. Send SOL to this wallet from an exchange or another wallet.
+          Send SOL to this wallet from an exchange or another wallet.
         </p>
-        <FinePrint summary="For the operator">
-          <p className="text-white/50 text-[11px] mb-1">A partner account and these keys switch it on:</p>
-          <ul className="text-white/50 text-[11px] space-y-1">
-            {status.unconfigured.map((u) => (
-              <li key={u.id}>
-                {u.label}: <code>{u.missing.join(', ')}</code>
-              </li>
-            ))}
-          </ul>
-        </FinePrint>
       </div>
     );
   }
+  const heading = <h3 className={headingClass}>Top up with a card</h3>;
   const label = provider ? provider.descriptor.label : 'The partner';
   const fee = onrampPartnerFeeDisclosure();
   return (

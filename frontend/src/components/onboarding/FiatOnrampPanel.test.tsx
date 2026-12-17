@@ -158,16 +158,15 @@ describe("the Solana swap's card top-up", () => {
   const SOL_ADDRESS = 'So11111111111111111111111111111111111111112';
   const noDash = (el: HTMLElement) => expect(el.textContent).not.toContain('\u2014');
 
-  it('with no partner switched on, says so and offers the no-partner path, with no link', () => {
+  it('with no partner switched on, offers only the path that works: no card, no keys, no link', () => {
     const { container } = render(<FiatOnrampPanel chain="solana" walletAddress={SOL_ADDRESS} />);
     const panel = screen.getByTestId('solana-top-up');
-    expect(screen.getByRole('heading', { name: 'Top up with a card' })).toBeTruthy();
-    expect(panel.textContent).toMatch(/not switched on here yet/);
-    expect(panel.textContent).toMatch(/Send SOL to this wallet from an exchange or another wallet/);
-    // The operator's keys sit in the small print, closed.
-    const details = panel.querySelector('details')!;
-    expect(details.hasAttribute('open')).toBe(false);
-    expect(details.textContent).toContain('VITE_ONRAMP_TRANSAK_KEY');
+    expect(screen.getByRole('heading', { name: 'Top up this wallet' })).toBeTruthy();
+    expect(panel.textContent).toBe('Top up this walletSend SOL to this wallet from an exchange or another wallet.');
+    // No card is offered that is not there, and the operator's key names stay off a visitor's
+    // screen (they are in .env.example).
+    expect(panel.textContent).not.toMatch(/card/i);
+    expect(panel.querySelector('details')).toBeNull();
     expect(container.querySelectorAll('a').length).toBe(0);
     noDash(panel);
   });
