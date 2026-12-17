@@ -10,7 +10,7 @@ import { NEARLY_EMPTY, PRICE_TOLERANCE, assessPool, comparePrice, poolPricePerTo
 import { siteNamed } from './identity';
 import { LOCKED_LP, poolFeesOf, tooFewShares } from './liquidityMath';
 import { lastTrade } from './poolPast';
-import { QUOTE_COINS, SOL_QUOTE, USDC_QUOTE, isWithdrawOnly, orList, quoteCoin, type QuoteCoin } from './quotes';
+import { SOL_QUOTE, USDC_QUOTE, isWithdrawOnly, orList, quoteCoin, quoteRank, type QuoteCoin } from './quotes';
 import { TOKEN_PROGRAM, readTokenSafety, type TokenSafety } from './tokenSafety';
 import { MAX_FEE_BASIS_POINTS, feeNow, preFeeAmountOf, type TransferFee } from './transferFee';
 import { fromBaseUnits } from '../../jupiter';
@@ -56,9 +56,11 @@ export async function listPools(rpc: SolanaRpc, opts: ReadPoolsOptions & { fetch
   }
   // The index ranks too, by a read of its own; the order shown is the order just read.
   // Amounts of different coins are never compared: each coin's pools stay together.
-  const rank = (v: PoolView) => QUOTE_COINS.findIndex((q) => q.mint === v.quote.mint);
+  // A coin off the list ranks after them all (quotes.ts `quoteRank`); two of them by address.
+  const rank = (v: PoolView) => quoteRank(v.quote.mint);
   pools.sort((a, b) => {
     if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.quote.mint !== b.quote.mint) return a.quote.mint < b.quote.mint ? -1 : 1;
     if (a.quoteReserve !== b.quoteReserve) return a.quoteReserve > b.quoteReserve ? -1 : 1;
     return a.address < b.address ? -1 : 1;
   });
@@ -217,7 +219,7 @@ export function tokenDecimalsOf(view: Pick<PoolView, 'snapshot' | 'quoteIsToken0
  * token or its pairing coin has no price.
  */
 export function priceGap(view: PoolView, usd: ReadonlyMap<string, number>): number | null {
-  const here = poolPricePerToken(view.snapshot, view.tokenMint, tokenDecimalsOf(view));
+  const here = poolPricePerToken(view.snapshot, view.tokenMint, tokenDecimalsOf(view), view.quote);
   const token = usd.get(view.tokenMint);
   const coin = usd.get(view.quote.mint);
   if (here === null || token === undefined || coin === undefined) return null;
@@ -246,6 +248,13 @@ export function poolWorthUsd(view: PoolView, usd: ReadonlyMap<string, number>): 
   if (coin === undefined || token === undefined) return null;
   return (Number(view.quoteReserve) * coin) / 10 ** view.quote.decimals + (Number(view.tokenReserve) * token) / 10 ** tokenDecimalsOf(view);
 }
+
+/**
+ * About what one of our full-range pools has to hold before Jupiter routes to it, in dollars. Jupiter's published
+ * test: $500 in and straight back out must lose under 30%, or a $1,000 buy must cost under 20% more than a $500 one.
+ * Worked out for a 1% pool on 2026-12-16 and rounded up; a range pool passes on less. A guide, never a promise.
+ */
+export const JUPITER_SIZE_USD = 4_000;
 
 /**
  * What All pools ranks a pool by, in dollars: what it holds (`poolWorthUsd`), but never more
