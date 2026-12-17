@@ -34,6 +34,16 @@ browser without Web Locks (no secure context, old Safari) keeps the old behaviou
 guard needs before trusting it. A test that fakes the lock must release it when the fake tab
 "closes", or every reload test goes red for the wrong reason.
 
+**Measured again** (Fable read of #1511, same build, Chromium and WebKit): what the lock puts on the
+screen, the lock must take off. The line saying another tab waits was only removed by a storage
+change, and a tab that is closed or reloaded writes nothing: the line outlived the tab and promised
+the page would follow it. Watch the lock while the line shows (`locks.query()` takes no lock). A
+line drawn under the pressed button lands under a phone's bottom bar (58 of 59 px): bring it into
+view, and measure "on screen" against the bar's top edge, not the screen's. A page that redraws
+only when told is never told by the browser's page cache: on a press that finds storage ahead of
+the page, read again. In a unit test let the page's opening reads land first, or their redraw hides
+the stale page. WebKit can show a tab the lock gone before that tab's copy of storage has the payment.
+
 ## 2026-12-17: a paid invoice read "not paid", and a lapsed one stayed payable, because two rules judged the same moment from different clocks
 
 **Believed:** a payment plan built when the page opened stays right while the page is open, and the
