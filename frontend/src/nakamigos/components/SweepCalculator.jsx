@@ -8,6 +8,11 @@ import { toastTxNotice } from "../lib/txOutcome";
 import { preflightOrders } from "../lib/orderValidator";
 import { useActiveCollection } from "../contexts/CollectionContext";
 import { useWallet } from "../contexts/WalletContext";
+import OneTransactionTell from "./OneTransactionTell";
+
+// An item not bought: skipped is not always sold. A cancelled listing, or OpenSea's
+// 5-minute go-ahead running out, reads the same. Nothing is charged for it.
+const NOT_BOUGHT = "was not bought (sold, cancelled or timed out). You were not charged for it.";
 
 // Gas per item. Two or more OpenSea listings share one transaction: 367k was
 // measured for three on a mainnet fork (2026-11-15), so ~125k each.
@@ -365,8 +370,9 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
     addToast?.(`Sweeping ${sweepList.length} ${collection.name}...`, "info");
 
     let bought = 0;
-    // Set when a buy came back unconfirmed or replaced: the sweep stops, and
-    // "nothing swept" is not a thing we can say.
+    // Set when the sweep stopped with its own sentence (unconfirmed, replaced,
+    // failed, cancelled, not enough ETH): "nothing swept, those listings may
+    // already be gone" would contradict it.
     let stoppedOnNotice = false;
 
     // Every OpenSea listing in the sweep goes in ONE transaction, on any wallet
@@ -391,7 +397,7 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
         setSkippedItems((prev) => [...prev, ...missed.map((m) => ({
           id: m.listing.id ?? m.listing.tokenId ?? m.listing.orderHash,
           label: m.listing.name || `#${m.listing.id ?? m.listing.tokenId}`,
-          reason: m.gone ? "was just sold" : getFriendlyError(m.reason || "failed"),
+          reason: m.gone ? NOT_BOUGHT : getFriendlyError(m.reason || "failed"),
         }))]);
       }
       if (res.error === "rejected") {
@@ -405,9 +411,13 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
         stopped = true;
       } else if (res.error === "insufficient") {
         addToast?.(res.message, "error");
+        stoppedOnNotice = true;
         stopped = true;
-      } else if (res.error && !(res.bought ?? []).length && !missed.length) {
+      } else if (res.error && res.error !== "build-failed" && res.error !== "none-bought") {
+        // Said even when an item was also missed: a purchase that failed on chain
+        // spent gas. Only these two are already said item by item, in SKIPPED.
         addToast?.(getFriendlyError(res.message || res.error), "error");
+        stoppedOnNotice = true;
         stopped = true;
       }
     }
@@ -426,9 +436,11 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
           recordTransaction({ type: "buy", nft, price: nft.price, hash: result.hash, wallet, slug: collection.slug });
         } else if (result.error === "rejected") {
           addToast?.(`Sweep stopped — cancelled at #${i + 1}`, "info");
+          stoppedOnNotice = true;
           break;
         } else if (result.error === "insufficient") {
           addToast?.(`Insufficient ETH — bought ${bought}/${sweepList.length}`, "error");
+          stoppedOnNotice = true;
           break;
         } else if (toastTxNotice(addToast, result)) {
           stoppedOnNotice = true;
@@ -437,10 +449,9 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
           // A stale/sniped or otherwise-failed item must NOT kill the rest of the
           // sweep — the cheapest N are the most contested, so skip it and keep
           // buying the others (matches the cart's sequential behavior).
-          const why = result.error === "stale"
-            ? "was just sold"
-            : getFriendlyError(result.message || "failed");
-          addToast?.(`${nft.name || `#${nft.id}`} ${why} — skipping`, "warning");
+          const stale = result.error === "stale";
+          const why = stale ? NOT_BOUGHT : getFriendlyError(result.message || "failed");
+          addToast?.(`${nft.name || `#${nft.id}`} ${why}${stale ? "" : " — skipping"}`, "warning");
           setSkippedItems((prev) => [...prev, {
             id: nft.id ?? nft.tokenId ?? nft.orderHash,
             label: nft.name || `#${nft.id ?? nft.tokenId}`,
@@ -462,6 +473,9 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
   }, [wallet, onConnect, isWrongNetwork, filteredListings, effectiveCount, addToast, collection.name, collection.slug]);
 
   const collectionLabel = collection.name || "NFTs";
+  // What the button will try: two or more OpenSea listings go in one transaction.
+  const queuedToBuy = filteredListings.slice(0, effectiveCount).filter(l => l.orderHash);
+  const openseaQueued = queuedToBuy.filter(l => !(l.isNative && l.nativeOrder)).length;
   const parsedMaxPrice = parseFloat(maxPriceGuard);
   const maxPriceNum = !isNaN(parsedMaxPrice) && parsedMaxPrice > 0 ? parsedMaxPrice : null;
 
@@ -750,6 +764,12 @@ export default function SweepCalculator({ stats, listings, listingsSource, walle
               +{skippedItems.length - 5} more
             </div>
           )}
+        </div>
+      )}
+
+      {openseaQueued >= 2 && (
+        <div style={{ marginTop: 12 }}>
+          <OneTransactionTell openseaCount={openseaQueued} itemCount={queuedToBuy.length} />
         </div>
       )}
 

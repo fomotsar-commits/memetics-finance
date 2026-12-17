@@ -73,9 +73,48 @@ describe("the cart's one-transaction checkout", () => {
     await checkout();
     await waitFor(() => expect(addToast).toHaveBeenCalledWith("Bought 1 item in one transaction", "success"));
     expect(onRemove.mock.calls.map(([id]) => id)).toEqual(["1", "2"]);
-    expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/1 item was no longer for sale .* not charged/), "warning");
+    // Skipped can mean sold, cancelled or timed out (OpenSea's go-ahead lasts 5 minutes): never "no longer for sale".
+    expect(addToast).toHaveBeenCalledWith(
+      "1 item was not bought (sold, cancelled or timed out) and came out of your cart. You were not charged for it.", "warning");
+    expect(addToast).not.toHaveBeenCalledWith(expect.stringMatching(/no longer for sale|just sold/), expect.anything());
     expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/1 item could not be bought and stayed in your cart/), "error");
     expect(recordTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a purchase that failed on chain, even when another item was also missed", async () => {
+    // What api.js returns when the one transaction reverts after one item could not be prepared.
+    fulfillSeaportOrdersBatch.mockImplementation(async () => ({
+      error: "failed", message: "The purchase failed on-chain. No NFT changed hands; only gas was spent.",
+      bought: [], missed: [{ listing: C, reason: "Could not get fulfillment data from OpenSea", gone: false }], hashes: [],
+    }));
+    const { onRemove, addToast } = renderCart([A, B, C]);
+    await checkout();
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith(
+      "The purchase failed on-chain. No NFT changed hands; only gas was spent.", "error"));
+    expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/1 item could not be bought and stayed in your cart/), "error");
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(fulfillSeaportOrder).not.toHaveBeenCalled();
+  });
+
+  it("says a list that could not be prepared once, item by item, and not again as a whole", async () => {
+    fulfillSeaportOrdersBatch.mockImplementation(async () => ({
+      error: "build-failed", message: "Could not get fulfillment data from OpenSea", bought: [],
+      missed: [{ listing: A, reason: "Could not get fulfillment data from OpenSea", gone: false },
+        { listing: B, reason: "Could not get fulfillment data from OpenSea", gone: false }],
+    }));
+    const { addToast } = renderCart([A, B]);
+    await checkout();
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/2 items could not be bought and stayed in your cart/), "error"));
+    expect(addToast.mock.calls.filter(([, kind]) => kind === "error")).toHaveLength(1);
+  });
+
+  it("the review says it is one transaction and what happens when an item is gone", async () => {
+    renderCart([A, B]);
+    fireEvent.click(screen.getByRole("button", { name: "SWEEP ALL" }));
+    await screen.findByRole("button", { name: "CONFIRM" });
+    expect(screen.getByText("One transaction. If an item sells first, you are not charged for it.")).toBeInTheDocument();
+    expect(screen.getByText(/lasts 5 minutes/)).toBeInTheDocument();
+    expect(screen.getByText(/the purchase fails and only gas is spent/)).toBeInTheDocument();
   });
 
   it("a cancel in the wallet removes nothing", async () => {

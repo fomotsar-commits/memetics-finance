@@ -1577,7 +1577,7 @@ async function sendFillGroup(ethers, provider, signer, group, buyer) {
         bought: [],
         missed,
         stop: txOutcomeResult(done, {
-          reverted: { error: "failed", message: "The purchase reverted on-chain. No NFT changed hands." },
+          reverted: { error: "failed", message: "The purchase failed on-chain. No NFT changed hands; only gas was spent." },
           ifLanded: "the NFTs are already yours and buying them again will not go through.",
         }),
       };

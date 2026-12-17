@@ -12,6 +12,7 @@ import { validateOrderQuick } from "../lib/orderValidator";
 import { useActiveCollection } from "../contexts/CollectionContext";
 import { useWallet } from "../contexts/WalletContext";
 import EmptyState from "./EmptyState";
+import OneTransactionTell from "./OneTransactionTell";
 
 export default function ShoppingCart({
   cart,
@@ -106,11 +107,11 @@ export default function ShoppingCart({
   // are two or more: 367k measured for three on a mainnet fork (2026-11-15), so
   // 125k each. A lone item, or one from our own order book, is its own
   // transaction (~200k, conservative).
+  const seaportCount = purchasableItems.filter(i => !(i.isNative && i.nativeOrder)).length;
   const purchaseGasUnits = useMemo(() => {
-    const seaportCount = purchasableItems.filter(i => !(i.isNative && i.nativeOrder)).length;
     const batchedCount = seaportCount >= 2 ? seaportCount : 0;
     return BigInt(batchedCount * 125_000 + (purchasableItems.length - batchedCount) * 200_000);
-  }, [purchasableItems]);
+  }, [purchasableItems.length, seaportCount]);
 
   // Estimate gas for the purchase
   const estimateGas = useCallback(async () => {
@@ -301,7 +302,8 @@ export default function ShoppingCart({
       const kept = missed.filter(m => !m.gone);
       if (bought.length) addToast?.(`Bought ${bought.length} item${bought.length !== 1 ? "s" : ""} in one transaction`, "success");
       if (gone.length) {
-        addToast?.(`${gone.length} item${gone.length !== 1 ? "s were" : " was"} no longer for sale and came out of your cart. You were not charged for ${gone.length !== 1 ? "them" : "it"}.`, "warning");
+        // Skipped is not always sold: a cancelled listing, or OpenSea's 5-minute go-ahead running out, reads the same.
+        addToast?.(`${gone.length} item${gone.length !== 1 ? "s were" : " was"} not bought (sold, cancelled or timed out) and came out of your cart. You were not charged for ${gone.length !== 1 ? "them" : "it"}.`, "warning");
       }
       if (kept.length) {
         addToast?.(`${kept.length} item${kept.length !== 1 ? "s" : ""} could not be bought and stayed in your cart: ${getFriendlyError(kept[0].reason)}`, "error");
@@ -316,7 +318,10 @@ export default function ShoppingCart({
         addToast?.(res.message, "error");
         return finish();
       }
-      if (res.error && !bought.length && !missed.length) {
+      // Every other stop carries its own sentence, and says it even when an item was
+      // also missed: a purchase that failed on chain spent gas. Only these two are
+      // already said item by item above.
+      if (res.error && res.error !== "build-failed" && res.error !== "none-bought") {
         addToast?.(getFriendlyError(res.message || res.error), "error");
         return finish();
       }
@@ -861,6 +866,7 @@ export default function ShoppingCart({
                     + ~{estimatedGas.toFixed(4)} ETH gas
                   </div>
                 )}
+                {seaportCount >= 2 && <OneTransactionTell openseaCount={seaportCount} itemCount={purchasableItems.length} />}
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button
                     onClick={handleConfirmSweep}
