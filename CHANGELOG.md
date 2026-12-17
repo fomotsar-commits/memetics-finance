@@ -9,6 +9,10 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Swap on Solana, on its page and the quick card: the trade is drawn as water. Hold the tap to pour your coin in, or type the amount as before. The height is how far the trade moves our pool's price, what Jupiter takes runs over into the sea, and the scratch is where the swap cancels itself. It stays dashed until the chain confirms it. The review before you sign is the same.
+- Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
+- Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
+- City: press a building and the view flies down to it, with Buy, Add to the pool, Stake and Go in where they apply. Back returns you to the same spot.
 - Earn: btrumpet (5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump) can be locked on its own page, Call to Arms, with the same lock ladder as BAYLA: 7 days to 4 years, 0.40x to 4.00x. Its reward vault holds 10,000,000 btrumpet, paid out over 4 years (about 6,849 a day) to whoever locks, by weighted share; the venue takes nothing from it. Its page draws a chicken pen with the coin on the grass, not a bungalow: btrumpet is not an island resident.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
