@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Checkout: while one tab of the page is still waiting for your wallet to answer, a second tab no longer lets you say you checked your wallet, so the two tabs cannot ask your wallet for the same payment twice.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
 - Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.

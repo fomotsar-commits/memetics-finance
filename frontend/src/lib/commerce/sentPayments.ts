@@ -80,6 +80,25 @@ export function recordSentPayment(key: string, hash: string): void {
   if (TX_HASH_RE.test(hash)) write(key, hash as `0x${string}`);
 }
 
+// A lock per invoice, held by the page whose wallet is being asked. A tab that is closed or reloaded
+// lets it go, so a lock still held means a page is really waiting on the wallet. A browser without
+// Web Locks holds nothing and reports nothing, as before.
+const lockName = (key: string): string => `${key}:asking`;
+const locks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : navigator.locks);
+
+export function holdAskLock(key: string, answered: Promise<unknown>): void {
+  void locks()?.request(lockName(key), () => answered.then(() => undefined, () => undefined));
+}
+
+/** True while a page of this browser, not closed, is waiting on the wallet's answer for this invoice. */
+export async function anotherTabIsAsking(key: string): Promise<boolean> {
+  try {
+    return (await locks()?.request(lockName(key), { ifAvailable: true }, (lock) => lock === null)) === true;
+  } catch {
+    return false;
+  }
+}
+
 /** The buyer checked, or a payment is about to be asked for: no note and no mark. */
 export function forgetSentPayment(key: string): void {
   write(key, null);

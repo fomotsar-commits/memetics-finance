@@ -23,8 +23,10 @@ import { invoiceLifecycle } from '../../lib/commerce/invoice';
 import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
 import {
+  anotherTabIsAsking,
   clearAsk,
   forgetSentPayment,
+  holdAskLock,
   isAsking,
   markAsked,
   markAskUnclear,
@@ -193,6 +195,9 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   const asked = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? isAsking(sentKey) : false), () => false);
   const askMark = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? readAsk(sentKey) : null), () => null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
+  // The ask whose release was refused because another tab still waits on it (its mark, or '').
+  const [stillAskingFor, setStillAskingFor] = useState<string | null>(null);
+  const waitsElsewhere = stillAskingFor !== null && stillAskingFor === (askMark ?? '');
 
   const { writeContractAsync, data: txHash, isPending, reset } = useWriteContract();
   // wagmi's own hash belongs to the invoice it was pressed on, never to another one drawn here.
@@ -295,7 +300,7 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
     // Noted from the promise, which still answers when the page has been left.
     setAsking(sentKey, true);
     const ask = markAsked(sentKey);
-    writeContractAsync({
+    const answered = writeContractAsync({
       address: invoice.settleToken,
       abi: ERC20_ABI,
       functionName: 'transfer',
@@ -311,6 +316,8 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
         (e) => (nothingWasSent(e) ? clearAsk(sentKey, ask) : markAskUnclear(sentKey, ask)),
       )
       .finally(() => setAsking(sentKey, false));
+    // Other tabs can tell this one is still waiting for as long as it is open.
+    holdAskLock(sentKey, answered);
   }
 
   /** Stop judging the payment that was out. */
@@ -318,6 +325,18 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
     if (sentKey) forgetSentPayment(sentKey);
     reset();
     setPosted({ kind: 'idle' });
+  }
+
+  /** The buyer pressed "I checked my wallet": not while a tab of this page still waits on the wallet. */
+  async function checkedWallet() {
+    if (!sentKey) return;
+    // Another tab may have answered before this page was told: it shows what is gone, so do nothing.
+    const stale = () => readSentPayment(sentKey) !== noted || readAsk(sentKey) !== askMark;
+    const waitingTab = await anotherTabIsAsking(sentKey);
+    if (stale()) return;
+    if (waitingTab) return setStillAskingFor(readAsk(sentKey) ?? '');
+    setStillAskingFor(null);
+    letGo();
   }
 
   async function reportPayment() {
@@ -477,9 +496,17 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   // The button stays, disabled, while a payment is being answered, and goes once one is out.
   const offerPay = canPay && !unanswered && (waiting || !spent);
   const release = (label: string) => (
-    <button type="button" onClick={letGo} className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]">
-      {label}
-    </button>
+    <>
+      <button type="button" onClick={() => void checkedWallet()} className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]">
+        {label}
+      </button>
+      {waitsElsewhere ? (
+        <p role="status" className="mt-2 text-[12px] leading-relaxed text-amber-200/90">
+          Another tab of this page is still waiting for your wallet. Answer the request in your wallet, by approving it or
+          refusing it, and this page will follow.
+        </p>
+      ) : null}
+    </>
   );
 
   return (

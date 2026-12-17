@@ -140,6 +140,35 @@ async function press() {
   });
 }
 
+/**
+ * The browser's Web Locks, shared by every page of the test as by every tab of a browser. `leave`
+ * is a tab closing or reloading: its locks go, though its requests were never answered.
+ */
+function browserLocks() {
+  type Cb = (lock: { name: string } | null) => unknown;
+  // No queue: a lock is asked for once per invoice, and only held or checked.
+  const held = new Map<string, object>();
+  const api = {
+    /** Runs when a page asks whether a lock is free, before the answer. */
+    beforeCheck: undefined as (() => void) | undefined,
+    leave: () => held.clear(),
+    remove: () => void Reflect.deleteProperty(navigator, 'locks'),
+  };
+  const request = (name: string, a: { ifAvailable?: boolean } | Cb, b?: Cb) => {
+    const opts = typeof a === 'function' ? {} : a;
+    const cb = typeof a === 'function' ? a : (b as Cb);
+    if (opts.ifAvailable) api.beforeCheck?.();
+    if (opts.ifAvailable && held.has(name)) return Promise.resolve(cb(null));
+    const mine = {};
+    held.set(name, mine);
+    return Promise.resolve(cb({ name })).finally(() => {
+      if (held.get(name) === mine) held.delete(name);
+    });
+  };
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+  return api;
+}
+
 /** Sent, then the page is left (or reloaded: the same loss of component state). */
 async function payAndLeave(link: PaymentLinkState = verified()) {
   const first = draw(link);
@@ -438,6 +467,103 @@ describe('a wallet that never answered the page', () => {
     await askAndLeave();
     await freshPage(verified({ expiresAt: NOW - 1 }));
     expect(await held()).toBeInTheDocument();
+  });
+
+  describe('beside another tab that is still waiting on the wallet', () => {
+    let locks: ReturnType<typeof browserLocks>;
+    const waitingElsewhere = () => screen.findByText(/another tab of this page is still waiting for your wallet/i);
+    beforeEach(() => {
+      locks = browserLocks();
+    });
+    afterEach(() => locks.remove());
+
+    it('does not let this tab say the wallet was checked, so a second request is never asked', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await act(async () => {
+        await held();
+        fireEvent.click(release()!);
+      });
+      expect(await waitingElsewhere()).toBeInTheDocument();
+      expect(payButton()).toBeNull();
+      expect(release()).not.toBeNull();
+      expect(localStorage.length).toBe(1);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets this tab say it checked once the other tab is closed or reloaded', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await clickRelease();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted while this tab was asking the browser', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      locks.beforeCheck = () => localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+    });
+
+    it('lets this same tab say it checked once its own wallet has answered with an error', async () => {
+      h.send.mockRejectedValueOnce(await walletError(REQUEST_EXPIRED));
+      await freshPage();
+      await press();
+      await unclear();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet says no, and drops the line', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.reject(await walletError(REFUSED)));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet hands back the hash, and offers no pay again', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.resolve(HASH));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/another tab of this page/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted just before this tab was told', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await held();
+      // Noted by the other tab, and this page not yet told: the button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

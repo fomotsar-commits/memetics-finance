@@ -15,6 +15,25 @@ Rules for entries, so this stays worth reading:
 
 ---
 
+## 2026-12-17: "I checked my wallet" cannot tell a tab that is gone from a tab that is still waiting
+
+**Believed:** a second tab that finds an open wallet request in storage is a page that was left, so it
+may offer the buyer a way out ("I checked my wallet, let me pay again"). A reload and a second tab
+look the same from storage: a mark with no answer.
+
+**Measured** (Fable read of #1475, production build at 390 px): Pay in tab 1, open tab 2 (held, as
+designed), press its button while tab 1's request is still open, pay in tab 2, approve both: the
+merchant got 2. Storage cannot say the first page is alive; only the browser knows.
+
+**Do:** have the page that asks the wallet hold a Web Lock for that invoice until the wallet answers
+(`holdAskLock` in `lib/commerce/sentPayments.ts`). The browser lets the lock go when the tab closes or
+reloads, so a held lock means a live page is waiting. The button asks `ifAvailable` and does nothing
+but say so while it is held. Judge the page's own picture too: a release pressed when storage has
+already changed (another tab noted its hash) acts on a state that is gone, so it does nothing. A
+browser without Web Locks (no secure context, old Safari) keeps the old behaviour, so say what each
+guard needs before trusting it. A test that fakes the lock must release it when the fake tab
+"closes", or every reload test goes red for the wrong reason.
+
 ## 2026-12-17: a paid invoice read "not paid", and a lapsed one stayed payable, because two rules judged the same moment from different clocks
 
 **Believed:** a payment plan built when the page opened stays right while the page is open, and the
