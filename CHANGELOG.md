@@ -9,6 +9,11 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
+- Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
+- Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
+- Checkout: the line under your payment now says "Paid" or "Not paid" to you, in plain words. It used to print the merchant's sentence.
+- Checkout: after a payment reverts, the page reads your balance again before it says you hold enough to pay.
 - Pools on Solana: every pool's LP token carries its pair's name in explorers and wallets that read our name file, with each coin's whole address. That now includes a pool of two coins that are neither SOL, USDC nor an island coin (for example "btrumpet/BIG BRAIN LP"), and a coin that gives itself no ticker, named by its short address as on the pools page. Before, both read "Memetics Pool Share". A check every 30 minutes now opens an incident if any pool's LP token reads the generic name.
 
 ### 2026-12-16
@@ -31,11 +36,6 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-11
 
-- Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
-- Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
-- Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
-- Checkout: the line under your payment now says "Paid" or "Not paid" to you, in plain words. It used to print the merchant's sentence.
-- Checkout: after a payment reverts, the page reads your balance again before it says you hold enough to pay.
 - Home page: the all-time volume is counted every few minutes again. From December 10 it read "not up to date" because HyperEVM's own public RPC began refusing the counter's reads; the count now also reads HyperEVM through two other public RPCs, which gave the same records.
 - Swapping on Solana with two tabs open: if both noted a sent swap at nearly the same moment, one note could be lost and Buy came back on while that swap could still land. Each swap now has its own note, and "I checked my wallet: start over" lets go only of the swaps it has shown you.
 - NFT lending, switching wallets while a wrap, an approval, a repayment, a loan or an offer's cancel is still on its way: each notice about it names the wallet that sent it, a notice already up included.
