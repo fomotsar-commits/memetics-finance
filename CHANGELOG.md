@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-16
 
+- Privacy page: section 3 now lists exactly the analytics events the site sends, and a notice at the top says that from 4 January 2027 a liquidity add on Solana is counted too (the two tickers and one coin or both, no amount and no wallet address).
 - Pools, opening one or adding to one: hold a coin over the tank and it pours in, drag its water to set the amount, or type it. The review shows what you put in, the opening price, what it costs and your share, and the last button is held. Taking out on Solana is held too, and its tank drains by the part you pick.
 - Pools on Ethereum, Base, Robinhood Chain, HyperEVM and Cardano have the same page as Solana's: what you can do, your positions, then every pool, on phones too. The home page's pools card and the Add sheet show the same list.
 - Pools on Ethereum, Base and Robinhood Chain: a new pool the venue has not switched on yet is now listed, and says so. It has no Add button, and this site still sends it no swaps.
