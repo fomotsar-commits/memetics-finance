@@ -13,6 +13,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-16
 
+- Chat: only a signed-in wallet can post, and only as itself. Until today anyone could post under any address, and fake "claim your BAYLA" posts linking to look-alike sites appeared in the Jungle Bay chat. They have been taken down. This site never asks you to sign anything to claim coins.
 - Swap on Ethereum: APEMAN (Ape Man, 0xabAb3B0DB38f2303ACbCAB672905E41A18e396d8) can be picked in the coin list. On the pools page, the APEMAN / ETH pool offers Swap once the venue has switched that pool on.
 - Privacy page: section 3 now lists exactly the analytics events the site sends, and a notice at the top says that from 4 January 2027 a liquidity add on Solana is counted too (the two tickers and one coin or both, no amount and no wallet address).
 - Every coin is drawn with its own logo in the pool forms, the coin lists and the tanks, found by its address: the site's own file, or the picture DEX Screener shows for it. A coin with no picture is its first letter, and so is a copy of a known coin.
