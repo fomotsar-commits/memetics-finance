@@ -10,6 +10,10 @@ The site's Changelog tab shows both files.
 ### 2026-12-17
 
 - Checkout: while one tab of the page is still waiting for your wallet to answer, a second tab no longer lets you say you checked your wallet, so the two tabs cannot ask your wallet for the same payment twice.
+- Swap on Solana, on its page and the quick card: the trade is drawn as water. Hold the tap to pour your coin in, or type the amount as before. The height is how far the trade moves our pool's price, what Jupiter takes runs over into the sea, and the scratch is where the swap cancels itself. It stays dashed until the chain confirms it. The review before you sign is the same.
+- Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
+- Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
+- City: press a building and the view flies down to it, with Buy, Add to the pool, Stake and Go in where they apply. Back returns you to the same spot.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
 - Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
