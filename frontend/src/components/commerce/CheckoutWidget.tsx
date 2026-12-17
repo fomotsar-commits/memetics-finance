@@ -18,7 +18,7 @@ import { useCheckoutQuote } from '../../hooks/useCheckoutQuote';
 import { useSettleTokenCheck } from '../../hooks/useSettleTokenCheck';
 import type { PaymentLinkState } from '../../hooks/usePaymentLink';
 import { recordSettlement } from '../../lib/commerce/store';
-import { canSign, settlementStandingText, type SettlementAttestation } from '../../lib/commerce/settlement';
+import { canSign, type SettlementAttestation } from '../../lib/commerce/settlement';
 import { invoiceLifecycle } from '../../lib/commerce/invoice';
 import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
@@ -254,6 +254,14 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
           : null,
     [invoice, receipt, block, isReverted, isReplaced],
   );
+  // The exact transfer is in the receipt and only its block is older than the invoice: the
+  // merchant has the money and the proof is what is refused. Never an offer to pay again.
+  const paidBeforeDate =
+    invoice !== null &&
+    !!receipt &&
+    !isReplaced &&
+    verdict?.verification === 'chain-refuted' &&
+    judgeReceipt(invoice, { status: receipt.status, logs: receipt.logs }, null).verification === 'chain-confirmed';
 
   // Three states, not two. `undefined` from a read that has not answered is not
   // a balance and must never be compared against the invoice.
@@ -724,20 +732,28 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
               className={`mt-4 rounded-lg border p-3 ${
                 verdict.verification === 'chain-confirmed'
                   ? 'border-emerald-400/25 bg-emerald-400/[0.06]'
-                  : 'border-rose-400/30 bg-rose-400/[0.06]'
+                  : paidBeforeDate
+                    ? 'border-amber-400/30 bg-amber-400/[0.06]'
+                    : 'border-rose-400/30 bg-rose-400/[0.06]'
               }`}
             >
               <p className="text-[13px] leading-relaxed text-white/85">
-                {settlementStandingText(verdict.verification)}
+                {verdict.verification === 'chain-confirmed'
+                  ? `Paid. This transaction sent ${due} to the merchant.`
+                  : paidBeforeDate
+                    ? `This transaction sent ${due} to the merchant, in a block dated before this invoice, so its proof link would not verify. Do not pay again: send the merchant the hash below.`
+                    : `Not paid. This transaction did not send ${due} to the merchant.`}
               </p>
-              {verdict.verification === 'chain-refuted' ? (
+              {verdict.verification === 'chain-refuted' && !paidBeforeDate ? (
                 <p className="mt-2 text-[13px] leading-relaxed text-white/75">{verdict.detail}</p>
               ) : null}
               <p className="mt-2 text-[12px] leading-relaxed text-white/60">
                 {receipt?.blockNumber !== undefined ? `As of block ${receipt.blockNumber.toString()}` : 'As of the receipt'}
-                {verdict.verification === 'chain-confirmed' && verdict.minedAt !== null
-                  ? ` (chain time ${new Date(verdict.minedAt * 1000).toISOString()})`
-                  : ' — block time not read'}
+                {verdict.verification !== 'chain-confirmed'
+                  ? ''
+                  : verdict.minedAt !== null
+                    ? ` (chain time ${new Date(verdict.minedAt * 1000).toISOString()})`
+                    : ', block time not read'}
                 .
               </p>
               <p className="mt-2 break-all font-mono text-[11px] text-white/60">{paidHash}</p>
@@ -785,8 +801,10 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
                 )
               ) : null}
 
-              {/* A confirmed payment has no way back: this invoice is paid. */}
-              {verdict.verification === 'chain-confirmed' ? null : <div>{release(noMoneyMoved ? 'Done' : PAY_AGAIN)}</div>}
+              {/* A payment the merchant has is not let go: this invoice is paid. */}
+              {verdict.verification === 'chain-confirmed' || paidBeforeDate ? null : (
+                <div>{release(noMoneyMoved ? 'Done' : PAY_AGAIN)}</div>
+              )}
             </div>
           ) : null}
 

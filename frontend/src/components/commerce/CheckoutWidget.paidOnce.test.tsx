@@ -84,6 +84,7 @@ import type { Invoice } from '../../lib/commerce/invoice';
 import type { PaymentLinkState } from '../../hooks/usePaymentLink';
 import { CheckoutWidget } from './CheckoutWidget';
 import { NO_FUNDS, REFUSED, REQUEST_EXPIRED, walletError } from '../../test-utils/walletErrors';
+import { recordSentPayment, sentPaymentKey } from '../../lib/commerce/sentPayments';
 
 function invoice(over: Partial<Invoice> = {}): Invoice {
   return {
@@ -161,7 +162,7 @@ describe('a paid invoice is not offered again', () => {
     h.answers.set(HASH, paid());
     draw();
     await press();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
     expect(release(), 'a confirmed payment must not be releasable').toBeNull();
@@ -172,7 +173,7 @@ describe('a paid invoice is not offered again', () => {
     h.answers.set(HASH, paid());
     await payAndLeave();
     draw();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     expect(screen.getByText('Proof of payment')).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
@@ -183,7 +184,7 @@ describe('a paid invoice is not offered again', () => {
     await payAndLeave();
     h.balance = 0n;
     draw();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(screen.queryByText(/step 1 happens on the trade surface/i)).toBeNull();
   });
@@ -255,7 +256,7 @@ describe('a paid invoice is not offered again', () => {
     await press();
     view.rerender(page(verified({ id: 'inv-zzz999yyy888' })));
     expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
-    expect(screen.queryByText(/the transfer to you was found in it/i)).toBeNull();
+    expect(screen.queryByText(/Paid\. This transaction sent/)).toBeNull();
   });
 });
 
@@ -509,7 +510,7 @@ describe('Pay comes back when no money moved, or the buyer says so', () => {
     h.answers.set(HASH, paid(HASH, 10n ** 18n - 1n));
     await payAndLeave();
     draw();
-    expect(await screen.findByText(/does NOT contain the transfer to you/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Not paid\. This transaction did not send/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
     expect(release()).not.toBeNull();
@@ -576,4 +577,40 @@ describe('an invoice dated ahead of this device', () => {
     expect(await screen.findByRole('button', { name: /pay the exact amount/i }, { timeout: 6000 })).toBeEnabled();
     expect(screen.queryByText(/dated ahead of this device/i)).toBeNull();
   }, 12_000);
+});
+
+// The line under a payment is read by the buyer: the merchant's sentence ('the transfer to you',
+// 'Do not release anything against this') says the wrong thing to the one who paid.
+describe('the result is said to the buyer', () => {
+  it('says Paid, and who was paid', async () => {
+    h.answers.set(HASH, paid());
+    draw();
+    await press();
+    expect(await screen.findByText('Paid. This transaction sent 1.000000000000000000 WETH to the merchant.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/transfer to you/i);
+  });
+
+  it('says Not paid when the transaction reverted, without the merchant\'s warning', async () => {
+    h.answers.set(HASH, 'reverted');
+    draw();
+    await press();
+    expect(await screen.findByText('Not paid. This transaction did not send 1.000000000000000000 WETH to the merchant.')).toBeInTheDocument();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/transfer to you|do not release/i);
+    expect(text, 'a revert has no block to date: nothing was left unread').not.toMatch(/block time not read/i);
+  });
+
+  it('does not offer a second payment when the money arrived in a block dated before the invoice', async () => {
+    // The merchant's clock was ahead: the exact transfer is in the receipt, the block is older than the invoice.
+    const link = verified({ createdAt: NOW + 100, expiresAt: NOW + 900 });
+    if (link.status !== 'verified') throw new Error('fixture');
+    recordSentPayment(sentPaymentKey(link.invoice), HASH);
+    h.answers.set(HASH, paid());
+    draw(link);
+    expect(await screen.findByText(/sent 1\.0+ WETH to the merchant, in a block dated before this invoice/i)).toBeInTheDocument();
+    expect(screen.getByText(/do not pay again/i)).toBeInTheDocument();
+    expect(release(), 'the merchant has the money: paying again pays twice').toBeNull();
+    expect(payButton()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/spent twice|transfer to you/i);
+  });
 });
