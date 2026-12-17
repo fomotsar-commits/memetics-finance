@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Marketplace: bids work again. Collection, trait and single-NFT bids had failed since OpenSea changed its bid format in April 2024. Nothing costs gas until a bid is fully built and checked, one WETH approval covers all your open bids, sellers see the bid's real fee (OpenSea's 1%), and the venue takes no fee on bids for now.
 - Swap on Solana, on its page and the quick card: the trade is drawn as water. Hold the tap to pour your coin in, or type the amount as before. The height is how far the trade moves our pool's price, what Jupiter takes runs over into the sea, and the scratch is where the swap cancels itself. It stays dashed until the chain confirms it. The review before you sign is the same.
 - Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
 - Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
