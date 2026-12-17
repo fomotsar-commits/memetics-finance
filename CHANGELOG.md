@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Marketplace: bids work again. Collection, trait and single-NFT bids had failed since OpenSea changed its bid format in April 2024. Nothing costs gas until a bid is fully built and checked, one WETH approval covers all your open bids, sellers see the bid's real fee (OpenSea's 1%), and the venue takes no fee on bids for now.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
 - Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
@@ -203,7 +204,6 @@ The site's Changelog tab shows both files.
 
 ### 2026-11-17
 
-- Marketplace: bids work again. Collection, trait and single-NFT bids had failed since OpenSea changed its bid format in April 2024. Nothing costs gas until a bid is fully built and checked, one WETH approval covers all your open bids, sellers see the bid's real fee (OpenSea's 1%), and the venue takes no fee on bids for now.
 - Earn, the drawing of the island's houses: a press on a house, or on the ground just around it, now enters that house's bungalow, as its door on the front page does; it used to open the pool. On a phone the drawing has a row of its own under the title, whole and the width of the screen, where it used to sit behind the word Earn, cut off at the edge, with seven of its eleven houses out of reach. On a touch screen a tap no longer lifts a roof first, which on an iPhone or iPad could swallow the tap.
 - Solana pools: the pool program was upgraded again. A fee tier's named keeper, the venue's own price robot (wallet 9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz), now pays no trade fee and no creator fee on its own swaps, so those swaps earn the pools' liquidity providers, the venue and the island nothing. Everyone else pays as before. The lines you read before adding liquidity or opening a pool, the Rates card's details and "The program" on the Pools page say so.
 - Solana and Phantom's warnings (Phantom support's answer of 2026-11-16): Claim all asks your wallet once per claim, and Buy all on the island order once per coin, never several on one approval. Every claim, stake and exit on a staking pool, and every DCA or limit order, is now test-run before your wallet is asked; when the test run fails or cannot finish, or your wallet lacks the SOL for the network fee and any account rent (it says how much), your wallet is not asked at all. Your wallet only signs, and this site sends.
