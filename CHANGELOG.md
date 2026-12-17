@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Swap (Solana): on a phone, WalletConnect is now on the connect list and opens Trust Wallet or another wallet app to approve. Short of SOL for a swap, the swap now says how to top up this wallet, by card where a card partner is switched on, with the partner's fee and this site's share said before you leave.
 - Pools on Solana: every pool's LP token carries its pair's name in explorers and wallets that read our name file, with each coin's whole address. That now includes a pool of two coins that are neither SOL, USDC nor an island coin (for example "btrumpet/BIG BRAIN LP"), and a coin that gives itself no ticker, named by its short address as on the pools page. Before, both read "Memetics Pool Share". A check every 30 minutes now opens an incident if any pool's LP token reads the generic name.
 
 ### 2026-12-16
@@ -62,7 +63,6 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-07
 
-- Swap (Solana): on a phone, WalletConnect is now on the connect list and opens Trust Wallet or another wallet app to approve. Short of SOL for a swap, the swap now says how to top up this wallet, by card where a card partner is switched on, with the partner's fee and this site's share said before you leave.
 - Swap on Ethereum, Base, Robinhood Chain and HyperEVM: once your wallet has sent a swap, Swap stays off until it confirms, fails or is replaced in your wallet, also after you leave the page or reload. The form names that swap with an explorer link, says how it ended, and offers "I checked my wallet, let me swap again". Swap stays off too when you reload while your wallet is still asking: the page cannot tell whether that swap was sent, so it says so, and the same button lets you swap again once you have checked your wallet. It stays off the same way when your wallet answers with an error that does not say whether the swap was sent, such as a request that timed out. Saying no in your wallet, or not having enough for the network fee, still leaves Swap on.
 - Swap on Ethereum, Base and Robinhood Chain: the turn-round arrow is off while your wallet is asking you to confirm a transaction, or an approval is confirming. Turning the pair then left Swap or Approve doing nothing until a reload.
 - Swap (Solana): when cutting an order between our own pool and Jupiter pays you more than either alone, Buy sends both parts in one transaction, and both fill or neither does. The route line says the cut (for example 60% in our pool, 40% through Jupiter) and how much more it pays, and the review shows each part. Each part pays what it would alone: our pool's fee (to its LPs, the venue and the island) on our part, the site fee on Jupiter's. When a venue on Jupiter's route opens an account for your wallet (Pump.fun does on your first buy there), the review shows its one-time deposit, which stays in that account. For wallets that sign Solana's newer transaction format, such as Phantom.
