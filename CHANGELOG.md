@@ -9,6 +9,11 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-17
 
+- Orders on Solana: each kind of order is drawn as the machine it is. A limit order is a float over the market, as far above or below it as your price, with your other open orders on the pair in grey. A DCA is a tap of drops, one per buy, that fall into a glass as they are bought. A VWAP order is a wheel with a paddle for each slice, which turns as slices fill.
+- Buy all bungalows: each coin has a glass that fills as it is bought, its height its share of the money, and a coin left out of the split is set aside.
+- Swap on Solana: type the trade in words, such as “buy 0.2 sol of bayla” or “sell all soy”, and the form fills in. It never sends: your wallet still asks. A line it cannot read is said, and changes nothing.
+- Price chart on Solana: the price is drawn as water, with the period's high and low as tide marks. With a wallet connected, your own trades in that pool in the last day stand in it as posts, a green head where you bought and an orange one where you sold. Your address is not sent anywhere to find them.
+- Price chart on Solana: the chart is now always the price of the coin it is named for. For a coin whose biggest pool lists it second, it could show the other coin's price.
 - Swap on Solana, on its page and the quick card: the trade is drawn as water. Hold the tap to pour your coin in, or type the amount as before. The height is how far the trade moves our pool's price, what Jupiter takes runs over into the sea, and the scratch is where the swap cancels itself. It stays dashed until the chain confirms it. The review before you sign is the same.
 - Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
 - Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
