@@ -19,6 +19,7 @@ import { useSettleTokenCheck } from '../../hooks/useSettleTokenCheck';
 import type { PaymentLinkState } from '../../hooks/usePaymentLink';
 import { recordSettlement } from '../../lib/commerce/store';
 import { canSign, settlementStandingText, type SettlementAttestation } from '../../lib/commerce/settlement';
+import { invoiceLifecycle } from '../../lib/commerce/invoice';
 import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
 import {
@@ -272,6 +273,8 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
 
   function payNow() {
     if (!invoice || !address || !sentKey || isAsking(sentKey) || readAsk(sentKey) !== null) return;
+    // The plan's clock is from when it was built: a page that slept can be pressed after the invoice lapsed.
+    if (invoiceLifecycle(invoice, Math.floor(Date.now() / 1000)) !== 'open') return quote.refresh();
     // Asked again right here: another tab may have paid since this button was drawn.
     const out = readSentPayment(sentKey);
     if (out !== null && !(out === hash && noMoneyMoved)) return;

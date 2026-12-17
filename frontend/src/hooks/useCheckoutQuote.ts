@@ -91,6 +91,17 @@ export function useCheckoutQuote(opts: UseCheckoutQuoteOptions): UseCheckoutQuot
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
+  // A plan reads the clock once, when it is built, and an open page outlives it. Build it again
+  // the moment the invoice lapses, so Pay is not offered against a price that has closed.
+  const lapsesAt = enabled && invoice ? invoice.expiresAt : null;
+  useEffect(() => {
+    if (lapsesAt === null) return;
+    const ms = lapsesAt * 1000 - Date.now();
+    if (ms <= 0) return;
+    const timer = setTimeout(refresh, ms + 250);
+    return () => clearTimeout(timer);
+  }, [lapsesAt, refresh]);
+
   const [state, setState] = useState<Omit<UseCheckoutQuoteState, 'refresh'>>({
     status: 'idle',
     plan: null,

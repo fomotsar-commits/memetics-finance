@@ -183,8 +183,8 @@ export interface SettlementDisclosure {
   slippagePct: number | null;
   /** Null in the same-asset case. */
   quoteAgeSeconds: number | null;
-  /** Seconds until the invoice lapses. Negative is impossible in an offerable plan. */
-  expiresInSeconds: number;
+  /** Unix seconds at which the invoice lapses. The time left is read where it is shown. */
+  expiresAt: number;
 }
 
 export interface SettlementPlan {
@@ -394,7 +394,7 @@ export function buildSettlementPlan(input: SettlementInputs): SettlementPlan {
     buyerSurplus: guaranteedOut > invoice.settleAmount ? guaranteedOut - invoice.settleAmount : 0n,
     slippagePct: sameAsset ? null : slippagePct,
     quoteAgeSeconds,
-    expiresInSeconds: invoice.expiresAt - now,
+    expiresAt: invoice.expiresAt,
   };
 
   if (refusals.length > 0) {

@@ -2,7 +2,7 @@
 // payment confirms, after a reload or leaving the page, or beside a tab that already paid it.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   CallExecutionError,
@@ -514,4 +514,42 @@ describe('Pay comes back when no money moved, or the buyer says so', () => {
     expect(payButton()).toBeNull();
     expect(release()).not.toBeNull();
   });
+});
+
+describe('an invoice that lapses while the page is open', () => {
+  const clockNow = () => Math.floor(Date.now() / 1000);
+
+  it('takes Pay away at the moment the invoice lapses', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 2 }));
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+    await waitFor(() => expect(payButton()).toBeNull(), { timeout: 5000 });
+    expect(screen.getByText(/this invoice has expired/i)).toBeInTheDocument();
+  }, 10_000);
+
+  it('does not ask the wallet when Pay is pressed after the invoice lapsed', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 600 }));
+    const button = await screen.findByRole('button', { name: /pay the exact amount/i });
+    // The page was asleep: the clock is past the invoice and no timer has run yet.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue((now + 601) * 1000);
+    try {
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(h.send).not.toHaveBeenCalled();
+      expect(await screen.findByText(/this invoice has expired/i)).toBeInTheDocument();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('counts the time left down, not the figure the page opened with', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 100 }));
+    await screen.findByRole('button', { name: /pay the exact amount/i });
+    const row = () => screen.getByText(/invoice expires in/i).parentElement!.textContent;
+    const first = row();
+    await waitFor(() => expect(row()).not.toBe(first), { timeout: 4000 });
+  }, 10_000);
 });
