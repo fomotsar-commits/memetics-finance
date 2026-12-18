@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-18
+
+- Home and Earn: Call to Arms, btrumpet's pool, has a block of its own in its own colour, under the island's pool list and marked "Not a bungalow". It no longer takes the island's next number. The island's counts are its bungalows only: Earn says 11 pools, each bungalow's page counts out of 11 ("Pool 06 / 11"), and the Call to Arms page says "Not a bungalow" where a bungalow's page has its number.
+
 ### 2026-12-17
 
 - Marketplace, cart and sweep: two or more OpenSea listings now buy in one transaction with one confirmation, on any wallet. Before, most wallets were asked once per item. A listing that sells to someone else first is skipped and its ETH stays in your wallet.

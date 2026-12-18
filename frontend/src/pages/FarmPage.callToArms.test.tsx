@@ -8,7 +8,7 @@
  * none). The pool mounts only when the build points at the mainnet ladder program, as the rooms' do.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('wagmi', () => ({
@@ -80,13 +80,52 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     expect(screen.queryByText('THE ISLAND HEAT CARD')).toBeNull();
   }, 30_000);
 
-  it("is a row in Earn's list, opening its own page, and no house on the island's drawing", async () => {
+  // Owner, 2026-12-18: "we need a distinct distinction between bungalows and call to arms". Earn
+  // draws it in a block of its own under the island's sheet, named Call to Arms, never as the island's
+  // next row, number or count.
+  it("is a block of its own on Earn, apart from the island's sheet, list, count and drawing, opening its own page", async () => {
     const { container } = await at('/earn', MAINNET);
-    const open = screen.getByRole('link', { name: 'Open btrumpet' });
+    const block = screen.getByRole('region', { name: 'Call to Arms' });
+    expect(block).toHaveTextContent(/Not a bungalow/i);
+    const own = within(block).getByRole('table', { name: 'Call to Arms' });
+    const open = within(own).getByRole('link', { name: 'Open Call to Arms' });
     expect(open).toHaveAttribute('href', '/earn/call-to-arms');
+    // Its row shows the coin's ticker, and no number of the island's schedule.
+    expect(within(own).getByRole('rowheader')).toHaveTextContent(/^btrumpet$/);
+    expect(own.querySelector('[data-n]')).toBeNull();
+
+    // The island's list, in the island's sheet, holds the rooms only, numbered 01 to the last room.
+    const islandList = screen.getByRole('region', { name: 'Earn across Jungle Bay Island' });
+    // Not in the island's sheet at all (its title, drawing and list): under it.
+    const sheet = islandList.parentElement!;
+    expect(sheet.contains(screen.getByRole('heading', { level: 1, name: 'Earn' }))).toBe(true);
+    expect(sheet.contains(block)).toBe(false);
+    expect(islandList.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(islandList).getByRole('link', { name: 'Open BAYLA' })).toBeInTheDocument();
+    expect(within(islandList).queryByRole('link', { name: /call to arms|btrumpet/i })).toBeNull();
+    const rooms = within(islandList).getAllByRole('link', { name: /^Open / }).length;
+    const numbers = [...islandList.querySelectorAll('[data-n]')].map((n) => n.getAttribute('data-n'));
+    expect(numbers.at(-1)).toBe(String(rooms).padStart(2, '0'));
+    // The sheet's count is the island's: Call to Arms is not one of its pools.
+    expect(screen.getByText(/^\d+ pools · \d chains$/)).toHaveTextContent(new RegExp(`^${rooms} pools `));
+
     // The drawing is drawn: the rooms' houses are there, and this pool's is not.
     expect(container.querySelector('[data-pool="bayla"]')).not.toBeNull();
     expect(container.querySelector('[data-pool="call-to-arms"]')).toBeNull();
+  }, 30_000);
+
+  it("is not counted on a room's sheet, and its own page takes no number of the island's", async () => {
+    const { container, unmount } = await at('/earn/bayla', MAINNET);
+    const { islandPoolRows } = await import('../lib/venuePools');
+    const rooms = islandPoolRows().length;
+    await vi.waitFor(() => expect(container.querySelector('.s01-kicker .dwg-t')).not.toBeNull(), { timeout: 10_000 });
+    expect(container.querySelector('.s01-kicker .dwg-t')?.getAttribute('data-t')).toMatch(new RegExp(` / ${String(rooms).padStart(2, '0')}$`));
+    unmount();
+
+    const page = await at('/earn/call-to-arms', MAINNET);
+    await screen.findByTestId('ladder-card');
+    expect(page.container.querySelector('.s01-kicker .dwg-t')?.getAttribute('data-t')).toBe('Sheet S-01 · Not a bungalow');
+    expect(page.container.querySelector('[data-cap="Pool"]')).toBeNull();
   }, 30_000);
 
   // Owner, 2026-12-17: "btrumpet doesnt have a house as the visual instead give it a chicken pen with
@@ -128,6 +167,8 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
   it('does not exist without the mainnet program: the address draws the list', async () => {
     await at('/earn/call-to-arms', '');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Earn$/);
-    expect(screen.queryByRole('link', { name: 'Open btrumpet' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Open (btrumpet|Call to Arms)$/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Call to Arms' })).toBeNull();
+    expect(screen.queryByText(/Not a bungalow/i)).toBeNull();
   }, 30_000);
 });
