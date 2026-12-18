@@ -10,6 +10,7 @@ The site's Changelog tab shows both files.
 ### 2026-12-18
 
 - Home and Earn, on an iPad mini held upright (768px) and up to 820px wide: every pool row shows its whole coin, where BRAINLET was cut to "BRAINL…". On Earn the chain stands under the coin there, instead of running under the terms.
+- Home, from 1024px to 1200px wide (an iPad Pro held upright, an iPad on its side): the pool list beside the big picture shows each coin whole, with its chain and terms under it. At 1024px every coin read as one letter.
 
 ### 2026-12-17
 

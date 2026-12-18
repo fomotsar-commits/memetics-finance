@@ -2,8 +2,10 @@
  * Between a phone and a computer, every pool row on /earn and in the home page's list shows its
  * whole coin, and no words in a row paint over others. An iPad mini held upright is 768px: there
  * BRAINLET was cut to "BRAINL…" on both lists, and on /earn its chain ran under the terms (and
- * TOWELI's under "Closing: claim only"). Measured from rendered boxes, as e2e/tab-label-fit.spec.ts
- * measures tabs, so a new coin with a longer ticker is caught here too.
+ * TOWELI's under "Closing: claim only"). At 1024px, an iPad Pro held upright, the home list sits
+ * beside the big frame and every word read as one letter ("B."); at 1133px, an iPad mini on its
+ * side, BRAINLET and btrumpet were still cut. Measured from rendered boxes, as
+ * e2e/tab-label-fit.spec.ts measures tabs, so a new coin with a longer ticker is caught here too.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
@@ -83,7 +85,7 @@ async function expectRowsFit(page: Page, rows: Locator) {
   expect(faults).toEqual([]);
 }
 
-for (const width of [768, 800, 1000]) {
+for (const width of [768, 800, 1000, 1024, 1133]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 1024 } });
 
