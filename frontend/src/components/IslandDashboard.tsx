@@ -10,7 +10,7 @@ import { CONNECT_ETHEREUM_WALLET } from '../lib/copy';
 import { hasMixedSolanaSection } from '../lib/routeVoice';
 import { getSolanaSurfaceState, requestSolanaOpen, shortSolanaAddress, solanaToRestore, wantOwnSolana } from '../lib/solanaSurface';
 import { timeAgo } from '../lib/solanaActivity';
-import { CHAIN_LABEL, hasLadder, rowTerms, venuePoolRows, type VenuePoolRow } from '../lib/venuePools';
+import { CHAIN_LABEL, hasLadder, poolWord, rowTerms, venuePoolRows, type VenuePoolRow } from '../lib/venuePools';
 import {
   OTHER_COIN_MIN_USD, WALLET_CHAIN_LABEL, boostOf, fmtUsd, holdingShares, holdingsTotal, pctText,
   type HoldingRow, type HoldingShare, type NamedLeg, type PositionRow, type WalletChain,
@@ -275,7 +275,7 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number; row: VenuePoo
           (App.tsx EarnPoolRoute). The whole row is the target. */}
       <Link
         to={`/earn/${row.id}`}
-        aria-label={`Open ${row.symbol}`}
+        aria-label={`Open ${poolWord(row)}`}
         onMouseEnter={onShow}
         onFocus={onShow}
         data-fig-key={figKey}
@@ -295,10 +295,16 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number; row: VenuePoo
         <Index n={n} />
 
         <span className="min-w-0">
-          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
+          {/* A pool's name of three words may take two lines between 768px and 1024px, where a
+              ticker is cut short: "Call to A…" would cut the name. */}
+          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}${row.venue ? ' md:max-lg:whitespace-normal' : ''}`}
             style={HEADING_FONT}>
-            {row.symbol}
+            {poolWord(row)}
           </span>
+          {/* A pool of the venue is listed by its own name; its coin's ticker goes under it. */}
+          {row.venue && (
+            <span data-ticker="" className="block mt-1 truncate font-mono text-[10px] md:text-[11px] tracking-[0.08em] text-[#f5e4b8]/65">{row.symbol}</span>
+          )}
           {/* A phone: the chain and the terms under the word, the terms on a line of their own when they need it. */}
           <span className="md:hidden mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 font-mono text-[10px] tracking-[0.06em] text-[#f5e4b8]/65">
             <span className="uppercase tracking-[0.1em]"><ChainMark chain={row.chain} /></span>
@@ -773,6 +779,10 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
   useOnStakesChanged(me, board.refresh);
   const pools = venuePoolRows();
   const chains = new Set(pools.map((r) => r.chain).filter((c) => c !== 'tbd')).size;
+  // The island's rooms, then the venue's own pools (Call to Arms) apart: owner, 2026-12-17, "i just
+  // dont want to confuse bungalows with call to arms".
+  const island = pools.filter((r) => !r.venue);
+  const venue = pools.filter((r) => r.venue);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const reduce = prefersReducedMotion();
   const connected = Boolean(board.solanaAddress || board.evmAddress);
@@ -787,8 +797,9 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
   // A pool share with no room is worded by its coin, the title's first half: a ticker may hold a space ("BIG BRAIN / SOL pool").
   const positionFig = (r: PositionRow, i: number): Fig =>
     ({ key: `p:${r.key}`, roomId: r.roomId, mint: r.mint, chain: r.chain, word: symbolOf(r.roomId) ?? (r.mint ? r.title.split(' / ')[0] : r.title.split(' ')[0]) ?? '', caption: `${r.title} · ${WALLET_CHAIN_LABEL[r.chain]}`, no: `02.${pad2(i + 1)}` });
+  // A pool of the venue is worded by its own name, its ticker in the caption.
   const poolFig = (row: VenuePoolRow, i: number): Fig =>
-    ({ key: `pool:${row.id}`, roomId: row.id, chain: row.chain, word: symbolOf(row.id) ?? row.symbol, caption: `${row.name} · ${CHAIN_LABEL[row.chain] ?? row.chain}`, no: pad2(i + 1) });
+    ({ key: `pool:${row.id}`, roomId: row.id, chain: row.chain, word: symbolOf(row.id) ?? poolWord(row), caption: `${row.venue ? row.symbol : row.name} · ${CHAIN_LABEL[row.chain] ?? row.chain}`, no: pad2(i + 1) });
   const walletFigs = [...heldRows.map(holdingFig), ...positionRows.map(positionFig)];
   const figs = new Map([...walletFigs, ...pools.map(poolFig)].map((f) => [f.key, f]));
 
@@ -960,7 +971,7 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
         {/* Every pool on the island, one press away: where a position starts. */}
         <details className="group/pools mt-6 border-t border-white/25 [grid-area:pools]">
           <summary className="flex items-center justify-between gap-3 min-h-[52px] cursor-pointer select-none list-none font-mono text-[11px] uppercase tracking-[0.16em] text-[#f5e4b8]/80 hover:text-[#22c55e] [&::-webkit-details-marker]:hidden">
-            <span>All {pools.length} pools on the island · {chains} chains</span>
+            <span>All {island.length} pools on the island{venue.map((v) => ` + ${v.name}`).join('')} · {chains} chains</span>
             <span aria-hidden="true" className="text-[16px] transition-transform duration-300 group-open/pools:rotate-45">+</span>
           </summary>
           <p className="flex items-center gap-2.5 pb-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
@@ -968,11 +979,24 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
             Longer lock, bigger share
           </p>
           <ol className="min-w-0" aria-label="Pools on the island">
-            {pools.map((row, i) => {
+            {island.map((row, i) => {
               const f = poolFig(row, i);
               return <PoolRow key={row.id} n={i + 1} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
             })}
           </ol>
+          {venue.length > 0 && (
+            <>
+              <p aria-hidden="true" className="mt-5 pb-2 border-b border-white/25 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
+                Off the island
+              </p>
+              <ol className="min-w-0" aria-label="Off the island">
+                {venue.map((row, i) => {
+                  const f = poolFig(row, island.length + i);
+                  return <PoolRow key={row.id} n={island.length + i + 1} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
+                })}
+              </ol>
+            </>
+          )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6">
             {/* The venue's OWN earning surface: its pools belong to the factory this venue deployed. */}
             <Link to="/liquidity"

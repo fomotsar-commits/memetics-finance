@@ -8,7 +8,7 @@
  * none). The pool mounts only when the build points at the mainnet ladder program, as the rooms' do.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('wagmi', () => ({
@@ -80,10 +80,21 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     expect(screen.queryByText('THE ISLAND HEAT CARD')).toBeNull();
   }, 30_000);
 
-  it("is a row in Earn's list, opening its own page, and no house on the island's drawing", async () => {
+  // Owner, 2026-12-18: "yes change those its call to arms". The list names the pool, its ticker under
+  // the name, in a table of its own under "Off the island", never in the island's.
+  it("is a row in Earn's list, named Call to Arms and set apart from the island's, opening its own page, and no house on the island's drawing", async () => {
     const { container } = await at('/earn', MAINNET);
-    const open = screen.getByRole('link', { name: 'Open btrumpet' });
+    const off = screen.getByRole('table', { name: 'Off the island' });
+    const open = within(off).getByRole('link', { name: 'Open Call to Arms' });
     expect(open).toHaveAttribute('href', '/earn/call-to-arms');
+    const head = within(off).getByRole('rowheader');
+    expect(head.querySelector('[data-ticker]')?.textContent).toBe('btrumpet');
+    expect(head).toHaveTextContent(/^Call to Arms\s*btrumpet/);
+    expect(screen.queryByRole('link', { name: 'Open btrumpet' })).toBeNull();
+    // The island's table, under the island's heading, holds the rooms only.
+    const island = screen.getAllByRole('table').find((t) => t !== off)!;
+    expect(within(island).getByRole('link', { name: 'Open BAYLA' })).toBeInTheDocument();
+    expect(within(island).queryByRole('link', { name: /call to arms|btrumpet/i })).toBeNull();
     // The drawing is drawn: the rooms' houses are there, and this pool's is not.
     expect(container.querySelector('[data-pool="bayla"]')).not.toBeNull();
     expect(container.querySelector('[data-pool="call-to-arms"]')).toBeNull();
@@ -128,6 +139,7 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
   it('does not exist without the mainnet program: the address draws the list', async () => {
     await at('/earn/call-to-arms', '');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Earn$/);
-    expect(screen.queryByRole('link', { name: 'Open btrumpet' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Open (btrumpet|Call to Arms)$/ })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Off the island' })).toBeNull();
   }, 30_000);
 });

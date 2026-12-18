@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-18
+
+- Home and Earn: the pool lists name btrumpet's pool Call to Arms, with btrumpet under the name, and list it on its own under "Off the island". The island's count is its bungalows only.
+
 ### 2026-12-17
 
 - Marketplace, cart and sweep: two or more OpenSea listings now buy in one transaction with one confirmation, on any wallet. Before, most wallets were asked once per item. A listing that sells to someone else first is skipped and its ETH stays in your wallet.
