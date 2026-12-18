@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Tell } from "../../components/ui/Tell";
 import { Eth } from "./Icons";
 import { getWethBalance, getEthBalance, formatEth } from "../lib/weth";
 import { createItemOffer, createTraitOffer, createCollectionOffer, fetchMyOffers } from "../api-offers";
@@ -8,6 +9,12 @@ import { lockScroll, unlockScroll } from "../lib/scrollLock";
 import { getFriendlyError } from "../lib/errorMessages";
 import { toastTxNotice } from "../lib/txOutcome";
 import { sanitizeDecimalInput } from "../../lib/formatting";
+import { capBidPriceText } from "../lib/seaportOffer";
+
+// OpenSea takes a bid to 4 decimals under 0.1 WETH, 3 under 1 WETH and 2 from 1
+// WETH up, and refuses it otherwise only after the wrap and approval cost gas
+// (lib/seaportOffer.js bidPriceRefusal). So the price field keeps no more and says
+// why when it drops a digit: what is typed is exactly what is signed.
 
 const EXPIRATION_OPTIONS = [
   { label: "1 hour", hours: 1 },
@@ -28,6 +35,7 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
   const modalRef = useRef(null);
 
   const [price, setPrice] = useState("");
+  const [priceRule, setPriceRule] = useState(null); // why a typed digit was dropped
   const [expiration, setExpiration] = useState(168);
   const [step, setStep] = useState("input"); // input | submitting | done
   const [stepLabel, setStepLabel] = useState("");
@@ -69,8 +77,10 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
     fetchMyOffers(wallet, collectionContract)
       .then((offers) => {
         if (cancelled) return;
+        // The WHOLE of each live bid (offerWei), not its per-item price: a bid
+        // for 3 can pull 3 prices of WETH.
         const total = offers.reduce(
-          (sum, o) => sum + BigInt(o.priceWei || "0"), 0n
+          (sum, o) => sum + BigInt(o.offerWei || o.priceWei || "0"), 0n
         );
         setActiveOfferTotal(total);
       })
@@ -91,9 +101,10 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
 
     try {
       setStepLabel("Signing & submitting offer...");
+      // The typed decimal string, not a float of it: parsed to wei exactly.
       if (isCollectionOffer) {
         result = await createCollectionOffer({
-          priceEth: priceNum,
+          priceEth: price,
           expirationHours: expiration,
           slug: collectionSlug,
         });
@@ -101,14 +112,14 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
         result = await createTraitOffer({
           traitType: trait.key,
           traitValue: trait.value,
-          priceEth: priceNum,
+          priceEth: price,
           expirationHours: expiration,
           slug: collectionSlug,
         });
       } else {
         result = await createItemOffer({
           tokenId: nft.id,
-          priceEth: priceNum,
+          priceEth: price,
           expirationHours: expiration,
           contract: collectionContract,
         });
@@ -153,6 +164,10 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
     } else if (result.error === "build-failed") {
       setStep("input");
       addToast?.("Could not build this offer. Check that the collection supports offers.", "error");
+    } else if (result.error === "post-unconfirmed") {
+      // Sent and signed, its answer never read: it may stand. Never "rejected".
+      setStep("input");
+      addToast?.(result.message, "warning", { duration: 30_000 });
     } else if (result.error === "post-failed") {
       setStep("input");
       addToast?.("Offer was rejected. It may be below the minimum or the collection is not eligible.", "error");
@@ -240,6 +255,12 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
     : isTraitOffer
       ? `This offer applies to ANY ${collectionName} with this trait. The first owner to accept will fulfill the order.`
       : "Offers use WETH (Wrapped ETH). If you don't have enough WETH, your ETH will be automatically wrapped.";
+
+  const infoShort = isCollectionOffer
+    ? `Any ${collectionName} owner can accept. Uses WETH.`
+    : isTraitOffer
+      ? `Any ${collectionName} with this trait can accept`
+      : "Paid in WETH; your ETH is wrapped if short";
 
   return (
     <div className="modal-bg" onClick={onClose} style={{ zIndex: 1100 }} role="dialog" aria-modal="true" aria-label="Make Offer">
@@ -341,7 +362,11 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
                   inputMode="decimal"
                   placeholder="0.00"
                   value={price}
-                  onChange={(e) => setPrice(sanitizeDecimalInput(e.target.value))}
+                  onChange={(e) => {
+                    const { value, rule } = capBidPriceText(sanitizeDecimalInput(e.target.value));
+                    setPrice(value);
+                    setPriceRule(rule);
+                  }}
                   disabled={step === "submitting"}
                   style={{
                     flex: 1, background: "transparent", border: "none", outline: "none",
@@ -350,6 +375,11 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
                 />
                 <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-dim)" }}>WETH</span>
               </div>
+              {priceRule && (
+                <div role="status" style={{ fontFamily: "var(--mono)", fontSize: 11, marginTop: 6, color: "var(--yellow, #f2c14e)" }}>
+                  {priceRule}
+                </div>
+              )}
               {price && wethBal !== null && parseFloat(price) > 0 && (() => {
                 const [whole = "0", frac = ""] = price.split(".");
                 const priceWei = BigInt(whole || "0") * BigInt(1e18) + BigInt((frac + "000000000000000000").slice(0, 18));
@@ -431,7 +461,7 @@ export default function MakeOfferModal({ nft, trait, collection, onClose, wallet
               fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)",
               marginBottom: 18, lineHeight: 1.6,
             }}>
-              {infoText}
+              <Tell short={infoShort}>{infoText}</Tell>
             </div>
 
             {/* Wrong network warning */}
