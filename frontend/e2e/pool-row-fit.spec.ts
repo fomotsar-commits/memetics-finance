@@ -4,7 +4,8 @@
  * BRAINLET was cut to "BRAINL…" on both lists, and on /earn its chain ran under the terms (and
  * TOWELI's under "Closing: claim only"). At 1024px, an iPad Pro held upright, the home list sits
  * beside the big frame and every word read as one letter ("B."); at 1133px, an iPad mini on its
- * side, BRAINLET and btrumpet were still cut. Measured from rendered boxes, as
+ * side, BRAINLET and btrumpet were still cut. Call to Arms's row, in its own frame, is held to the
+ * same. Measured from rendered boxes, as
  * e2e/tab-label-fit.spec.ts measures tabs, so a new coin with a longer ticker is caught here too.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
@@ -40,8 +41,12 @@ function measureRows(rows: Element[], tolerance: number) {
     }
     return true;
   };
+  const meet = (a: DOMRect, b: DOMRect, t: number) =>
+    a.left < b.right - t && b.left < a.right - t && a.top < b.bottom - t && b.top < a.bottom - t;
   return rows.map((row) => {
-    const texts: { text: string; box: DOMRect }[] = [];
+    // A text that wraps is measured line by line: one box around "Call to / Arms" would cover the
+    // "Open" before it on the first line.
+    const texts: { text: string; boxes: DOMRect[] }[] = [];
     const cut: string[] = [];
     const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -50,20 +55,18 @@ function measureRows(rows: Element[], tolerance: number) {
       if (!text || !parent || !seen(parent, row)) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      texts.push({ text, box: range.getBoundingClientRect() });
+      texts.push({ text, boxes: [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0) });
       if (getComputedStyle(parent).overflowX !== 'visible' && parent.scrollWidth > parent.clientWidth) cut.push(text);
     }
     const words = texts.map((t) => t.text).join(' ');
     // A drawing paints too: the chain ran under the terms' wedge before it reached their words.
     for (const svg of row.querySelectorAll('svg')) {
-      if (seen(svg, row)) texts.push({ text: 'a drawing', box: svg.getBoundingClientRect() });
+      if (seen(svg, row)) texts.push({ text: 'a drawing', boxes: [svg.getBoundingClientRect()] });
     }
     const over: string[] = [];
     for (let i = 0; i < texts.length; i++) {
       for (let j = i + 1; j < texts.length; j++) {
-        const a = texts[i]!.box;
-        const b = texts[j]!.box;
-        if (a.left < b.right - tolerance && b.left < a.right - tolerance && a.top < b.bottom - tolerance && b.top < a.bottom - tolerance) {
+        if (texts[i]!.boxes.some((a) => texts[j]!.boxes.some((b) => meet(a, b, tolerance)))) {
           over.push(`"${texts[i]!.text}" over "${texts[j]!.text}"`);
         }
       }
@@ -89,9 +92,12 @@ for (const width of [768, 800, 1000, 1024, 1133]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 1024 } });
 
+    // The island's rows, and the venue's own (Call to Arms), drawn with the same row in a frame of
+    // their own outside the island's list ([data-venue-pool-block]).
     test('/earn: every pool row shows its whole coin, and nothing in it paints over the rest', async ({ page }) => {
       await page.goto('/earn');
-      await expectRowsFit(page, page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Terms' }) }).locator('tbody > tr'));
+      const island = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Terms' }) }).locator('tbody > tr');
+      await expectRowsFit(page, island.or(page.locator('[data-venue-pool-block] tbody > tr')));
     });
 
     test("the home page's pools: every row shows its whole coin, and nothing in it paints over the rest", async ({ page }) => {
@@ -99,7 +105,8 @@ for (const width of [768, 800, 1000, 1024, 1133]) {
       const summary = page.locator('summary', { hasText: /pools on the island/i });
       await expect(summary).toBeVisible({ timeout: 30_000 });
       await summary.click();
-      await expectRowsFit(page, page.getByRole('list', { name: 'Pools on the island' }).locator(':scope > li > a'));
+      const island = page.getByRole('list', { name: 'Pools on the island' }).locator(':scope > li > a');
+      await expectRowsFit(page, island.or(page.locator('[data-venue-pool-block] ol > li > a')));
     });
   });
 }
