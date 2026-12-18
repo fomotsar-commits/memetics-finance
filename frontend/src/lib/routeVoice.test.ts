@@ -73,6 +73,10 @@ describe("isSolanaPage: where the top bar's Connect connects Solana", () => {
       expect(m.isSolanaPage('/earn/call-to-arms')).toBe(true);
       expect(m.routeVoice('/earn/call-to-arms')).toBe('venue');
       expect(m.routeRoomId('/earn/call-to-arms'), 'no room speaks on it').toBeNull();
+      // BIG BRAIN's (owner, 2026-12-18) is the same kind of page.
+      expect(m.isSolanaPage('/earn/big-brain')).toBe(true);
+      expect(m.routeVoice('/earn/big-brain')).toBe('venue');
+      expect(m.routeRoomId('/earn/big-brain')).toBeNull();
     } finally {
       vi.unstubAllEnvs();
       vi.resetModules();

@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-18
 
+- Call to Arms: BIG BRAIN gets a lock ladder too, on its own page (/earn/big-brain), with BAYLA's terms: lock 7 days to 4 years, a longer lock takes a bigger share of the rewards (0.40× to 4.00×), from 100 up to 10,000,000 a wallet. On Home and Earn the Call to Arms block lists both coins, btrumpet and BIG BRAIN, each opening its own page.
 - Home and Earn: Call to Arms, btrumpet's pool, has a block of its own in its own colour, under the island's pool list and marked "Not a bungalow". It no longer takes the island's next number. The island's counts are its bungalows only: Earn says 11 pools, each bungalow's page counts out of 11 ("Pool 06 / 11"), and the Call to Arms page says "Not a bungalow" where a bungalow's page has its number.
 
 ### 2026-12-17

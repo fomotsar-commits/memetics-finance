@@ -41,6 +41,8 @@ vi.mock('../lib/isoMural', async (importOriginal) => ({
 const MAINNET = 'EJLP5GEJXEyPTdoKbGtp2xJiREJpE4DkHSWbVEs9FfUQ';
 const BTRUMPET = '5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump';
 const POOL = '9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4';
+const BIG_BRAIN = 'J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump';
+const BIG_BRAIN_POOL = 'Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z';
 
 async function at(path: string, program: string) {
   vi.resetModules();
@@ -88,10 +90,14 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     const block = screen.getByRole('region', { name: 'Call to Arms' });
     expect(block).toHaveTextContent(/Not a bungalow/i);
     const own = within(block).getByRole('table', { name: 'Call to Arms' });
-    const open = within(own).getByRole('link', { name: 'Open Call to Arms' });
-    expect(open).toHaveAttribute('href', '/earn/call-to-arms');
-    // Its row shows the coin's ticker, and no number of the island's schedule.
-    expect(within(own).getByRole('rowheader')).toHaveTextContent(/^btrumpet$/);
+    // One block for both of the venue's pools (owner, 2026-12-18: "a call to arms for bigbrain as well"):
+    // a row a coin, each opening its own page, so no two ways in share a name.
+    expect(within(own).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['btrumpet', 'BIG BRAIN']);
+    expect(within(own).getByRole('link', { name: 'Open btrumpet' })).toHaveAttribute('href', '/earn/call-to-arms');
+    expect(within(own).getByRole('link', { name: 'Open BIG BRAIN' })).toHaveAttribute('href', '/earn/big-brain');
+    expect(screen.queryByRole('link', { name: 'Open Call to Arms' })).toBeNull();
+    expect(screen.getAllByRole('region', { name: 'Call to Arms' })).toHaveLength(1);
+    // No number of the island's schedule.
     expect(own.querySelector('[data-n]')).toBeNull();
 
     // The island's list, in the island's sheet, holds the rooms only, numbered 01 to the last room.
@@ -102,7 +108,7 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     expect(sheet.contains(block)).toBe(false);
     expect(islandList.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(islandList).getByRole('link', { name: 'Open BAYLA' })).toBeInTheDocument();
-    expect(within(islandList).queryByRole('link', { name: /call to arms|btrumpet/i })).toBeNull();
+    expect(within(islandList).queryByRole('link', { name: /call to arms|btrumpet|big brain/i })).toBeNull();
     const rooms = within(islandList).getAllByRole('link', { name: /^Open / }).length;
     const numbers = [...islandList.querySelectorAll('[data-n]')].map((n) => n.getAttribute('data-n'));
     expect(numbers.at(-1)).toBe(String(rooms).padStart(2, '0'));
@@ -112,6 +118,7 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     // The drawing is drawn: the rooms' houses are there, and this pool's is not.
     expect(container.querySelector('[data-pool="bayla"]')).not.toBeNull();
     expect(container.querySelector('[data-pool="call-to-arms"]')).toBeNull();
+    expect(container.querySelector('[data-pool="big-brain"]')).toBeNull();
   }, 30_000);
 
   it("is not counted on a room's sheet, and its own page takes no number of the island's", async () => {
@@ -146,6 +153,24 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     expect(container.querySelector('[data-door]')).toBeNull();
   }, 30_000);
 
+  // Owner, 2026-12-18: "lets build out a call to arms for bigbrain as well with the whole bayla staking ladder".
+  it("gives BIG BRAIN a Call to Arms page of its own: its pool, its whole address, its own sheet and pen", async () => {
+    const { container } = await at('/earn/big-brain', MAINNET);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Call to Arms\.$/);
+    expect(screen.getByText(/The lock ladder is live for BIG BRAIN on Solana\./)).toBeInTheDocument();
+    expect(await screen.findByTestId('ladder-card')).toHaveTextContent(`BIG BRAIN ladder ${BIG_BRAIN_POOL} for big-brain`);
+    expect(screen.getByText(BIG_BRAIN)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/btrumpet|Jungle Bay Island/);
+    // Its own sheet of the venue's set: btrumpet's is S-01.
+    expect(container.querySelector('.s01-kicker .dwg-t')?.getAttribute('data-t')).toBe('Sheet S-02 · Not a bungalow');
+    expect(container.querySelector('.dwg-sheetno')?.getAttribute('data-no')).toBe('S-02');
+    // A chicken pen with the coin's own picture (DEX Screener's, by its address) on the grass.
+    const fig = container.querySelector('svg[data-figure]');
+    expect(fig?.getAttribute('data-figure')).toBe('pen');
+    expect(fig!.querySelector('[data-pen-art] image')?.getAttribute('href')).toContain(BIG_BRAIN);
+    expect(container.querySelector('[data-door]')).toBeNull();
+  }, 30_000);
+
   it("fills its word with the rewards still to be paid, as the rooms' pages do", async () => {
     await at('/earn/call-to-arms', MAINNET);
     await screen.findByTestId('ladder-card');
@@ -164,10 +189,10 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
     expect(container.querySelector('[data-pen]')).toBeNull();
   }, 30_000);
 
-  it('does not exist without the mainnet program: the address draws the list', async () => {
-    await at('/earn/call-to-arms', '');
+  it.each(['/earn/call-to-arms', '/earn/big-brain'])('does not exist without the mainnet program: %s draws the list', async (path) => {
+    await at(path, '');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Earn$/);
-    expect(screen.queryByRole('link', { name: /^Open (btrumpet|Call to Arms)$/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Open (btrumpet|BIG BRAIN|Call to Arms)$/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Call to Arms' })).toBeNull();
     expect(screen.queryByText(/Not a bungalow/i)).toBeNull();
   }, 30_000);

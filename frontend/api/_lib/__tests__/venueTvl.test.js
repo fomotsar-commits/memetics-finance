@@ -54,6 +54,7 @@ const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const BAYLA = "7hmVkPXmVagxoptAEpx4jBzZVHwGLdFj6c1y42qxpump";
 const BOBO = "4nV5gNwwP68zUDat26ySChREqVaQaLudfJBkSgEzpump";
 const BTRUMPET = "5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump"; // Token-2022, like BAYLA
+const BIG_BRAIN = "J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump"; // classic SPL, like the four rooms
 const SOY = "8zsZESzrGoYVi1dVH4QNWXJ2EfW4v287aEGNiDvQpump";
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN22 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
@@ -797,6 +798,7 @@ describe("the staking pools, as their programs and the site name them", () => {
       [REGISTRY.solana.find((r) => r.id === "bayla-ladder-pool").address, BAYLA],
       ...Object.entries(ROOM_LADDER_POOLS).map(([id, pool]) => [pool, BUNGALOWS.find((b) => b.id === id).address]),
       [VENUE_LADDER_POOLS["call-to-arms"], BTRUMPET],
+      [VENUE_LADDER_POOLS["big-brain"], BIG_BRAIN],
       ...ISLAND_READ_POOLS.filter((r) => r.chain === "solana").map((r) => [r.pool, BAYLA]),
     ];
     const listed = new Map(SOLANA_STAKE_POOLS.map((p) => [p.pool, p.mint]));
@@ -806,6 +808,7 @@ describe("the staking pools, as their programs and the site name them", () => {
       REGISTRY.solana.find((r) => r.id === "bayla-ladder-pool").address,
       ...Object.keys(ROOM_LADDER_POOLS).map((id) => REGISTRY.solana.find((r) => r.id === `ladder-pool-${id}`).address),
       REGISTRY.solana.find((r) => r.id === "ladder-pool-btrumpet").address,
+      REGISTRY.solana.find((r) => r.id === "ladder-pool-bigbrain").address,
     ]);
   });
 

@@ -135,13 +135,22 @@ describe('PDAs — checked against the addresses the live pool actually has', ()
     const at = (id: string) => registry.solana.find((e) => e.id === id)!.address;
     const mainnet = new PublicKey(LADDER_MAINNET_PROGRAM);
     const BTRUMPET = '5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump';
-    expect(Object.keys(VENUE_LADDER_POOLS)).toEqual(['call-to-arms']);
+    expect(Object.keys(VENUE_LADDER_POOLS)).toEqual(['call-to-arms', 'big-brain']);
     const pool = VENUE_LADDER_POOLS['call-to-arms'];
     expect(pool).toBe(poolPda(mainnet, new PublicKey(BTRUMPET), 0).toBase58());
     expect(pool, 'in the registry').toBe(at('ladder-pool-btrumpet'));
     expect(stakeVaultPda(mainnet, new PublicKey(pool)).toBase58(), 'stake vault').toBe(at('ladder-stake-vault-btrumpet'));
     expect(rewardVaultPda(mainnet, new PublicKey(pool)).toBase58(), 'reward vault').toBe(at('ladder-reward-vault-btrumpet'));
     expect(BUNGALOWS.some((b) => b.id === 'call-to-arms' || b.address === BTRUMPET), 'not an island room').toBe(false);
+
+    // Owner, 2026-12-18: "a call to arms for bigbrain as well". A classic SPL coin, on the same program.
+    const BIG_BRAIN = 'J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump';
+    const big = VENUE_LADDER_POOLS['big-brain'];
+    expect(big).toBe(poolPda(mainnet, new PublicKey(BIG_BRAIN), 0).toBase58());
+    expect(big, 'in the registry').toBe(at('ladder-pool-bigbrain'));
+    expect(stakeVaultPda(mainnet, new PublicKey(big)).toBase58(), 'stake vault').toBe(at('ladder-stake-vault-bigbrain'));
+    expect(rewardVaultPda(mainnet, new PublicKey(big)).toBase58(), 'reward vault').toBe(at('ladder-reward-vault-bigbrain'));
+    expect(BUNGALOWS.some((b) => b.id === 'big-brain' || b.address === BIG_BRAIN), 'not an island room').toBe(false);
   });
 });
 
