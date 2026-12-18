@@ -37,9 +37,9 @@ import { BUNGALOWS, DEFAULT_BUNGALOW_ID, venueLadderById } from '../lib/bungalow
 import { useActiveBungalowId } from '../hooks/useActiveBungalowId';
 import { BungalowFarmPanel } from '../components/bungalow/BungalowFarmPanel';
 import { VenueLadderPanel } from '../components/farm/VenueLadderPanel';
-import { VenuePoolIndex } from '../components/farm/VenuePoolIndex';
+import { CallToArmsIndex, VenuePoolIndex } from '../components/farm/VenuePoolIndex';
 import { IsoIsland } from '../components/farm/IsoIsland';
-import { rowTerms, venuePoolRows } from '../lib/venuePools';
+import { islandPoolRows, rowTerms } from '../lib/venuePools';
 import { planAspect } from '../lib/isoPlan';
 import { EDITORIAL_GRAIN, EDITORIAL_GREEN, EDITORIAL_INK, HEADING_FONT, pad2 } from '../lib/editorial';
 import { SheetRuler } from '../components/dwg/SheetRuler';
@@ -106,11 +106,11 @@ function VenueEarn() {
   const navigate = useNavigate();
   // The pool pointed at, on the site model or in the schedule: each lights it on the other.
   const [active, setActive] = useState<string | null>(null);
-  const pools = venuePoolRows();
-  const chains = new Set(pools.map((r) => r.chain).filter((c) => c !== 'tbd')).size;
-  // The drawing is the island's: a venue pool (Call to Arms) is a row in the list, never a house,
+  // The sheet is the island's: its count, its drawing and its list. A venue pool (Call to Arms) is
+  // none of them: it has a block of its own under the sheet (CallToArmsIndex), and never a house,
   // since a house opens its bungalow (`/<id>`) and a venue pool has none.
-  const islandPools = pools.filter((r) => !venueLadderById(r.id));
+  const islandPools = islandPoolRows();
+  const chains = new Set(islandPools.map((r) => r.chain).filter((c) => c !== 'tbd')).size;
   // The model takes 84% of the sheet, but never more than 66% of the screen's height, so on a
   // short laptop screen the schedule is not pushed far down by the drawing.
   const modelWidth = { '--model-w': `min(84%, calc(66vh * ${planAspect(islandPools).toFixed(3)}))` } as CSSProperties;
@@ -150,7 +150,7 @@ function VenueEarn() {
             </div>
             <p className="relative flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#f5e4b8]/60 md:[grid-area:1/1] md:self-start md:justify-self-start">
               <span aria-hidden="true" className="w-1.5 h-1.5 bg-[#22c55e]" />
-              {pools.length} pools · {chains} chains
+              {islandPools.length} pools · {chains} chains
             </p>
             <div className="relative min-w-0 md:[grid-area:1/1] md:self-end md:justify-self-start md:max-w-[46%] md:pointer-events-none md:[&>p]:pointer-events-auto">
               {/* The word rises from under a mask, as the menu's do; its outline stands a step
@@ -191,6 +191,8 @@ function VenueEarn() {
           <HarvestCard className="px-3 pb-5 md:px-7 lg:px-10 bg-[#05080f]/90" />
           <VenuePoolIndex activeId={active} onActive={setActive} />
         </div>
+        <CallToArmsIndex className="mt-8" />
+
       </div>
     </div>
   );
@@ -201,7 +203,7 @@ const TOWELI_SHEET = { '--s01-accent': BUNGALOWS.find((b) => b.id === DEFAULT_BU
 
 /** The TOWELI sheet's foot: its place in Earn's schedule and its terms, drawn from data, no words. */
 function ToweliTitleBlock() {
-  const rows = venuePoolRows();
+  const rows = islandPoolRows();
   const at = rows.findIndex((r) => r.id === DEFAULT_BUNGALOW_ID);
   const room = BUNGALOWS.find((b) => b.id === DEFAULT_BUNGALOW_ID);
   return (

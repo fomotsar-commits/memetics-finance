@@ -1,10 +1,10 @@
-import type { FocusEvent, PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BUNGALOWS, venueLadderById } from '../../lib/bungalows';
 import { doorArt } from '../../lib/doorArt';
 import { artSrcSet } from '../../lib/artSrcSet';
 import { EDITORIAL_BG, EDITORIAL_GRAIN, EDITORIAL_GREEN, EDITORIAL_INK, HEADING_FONT, pad2 } from '../../lib/editorial';
-import { CHAIN_LABEL, hasLadder, poolWord, rowTerms, venuePoolRows, type VenuePoolRow } from '../../lib/venuePools';
+import { CHAIN_LABEL, hasLadder, islandPoolRows, poolWord, rowTerms, venuePoolRows, type VenuePoolRow } from '../../lib/venuePools';
+import { CallToArmsFrame } from './CallToArmsFrame';
 import { CardArt } from '../ui/CardArt';
 import { FinePrint } from '../ui/FinePrint';
 import { LadderWedge } from '../ui/LadderWedge';
@@ -74,17 +74,12 @@ const ROW_GRID =
 
 const CAPTION = 'font-mono text-[10px] uppercase tracking-[0.16em] text-[#f5e4b8]/65';
 
-function Row({ n, row, current, onActive }: { n: number; row: VenuePoolRow; current: boolean; onActive?: (id: string | null) => void }) {
+/** `n`: the row's number in the island's schedule; a pool of the venue's has none (CallToArmsIndex). */
+function Row({ n, row, current, onActive }: { n: number | null; row: VenuePoolRow; current: boolean; onActive?: (id: string | null) => void }) {
   // A venue pool (VENUE_LADDERS) has no door on the island: its record's picture is its coin's own.
   const room = BUNGALOWS.find((b) => b.id === row.id) ?? venueLadderById(row.id);
   const door = room ? doorArt(room) : null;
   const thumbSet = door ? artSrcSet(door.src) : undefined;
-  const chain = (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span aria-hidden="true" className="w-1.5 h-1.5 flex-shrink-0" style={{ background: CHAIN_DOT[row.chain] ?? EDITORIAL_INK }} />
-      {CHAIN_LABEL[row.chain] ?? row.chain}
-    </span>
-  );
   return (
     <tr
       role="row"
@@ -100,8 +95,10 @@ function Row({ n, row, current, onActive }: { n: number; row: VenuePoolRow; curr
         <span className="absolute -left-3 md:left-0 top-0 bottom-0 w-[3px] origin-bottom scale-y-0 transition-transform duration-300 ease-out group-hover/row:scale-y-100 group-focus-within/row:scale-y-100 group-data-current/row:scale-y-100"
           style={{ background: row.accent ?? EDITORIAL_GREEN }} />
         <span className="absolute left-0 right-0 -bottom-px h-px origin-left scale-x-0 bg-[#22c55e] transition-transform duration-500 ease-out group-hover/row:scale-x-100 group-focus-within/row:scale-x-100 group-data-current/row:scale-x-100" />
-        <span data-n={pad2(n)}
-          className="hidden md:block [grid-area:n] font-mono text-[11px] tracking-[0.12em] tabular-nums text-[#f5e4b8]/45 transition-colors before:content-[attr(data-n)] group-hover/row:text-[#22c55e] group-data-current/row:text-[#22c55e]" />
+        {n !== null && (
+          <span data-n={pad2(n)}
+            className="hidden md:block [grid-area:n] font-mono text-[11px] tracking-[0.12em] tabular-nums text-[#f5e4b8]/45 transition-colors before:content-[attr(data-n)] group-hover/row:text-[#22c55e] group-data-current/row:text-[#22c55e]" />
+        )}
         <span className="[grid-area:pic] relative w-11 h-11 overflow-hidden border border-white/15">
           {door && (
             <img src={door.src} {...(thumbSet ? { srcSet: thumbSet, sizes: '44px' } : {})} alt="" loading="lazy" decoding="async" width={44} height={44}
@@ -112,29 +109,19 @@ function Row({ n, row, current, onActive }: { n: number; row: VenuePoolRow; curr
       </td>
 
       <th role="rowheader" scope="row" className="[grid-area:coin] min-w-0 p-0 text-left font-normal">
+        {/* The coin's ticker, a venue pool's too: its block's heading names the pool. */}
         <span
-          // A pool's name of three words may take two lines between 768px and 1024px, where a
-          // ticker is cut short: "Call to A…" would cut the name.
-          className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[22px] md:text-[26px] lg:text-[30px] transition-[transform,color] duration-300 ease-out group-hover/row:translate-x-1.5 group-hover/row:text-white group-data-current/row:translate-x-1.5 group-data-current/row:text-white${row.venue ? ' md:max-lg:whitespace-normal' : ''}`}
+          className="block truncate font-black leading-[0.95] tracking-[-0.045em] text-[22px] md:text-[26px] lg:text-[30px] transition-[transform,color] duration-300 ease-out group-hover/row:translate-x-1.5 group-hover/row:text-white group-data-current/row:translate-x-1.5 group-data-current/row:text-white"
           style={HEADING_FONT}
         >
-          {poolWord(row)}
+          {row.symbol}
         </span>
-        {/* A pool of the venue is listed by its own name; its coin's ticker goes under it. */}
-        {/* From 768px to 1024px a room's chain stands beside its word; a name this long leaves it no
-            room there, so the chain goes under it, beside the ticker. */}
-        {row.venue && (
-          <>
-            {' '}
-            <span className="mt-1 flex items-center gap-2 min-w-0 font-mono text-[10px] md:text-[11px] tracking-[0.08em] text-[#f5e4b8]/65">
-              <span data-ticker="" className="truncate">{row.symbol}</span>
-              <span className="hidden md:max-lg:inline-flex uppercase tracking-[0.12em] text-[#f5e4b8]/70">{chain}</span>
-            </span>
-          </>
-        )}
       </th>
-      <td role="cell" className={`[grid-area:chain] min-w-0 p-0 max-lg:self-end max-md:pb-[3px] md:max-lg:pb-1 font-mono text-[10px] md:text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70${row.venue ? ' md:max-lg:hidden' : ''}`}>
-        {chain}
+      <td role="cell" className="[grid-area:chain] min-w-0 p-0 max-lg:self-end max-md:pb-[3px] md:max-lg:pb-1 font-mono text-[10px] md:text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span aria-hidden="true" className="w-1.5 h-1.5 flex-shrink-0" style={{ background: CHAIN_DOT[row.chain] ?? EDITORIAL_INK }} />
+          {CHAIN_LABEL[row.chain] ?? row.chain}
+        </span>
       </td>
       {/* Never cut: "0.40×–4.00×" with its ceiling cut off would misstate the ladder. */}
       <td role="cell" className="[grid-area:terms] min-w-0 p-0 max-md:mt-1.5 font-mono text-[10.5px] md:text-[11px] tracking-[0.04em] text-[#f5e4b8]/70">
@@ -168,18 +155,10 @@ export function VenuePoolIndex({ activeId = null, onActive }: {
   activeId?: string | null;
   onActive?: (id: string | null) => void;
 } = {}) {
-  const rows = venuePoolRows();
-  // The island's rooms, then the venue's own pools (Call to Arms) apart, under a heading of their
-  // own: owner, 2026-12-17, "i just dont want to confuse bungalows with call to arms".
-  const island = rows.filter((r) => !r.venue);
-  const venue = rows.filter((r) => r.venue);
-  // A pointer leaving a table, or focus leaving it (not moving between its rows), lets go of the row it marked.
-  const letGo = {
-    onPointerLeave: (e: PointerEvent<HTMLTableElement>) => { if (e.pointerType !== 'touch') onActive?.(null); },
-    onBlur: (e: FocusEvent<HTMLTableElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onActive?.(null);
-    },
-  };
+  // The island's rooms only. A pool of the venue's (Call to Arms) is drawn apart, in a block of its
+  // own under the island's sheet (CallToArmsIndex): owner, 2026-12-17, "i just dont want to confuse
+  // bungalows with call to arms".
+  const rows = islandPoolRows();
 
   return (
     <section
@@ -197,7 +176,15 @@ export function VenuePoolIndex({ activeId = null, onActive }: {
         Earn across Jungle Bay Island
       </h2>
 
-      <table role="table" className="block w-full text-left" {...letGo}>
+      <table
+        role="table"
+        className="block w-full text-left"
+        onPointerLeave={(e) => { if (e.pointerType !== 'touch') onActive?.(null); }}
+        // Focus leaving the table (not moving between its rows) lets go of the row it marked.
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onActive?.(null);
+        }}
+      >
         <thead className="block max-md:hidden border-y border-white/25">
           <tr role="row" className={`py-2 md:pl-3 ${ROW_GRID} ${CAPTION}`}>
             <th role="columnheader" scope="col" className="[grid-area:coin] p-0 font-normal">Pool</th>
@@ -209,27 +196,11 @@ export function VenuePoolIndex({ activeId = null, onActive }: {
           </tr>
         </thead>
         <tbody className="block max-md:border-t max-md:border-white/25">
-          {island.map((b, i) => (
+          {rows.map((b, i) => (
             <Row key={b.id} n={i + 1} row={b} current={activeId === b.id} onActive={onActive} />
           ))}
         </tbody>
       </table>
-
-      {venue.length > 0 && (
-        <>
-          <h3 id="venue-pools-off-island" className="flex items-center gap-2 mt-6 pb-3 font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#f5e4b8]/70">
-            <span aria-hidden="true" className="w-1.5 h-1.5 bg-[#22c55e]" />
-            Off the island
-          </h3>
-          <table role="table" aria-labelledby="venue-pools-off-island" className="block w-full text-left" {...letGo}>
-            <tbody className="block border-t border-white/25">
-              {venue.map((b, i) => (
-                <Row key={b.id} n={island.length + i + 1} row={b} current={activeId === b.id} onActive={onActive} />
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6">
         {/* The venue's OWN surface, named as such. Liquidity is the one earning
@@ -265,5 +236,30 @@ export function VenuePoolIndex({ activeId = null, onActive }: {
         </FinePrint>
       </div>
     </section>
+  );
+}
+
+/**
+ * The venue's own pools (Call to Arms), under the island's sheet on Earn, each in a frame of its
+ * own (CallToArmsFrame): no number from the island's schedule, and no house on its drawing to light.
+ * Nothing at all where the build lists none.
+ */
+export function CallToArmsIndex({ className = '' }: { className?: string }) {
+  const rows = venuePoolRows().filter((r) => r.venue);
+  if (rows.length === 0) return null;
+  return (
+    <div className={`grid gap-6 ${className}`}>
+      {rows.map((row) => (
+        <CallToArmsFrame key={row.id} row={row} className="px-4 pt-5 pb-2 md:px-7 lg:px-10">
+          {(headingId) => (
+            <table role="table" aria-labelledby={headingId} className="block w-full text-left">
+              <tbody className="block border-t border-white/25">
+                <Row n={null} row={row} current={false} />
+              </tbody>
+            </table>
+          )}
+        </CallToArmsFrame>
+      ))}
+    </div>
   );
 }

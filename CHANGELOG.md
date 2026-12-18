@@ -9,7 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-18
 
-- Home and Earn: the pool lists name btrumpet's pool Call to Arms, with btrumpet under the name, and list it on its own under "Off the island". The island's count is its bungalows only.
+- Home and Earn: Call to Arms, btrumpet's pool, has a block of its own in its own colour, under the island's pool list and marked "Not a bungalow". It no longer takes the island's next number. The island's counts are its bungalows only: Earn says 11 pools, each bungalow's page counts out of 11 ("Pool 06 / 11"), and the Call to Arms page carries no island number.
 
 ### 2026-12-17
 

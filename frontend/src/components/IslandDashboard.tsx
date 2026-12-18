@@ -19,6 +19,7 @@ import { offIslandArt } from '../lib/wallet/offIslandCoins';
 import { EDITORIAL_BG, EDITORIAL_EASE, EDITORIAL_GRAIN, EDITORIAL_INK, HEADING_FONT, pad2 } from '../lib/editorial';
 import { useWalletBoard } from '../hooks/useWalletBoard';
 import { noteStakesChanged, useOnStakesChanged } from '../lib/harvest/stakesChanged';
+import { CallToArmsFrame } from './farm/CallToArmsFrame';
 import { HarvestCard } from './farm/HarvestCard';
 import { CardArt } from './ui/CardArt';
 import { FinePrint } from './ui/FinePrint';
@@ -263,8 +264,11 @@ function Terms({ terms }: { terms: string }) {
   );
 }
 
-/** One pool: its number, its word, its chain and terms, and the door into its room. */
-function PoolRow({ n, row, onShow, figKey, current }: { n: number; row: VenuePoolRow; onShow: () => void; figKey: string; current: boolean }) {
+/**
+ * One pool: its number, its word, its chain and terms, and the door into its room. A pool of the
+ * venue's (Call to Arms) has no number: it is not in the island's list (CallToArmsFrame).
+ */
+function PoolRow({ n, row, onShow, figKey, current }: { n: number | null; row: VenuePoolRow; onShow: () => void; figKey: string; current: boolean }) {
   const door = doorOf(row.id);
   // The 44px thumbnail takes the smallest derivative, as the hall's doors do (VenueDoors.tsx):
   // a door's source is up to 2048px wide, and a phone draws twelve of them here.
@@ -292,19 +296,15 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number; row: VenuePoo
               className="w-full h-full object-cover" style={door.objectPosition ? { objectPosition: door.objectPosition } : undefined} />
           )}
         </span>
-        <Index n={n} />
+        {/* No number: its column stays, so the word lines up as the island's rows' do. */}
+        {n !== null ? <Index n={n} /> : <span aria-hidden="true" className="hidden md:block" />}
 
         <span className="min-w-0">
-          {/* A pool's name of three words may take two lines between 768px and 1024px, where a
-              ticker is cut short: "Call to A…" would cut the name. */}
-          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}${row.venue ? ' md:max-lg:whitespace-normal' : ''}`}
+          {/* The coin's ticker, a venue pool's too: its frame's heading names the pool. */}
+          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
             style={HEADING_FONT}>
-            {poolWord(row)}
+            {row.symbol}
           </span>
-          {/* A pool of the venue is listed by its own name; its coin's ticker goes under it. */}
-          {row.venue && (
-            <span data-ticker="" className="block mt-1 truncate font-mono text-[10px] md:text-[11px] tracking-[0.08em] text-[#f5e4b8]/65">{row.symbol}</span>
-          )}
           {/* A phone: the chain and the terms under the word, the terms on a line of their own when they need it. */}
           <span className="md:hidden mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 font-mono text-[10px] tracking-[0.06em] text-[#f5e4b8]/65">
             <span className="uppercase tracking-[0.1em]"><ChainMark chain={row.chain} /></span>
@@ -797,9 +797,9 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
   // A pool share with no room is worded by its coin, the title's first half: a ticker may hold a space ("BIG BRAIN / SOL pool").
   const positionFig = (r: PositionRow, i: number): Fig =>
     ({ key: `p:${r.key}`, roomId: r.roomId, mint: r.mint, chain: r.chain, word: symbolOf(r.roomId) ?? (r.mint ? r.title.split(' / ')[0] : r.title.split(' ')[0]) ?? '', caption: `${r.title} · ${WALLET_CHAIN_LABEL[r.chain]}`, no: `02.${pad2(i + 1)}` });
-  // A pool of the venue is worded by its own name, its ticker in the caption.
+  // A pool of the venue (Call to Arms) has no number of the island's.
   const poolFig = (row: VenuePoolRow, i: number): Fig =>
-    ({ key: `pool:${row.id}`, roomId: row.id, chain: row.chain, word: symbolOf(row.id) ?? poolWord(row), caption: `${row.venue ? row.symbol : row.name} · ${CHAIN_LABEL[row.chain] ?? row.chain}`, no: pad2(i + 1) });
+    ({ key: `pool:${row.id}`, roomId: row.id, chain: row.chain, word: symbolOf(row.id) ?? row.symbol, caption: `${row.name} · ${CHAIN_LABEL[row.chain] ?? row.chain}`, no: row.venue ? '—' : pad2(i + 1) });
   const walletFigs = [...heldRows.map(holdingFig), ...positionRows.map(positionFig)];
   const figs = new Map([...walletFigs, ...pools.map(poolFig)].map((f) => [f.key, f]));
 
@@ -984,19 +984,19 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
               return <PoolRow key={row.id} n={i + 1} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
             })}
           </ol>
-          {venue.length > 0 && (
-            <>
-              <p aria-hidden="true" className="mt-5 pb-2 border-b border-white/25 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
-                Off the island
-              </p>
-              <ol className="min-w-0" aria-label="Off the island">
-                {venue.map((row, i) => {
-                  const f = poolFig(row, island.length + i);
-                  return <PoolRow key={row.id} n={island.length + i + 1} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
-                })}
-              </ol>
-            </>
-          )}
+          {/* The venue's own pools, each in a frame of its own: never the island's next number. */}
+          {venue.map((row, i) => {
+            const f = poolFig(row, island.length + i);
+            return (
+              <CallToArmsFrame key={row.id} row={row} heading="p" className="mt-6 -mx-3 px-3 pt-4 md:-mx-4 md:px-4">
+                {(headingId) => (
+                  <ol className="min-w-0 border-t border-white/25" aria-labelledby={headingId}>
+                    <PoolRow n={null} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />
+                  </ol>
+                )}
+              </CallToArmsFrame>
+            );
+          })}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6">
             {/* The venue's OWN earning surface: its pools belong to the factory this venue deployed. */}
             <Link to="/liquidity"

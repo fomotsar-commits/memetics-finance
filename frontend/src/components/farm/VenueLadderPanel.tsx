@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { bungalowExplorerUrl, bungalowTradeRoute, type VenueLadder } from '../../lib/bungalows';
 import { isSolanaSwapLive } from '../../lib/solana';
 import { usePageTitle } from '../../hooks/usePageTitle';
-import { EDITORIAL_GREEN, pad2 } from '../../lib/editorial';
+import { EDITORIAL_GREEN } from '../../lib/editorial';
 import { rowTerms, venuePoolRows } from '../../lib/venuePools';
 import { ArtImg } from '../ArtImg';
 import { CopyButton } from '../ui/CopyButton';
@@ -30,9 +30,9 @@ const SolanaLadderPoolLive = lazy(() =>
  */
 export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
   usePageTitle(`${pool.title}: stake ${pool.symbol}`, `Stake ${pool.symbol} on Solana. The lock ladder is live.`);
-  const rows = venuePoolRows();
-  const rowAt = rows.findIndex((r) => r.id === pool.id);
-  const poolOf = rowAt < 0 ? null : `${pad2(rowAt + 1)} / ${pad2(rows.length)}`;
+  // Its terms, from Earn's rows. No "Pool 12 / 12" as a room's sheet has: that number is the
+  // island's schedule, and this pool is not in it (owner, 2026-12-18).
+  const row = venuePoolRows().find((r) => r.id === pool.id);
   const word = `${pool.title}.`;
   // The rooms' pages fill their word with the rewards still to be paid (BungalowFarmPanel); so does this one.
   const rewards = useRewardLevel(pool.id);
@@ -52,7 +52,7 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
           <SheetRuler />
           {/* No doorway (Fig. 02) and no house: a bungalow's marks; this page draws a chicken pen (LadderHouse, IsoPen). */}
           <div className="mb-8 s01-hero dwg-grain">
-            <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t={poolOf ? `Sheet S-01 · Pool ${poolOf}` : 'Sheet S-01'} /></p>
+            <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t="Sheet S-01" /></p>
             <h1 className="dwg-word s01-word" data-break style={{ '--sym': pool.title.length } as CSSProperties}>
               <FillWord text={word} level={rewards?.left ?? null} />
             </h1>
@@ -109,8 +109,7 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
             <div><div className="dwg-tcap" data-cap="Sheet" /><div className="dwg-sheetno" data-no="S-01" /></div>
             <div><div className="dwg-tcap" data-cap="Coin" /><div className="dwg-tval" data-ink="room" data-val={pool.symbol} /></div>
             <div><div className="dwg-tcap" data-cap="Chain" /><div className="dwg-tval" data-val="Solana" /></div>
-            {poolOf && <div><div className="dwg-tcap" data-cap="Pool" /><div className="dwg-tval" data-val={poolOf} /></div>}
-            {rowAt >= 0 && <div><div className="dwg-tcap" data-cap="Terms" /><div className="dwg-tval" data-val={rowTerms(rows[rowAt]!.terms)} /></div>}
+            {row && <div><div className="dwg-tcap" data-cap="Terms" /><div className="dwg-tval" data-val={rowTerms(row.terms)} /></div>}
           </div>
         </div>
       </div>
