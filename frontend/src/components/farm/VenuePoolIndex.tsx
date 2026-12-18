@@ -109,7 +109,6 @@ function Row({ n, row, current, onActive }: { n: number | null; row: VenuePoolRo
       </td>
 
       <th role="rowheader" scope="row" className="[grid-area:coin] min-w-0 p-0 text-left font-normal">
-        {/* The coin's ticker, a venue pool's too: its block's heading names the pool. */}
         <span
           className="block truncate font-black leading-[0.95] tracking-[-0.045em] text-[22px] md:text-[26px] lg:text-[30px] transition-[transform,color] duration-300 ease-out group-hover/row:translate-x-1.5 group-hover/row:text-white group-data-current/row:translate-x-1.5 group-data-current/row:text-white"
           style={HEADING_FONT}

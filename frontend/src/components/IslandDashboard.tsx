@@ -300,7 +300,6 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number | null; row: V
         {n !== null ? <Index n={n} /> : <span aria-hidden="true" className="hidden md:block" />}
 
         <span className="min-w-0">
-          {/* The coin's ticker, a venue pool's too: its frame's heading names the pool. */}
           <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
             style={HEADING_FONT}>
             {row.symbol}
