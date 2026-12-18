@@ -11,6 +11,7 @@ The site's Changelog tab shows both files.
 
 - Home and Earn, on an iPad mini held upright (768px) and up to 820px wide: every pool row shows its whole coin, where BRAINLET was cut to "BRAINL…". On Earn the chain stands under the coin there, instead of running under the terms.
 - Home, from 1024px to 1200px wide (an iPad Pro held upright, an iPad on its side): the pool list beside the big picture shows each coin whole, with its chain and terms under it. At 1024px every coin read as one letter.
+- Home and Earn: Call to Arms, btrumpet's pool, has a block of its own in its own colour, under the island's pool list and marked "Not a bungalow". It no longer takes the island's next number. The island's counts are its bungalows only: Earn says 11 pools, each bungalow's page counts out of 11 ("Pool 06 / 11"), and the Call to Arms page says "Not a bungalow" where a bungalow's page has its number.
 
 ### 2026-12-17
 

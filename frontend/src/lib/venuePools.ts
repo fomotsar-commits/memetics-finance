@@ -22,6 +22,26 @@ export interface VenuePoolRow {
   chain: string;
   accent?: string;
   terms: string;
+  /** A pool of the venue (VENUE_LADDERS), not an island room: never in the island's list or count. */
+  venue?: true;
+}
+
+/**
+ * The pool's name, which its way in says ("Open BAYLA", "Open Call to Arms"). A room's is its
+ * coin's ticker; a pool of the venue's is its own name (owner, 2026-12-18: "its call to arms").
+ */
+export function poolWord(row: VenuePoolRow): string {
+  return row.venue ? row.name : row.symbol;
+}
+
+/**
+ * The island's pools alone: every list that numbers or counts the island's pools ("11 pools",
+ * "Pool 06 / 11"). A pool of the venue's is drawn in a block of its own (CallToArmsBlock), never
+ * as the island's next number (owner, 2026-12-18: "we need a distinct distinction between
+ * bungalows and call to arms").
+ */
+export function islandPoolRows(): VenuePoolRow[] {
+  return venuePoolRows().filter((r) => !r.venue);
 }
 
 /**
@@ -69,9 +89,9 @@ export function venuePoolRows(): VenuePoolRow[] {
   }
 
   // The venue's own pools (owner, 2026-12-17: Call to Arms), after every resident's: a row each,
-  // in the coin's ticker, never in the island's canon.
+  // under its own name, never in the island's canon (the lists set them apart: `venue`).
   for (const v of VENUE_LADDERS) {
-    rows.push({ id: v.id, symbol: v.symbol, name: v.title, chain: v.chain, accent: v.accent, terms: poolShape(v) });
+    rows.push({ id: v.id, symbol: v.symbol, name: v.title, chain: v.chain, accent: v.accent, terms: poolShape(v), venue: true });
   }
   return rows;
 }
