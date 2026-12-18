@@ -124,7 +124,7 @@ describe('Call to Arms: btrumpet stakes like BAYLA, on a page of its own', () =>
 
     const page = await at('/earn/call-to-arms', MAINNET);
     await screen.findByTestId('ladder-card');
-    expect(page.container.querySelector('.s01-kicker .dwg-t')?.getAttribute('data-t')).toBe('Sheet S-01');
+    expect(page.container.querySelector('.s01-kicker .dwg-t')?.getAttribute('data-t')).toBe('Sheet S-01 · Not a bungalow');
     expect(page.container.querySelector('[data-cap="Pool"]')).toBeNull();
   }, 30_000);
 
