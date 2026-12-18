@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-18
+
+- Home and Earn, on an iPad mini held upright (768px) and up to 820px wide: every pool row shows its whole coin, where BRAINLET was cut to "BRAINL…". On Earn the chain stands under the coin there, instead of running under the terms.
+
 ### 2026-12-17
 
 - Marketplace, cart and sweep: two or more OpenSea listings now buy in one transaction with one confirmation, on any wallet. Before, most wallets were asked once per item. A listing that sells to someone else first is skipped and its ETH stays in your wallet.

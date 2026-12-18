@@ -65,10 +65,15 @@ const CHAIN_DOT: Record<string, string> = { solana: '#4CAF50', ethereum: '#8b5cf
  * is its own grid. A phone: the picture, the coin with its chain beside it and its terms under,
  * and the way in. From 768px a number leads and the terms take a column; from 1024px the chain
  * takes one too.
+ *
+ * Under 820px the chain goes under the coin. An iPad mini held upright is 768px: beside each other,
+ * BRAINLET and its chain need about 210px where 150 is left, so the word was cut ("BRAINL…") and
+ * the chain ran under the terms (TOWELI's too). Under each other they need 137 of 166.
  */
 const ROW_GRID =
   "grid items-center gap-x-3 md:gap-x-4 grid-cols-[2.75rem_auto_minmax(0,1fr)_2.75rem] [grid-template-areas:'pic_coin_chain_open'_'pic_terms_terms_open'] "
   + "md:grid-cols-[1.75rem_2.75rem_auto_minmax(0,1fr)_13.5rem_10.25rem] md:[grid-template-areas:'n_pic_coin_chain_terms_open'] "
+  + "md:max-[820px]:grid-cols-[1.75rem_2.75rem_minmax(0,1fr)_13.5rem_10.25rem] md:max-[820px]:[grid-template-areas:'n_pic_coin_terms_open'_'n_pic_chain_terms_open'] "
   + "lg:grid-cols-[1.75rem_2.75rem_minmax(0,1fr)_7rem_13.5rem_10.25rem]";
 
 const CAPTION = 'font-mono text-[10px] uppercase tracking-[0.16em] text-[#f5e4b8]/65';
@@ -104,7 +109,8 @@ function Row({ n, row, current, onActive }: { n: number; row: VenuePoolRow; curr
         </span>
       </td>
 
-      <th role="rowheader" scope="row" className="[grid-area:coin] min-w-0 p-0 text-left font-normal">
+      {/* Under 820px the coin sits on its chain, and the pair stands centred in the row. */}
+      <th role="rowheader" scope="row" className="[grid-area:coin] min-w-0 p-0 md:max-[820px]:self-end text-left font-normal">
         <span
           className="block truncate font-black leading-[0.95] tracking-[-0.045em] text-[22px] md:text-[26px] lg:text-[30px] transition-[transform,color] duration-300 ease-out group-hover/row:translate-x-1.5 group-hover/row:text-white group-data-current/row:translate-x-1.5 group-data-current/row:text-white"
           style={HEADING_FONT}
@@ -112,7 +118,7 @@ function Row({ n, row, current, onActive }: { n: number; row: VenuePoolRow; curr
           {row.symbol}
         </span>
       </th>
-      <td role="cell" className="[grid-area:chain] min-w-0 p-0 max-lg:self-end max-md:pb-[3px] md:max-lg:pb-1 font-mono text-[10px] md:text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
+      <td role="cell" className="[grid-area:chain] min-w-0 p-0 max-lg:self-end max-md:pb-[3px] min-[820px]:max-lg:pb-1 md:max-[820px]:flex md:max-[820px]:self-start font-mono text-[10px] md:text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span aria-hidden="true" className="w-1.5 h-1.5 flex-shrink-0" style={{ background: CHAIN_DOT[row.chain] ?? EDITORIAL_INK }} />
           {CHAIN_LABEL[row.chain] ?? row.chain}

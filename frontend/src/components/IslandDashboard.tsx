@@ -295,7 +295,10 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number; row: VenuePoo
         <Index n={n} />
 
         <span className="min-w-0">
-          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
+          {/* From 768px to 1024px the word may run 8px into the gap before the chain's column (8px
+              stay clear, as the word moves 6px when the row is pointed at): at 768px, an iPad mini
+              held upright, BRAINLET needs 148px and its column is 146. */}
+          <span className={`block truncate md:max-lg:-mr-2 font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
             style={HEADING_FONT}>
             {row.symbol}
           </span>
