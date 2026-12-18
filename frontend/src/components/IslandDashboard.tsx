@@ -284,7 +284,11 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number | null; row: V
         onFocus={onShow}
         data-fig-key={figKey}
         data-current={current ? '' : undefined}
-        className="group/row relative grid items-center gap-x-3 md:gap-x-4 lg:gap-x-5 grid-cols-[2.75rem_minmax(0,1fr)_2.5rem] md:grid-cols-[2.75rem_1.5rem_minmax(0,1fr)_6.5rem_13rem_2.75rem] lg:grid-cols-[2rem_minmax(0,1fr)_6.5rem_13.5rem_2.75rem] min-h-[64px] py-2.5 pl-0 md:pl-3 border-b border-white/[0.10] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22c55e]"
+        // From 1024px the list shares the width with the big frame, and until the page column has
+        // its full 1200px the word's column was too narrow for any word: at 1024px, an iPad Pro held
+        // upright, it was 30px and every word read as one letter ("B."). There the chain and terms
+        // go under the word, as on a phone, and the word has the row.
+        className="group/row relative grid items-center gap-x-3 md:gap-x-4 lg:gap-x-5 grid-cols-[2.75rem_minmax(0,1fr)_2.5rem] md:grid-cols-[2.75rem_1.5rem_minmax(0,1fr)_6.5rem_13rem_2.75rem] lg:grid-cols-[2rem_minmax(0,1fr)_6.5rem_13.5rem_2.75rem] lg:max-[1200px]:grid-cols-[2rem_minmax(0,1fr)_2.75rem] min-h-[64px] py-2.5 pl-0 md:pl-3 border-b border-white/[0.10] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22c55e]"
         style={{ color: EDITORIAL_INK }}
       >
         <RowRules accent={row.accent} edge="-left-3 md:left-0" />
@@ -300,21 +304,24 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number | null; row: V
         {n !== null ? <Index n={n} /> : <span aria-hidden="true" className="hidden md:block" />}
 
         <span className="min-w-0">
-          <span className={`block truncate font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
+          {/* From 768px to 1024px the word may run 8px into the gap before the chain's column (8px
+              stay clear, as the word moves 6px when the row is pointed at): at 768px, an iPad mini
+              held upright, BRAINLET needs 148px and its column is 146. */}
+          <span className={`block truncate md:max-lg:-mr-2 font-black leading-[0.95] tracking-[-0.045em] text-[24px] md:text-[28px] lg:text-[34px] ${WORD_LIT}`}
             style={HEADING_FONT}>
             {row.symbol}
           </span>
-          {/* A phone: the chain and the terms under the word, the terms on a line of their own when they need it. */}
-          <span className="md:hidden mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 font-mono text-[10px] tracking-[0.06em] text-[#f5e4b8]/65">
+          {/* A phone, and from 1024px to 1200px: the chain and the terms under the word, the terms on a line of their own when they need it. */}
+          <span className="md:hidden lg:max-[1200px]:flex mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 font-mono text-[10px] lg:text-[11px] tracking-[0.06em] text-[#f5e4b8]/65">
             <span className="uppercase tracking-[0.1em]"><ChainMark chain={row.chain} /></span>
             <Terms terms={row.terms} />
           </span>
         </span>
 
-        <span className="hidden md:block font-mono text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
+        <span className="hidden md:block lg:max-[1200px]:hidden font-mono text-[11px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
           <ChainMark chain={row.chain} />
         </span>
-        <span className="hidden md:flex font-mono text-[11px] tracking-[0.04em] text-[#f5e4b8]/70">
+        <span className="hidden md:flex lg:max-[1200px]:hidden font-mono text-[11px] tracking-[0.04em] text-[#f5e4b8]/70">
           <Terms terms={row.terms} />
         </span>
 
