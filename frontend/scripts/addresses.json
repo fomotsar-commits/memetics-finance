@@ -647,8 +647,8 @@
       "id": "ladder-pool-bigbrain",
       "address": "Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z",
       "role": "The BIG BRAIN ladder pool, shown on the site as Call to Arms beside btrumpet's (owner, 2026-12-18: \"lets build out a call to arms for bigbrain as well with the whole bayla staking ladder and everything\"), not an island bungalow — PDA seeds ['pool', BIG BRAIN mint J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump, nonce 0] off bayla-ladder-program, the same program as bayla-ladder-pool. Classic SPL token (like BOBO, SOY, BRAINLET, RIZZ), 6 decimals, mint and freeze authority none (read 2026-12-18 at finalized slot 482,894,230). Terms as the rooms': min stake 100, deposit cap = the whole supply floored (999,642,149 BIG BRAIN), 10,000,000 per wallet.",
-      "custody": "program-derived, no key. PENDING: to be created by the deployer Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6 (bayla-ladder-deployer) in one transaction, initialize_pool then propose_authority(squads-vault GRMtSxgseKdesExU1BQ22abEspTXV55UPcLaHCd18osd) (pack ladder-bigbrain-2026-12). The vault takes it over with a proposal made only after the ladder's 90-day upgrade has executed (that pack's check refuses any other open ladder proposal). Until the take-over executes, solanaFields lists this row under notAsserted.",
-      "status": "PENDING: absent on chain at finalized slot 482,894,230 (2026-12-18). Replace with the chain's facts once the pool exists.",
+      "custody": "program-derived, no key. Its `authority` FIELD is the deployer Fu7mNAv67sRbKynEp7gpPLaaEGHcE2R5Sq89AMTEtTb6 (bayla-ladder-deployer) and `pendingAuthority` is squads-vault GRMtSxgseKdesExU1BQ22abEspTXV55UPcLaHCd18osd: the two-step handover is STARTED, not finished. Read at finalized slot 483,057,547 (2026-12-18). The deployer created it and proposed the vault in one transaction, 4DbUGRQEnFuSuJBDb4w3hNtA6fiPeZWJ7UcjuYMqJdfqMboaHSDZARqcZcAmAXLcQxDuppdk1sbvQfkbZMhGu6x (slot 483,057,292, 2026-12-18T15:41:14Z: initialize_pool, then propose_authority; pack ladder-bigbrain-2026-12). The vault accepts it with a proposal made only after the ladder's 90-day upgrade has executed (that pack's check refuses any other open ladder proposal). Until it executes, solanaFields lists this row under notAsserted (only the vault may be named as a holder); then it moves to solanaFields.accounts with authority = squads-vault and pendingAuthority unset.",
+      "status": "LIVE since 2026-12-18T15:41:14Z (slot 483,057,292): 508 bytes, owner bayla-ladder-program, 1,637,700 lamports of rent; nonce 0, classic SPL token program, 6 decimals, min stake 100, cap 999,642,149 BIG BRAIN, 10,000,000 per wallet, 0 staked, no reward rate, not degraded (read at finalized slot 483,057,547). No rewards until the owner decides how they start: until the vault's take-over executes only the deployer, as the pool's authority, can fund it.",
       "expect": {
         "type": "program-owned"
       }
@@ -658,7 +658,7 @@
       "address": "Bxri4fUSFBEHTx3XN3HXq5SVT6vQKSwxbPPnuBuThYss",
       "role": "Stake vault for ladder-pool-bigbrain — PDA seeds ['svault', pool]. Classic SPL token account holding every BIG BRAIN staker's PRINCIPAL. Its token-account `owner` field is the pool PDA, so only the program can move it.",
       "custody": "program-derived, authority is the pool PDA — no key exists. No instruction lets the pool authority withdraw principal.",
-      "status": "PENDING: created with the pool; absent on chain at finalized slot 482,894,230 (2026-12-18).",
+      "status": "LIVE since 2026-12-18T15:41:14Z, created with the pool (transaction 4DbUGRQEnFuSuJBDb4w3hNtA6fiPeZWJ7UcjuYMqJdfqMboaHSDZARqcZcAmAXLcQxDuppdk1sbvQfkbZMhGu6x): a classic SPL token account of 165 bytes, mint BIG BRAIN J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump, token owner the pool Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z, 754,475 lamports of rent, 0 BIG BRAIN (read at finalized slot 483,057,547).",
       "expect": {
         "type": "token-account"
       }
@@ -668,7 +668,7 @@
       "address": "CQ34rm4HwZuHiR63jHGqyrAR5UhED3qtWKAR8nA4Pztz",
       "role": "Reward vault for ladder-pool-bigbrain — PDA seeds ['rvault', pool]. Classic SPL token account holding the BIG BRAIN emission budget. REWARDS ARE ONE-WAY: no instruction returns BIG BRAIN from here to the authority, so anything funded in is spent.",
       "custody": "program-derived, authority is the pool PDA — no key exists, and no recovery path exists either.",
-      "status": "PENDING: created with the pool; absent on chain at finalized slot 482,894,230 (2026-12-18). No rewards until the owner decides how they start.",
+      "status": "LIVE since 2026-12-18T15:41:14Z, created with the pool (transaction 4DbUGRQEnFuSuJBDb4w3hNtA6fiPeZWJ7UcjuYMqJdfqMboaHSDZARqcZcAmAXLcQxDuppdk1sbvQfkbZMhGu6x): a classic SPL token account of 165 bytes, mint BIG BRAIN J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump, token owner the pool Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z, 754,475 lamports of rent, 0 BIG BRAIN (read at finalized slot 483,057,547). No rewards until the owner decides how they start. A balance here is a SPEND, not a deposit.",
       "expect": {
         "type": "token-account"
       }
@@ -3222,7 +3222,7 @@
     "notAsserted": {
       "tegridy-launch-global": "The closed 2026-08 tegridy-launch's global account. Its program's data account is gone (tegridy-launch-programdata is expected absent), so no code can act on it and no field of it can move money.",
       "ladder-pool-btrumpet": "For the 48 hours of the vault's lock only (owner, 2026-12-17: the page goes live once the pool exists): the deployer bayla-ladder-deployer created the pool on 2026-12-17 and holds it, with squads-vault named as pending authority, until the vault's take-over, proposal #43 (pack ladder-btrumpet-2026-12), executes: from 2026-12-19T15:28:36Z. Only the vault may be named as a holder here, so the row is not asserted in that window. The pool's authority cannot move staked or reward tokens. Once #T executes, move this row back to accounts with authority squads-vault and pendingAuthority system-program.",
-      "ladder-pool-bigbrain": "Until the vault takes it over (owner, 2026-12-18: a Call to Arms for BIG BRAIN as well): the deployer bayla-ladder-deployer creates the pool and holds it, with squads-vault named as pending authority, until the vault's take-over (pack ladder-bigbrain-2026-12, proposed only after the ladder's 90-day upgrade has executed) executes. Only the vault may be named as a holder here; then this row moves to solanaFields.accounts with authority = squads-vault and pendingAuthority unset."
+      "ladder-pool-bigbrain": "Until the vault takes it over (owner, 2026-12-18: a Call to Arms for BIG BRAIN as well): the deployer bayla-ladder-deployer created the pool on 2026-12-18 (transaction 4DbUGRQEnFuSuJBDb4w3hNtA6fiPeZWJ7UcjuYMqJdfqMboaHSDZARqcZcAmAXLcQxDuppdk1sbvQfkbZMhGu6x) and holds it, with squads-vault named as pending authority, until the vault's take-over (pack ladder-bigbrain-2026-12, proposed only after the ladder's 90-day upgrade has executed) executes. Only the vault may be named as a holder here; then this row moves to solanaFields.accounts with authority = squads-vault and pendingAuthority unset."
     }
   },
   "cardano": [
