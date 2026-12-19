@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactEventHandler, ReactNode } from 'react';
 
 /**
  * The open/closed arrow of a drop-down: it points right while closed and down while open.
@@ -35,15 +35,18 @@ export function FinePrint({
   children,
   className = '',
   testId,
+  onToggle,
 }: {
   /** What the reader gets by opening it, in a word or three. */
   summary?: ReactNode;
   children: ReactNode;
   className?: string;
   testId?: string;
+  /** Told when it opens or closes: what opens beside a phone's bottom bar opens under it. */
+  onToggle?: ReactEventHandler<HTMLDetailsElement>;
 }) {
   return (
-    <details className={`group fine-print ${className}`} data-testid={testId}>
+    <details className={`group fine-print ${className}`} data-testid={testId} onToggle={onToggle}>
       <summary className="inline-flex min-h-[44px] cursor-pointer select-none list-none items-center gap-1.5 text-[12px] font-medium text-white/70 transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
         <DisclosureArrow />
         <span>{summary}</span>

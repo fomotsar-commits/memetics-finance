@@ -140,6 +140,36 @@ async function press() {
   });
 }
 
+/**
+ * The browser's Web Locks, shared by every page of the test as by every tab of a browser. `leave`
+ * is a tab closing or reloading: its locks go, though its requests were never answered.
+ */
+function browserLocks() {
+  type Cb = (lock: { name: string } | null) => unknown;
+  // No queue: a lock is asked for once per invoice, and only held or checked.
+  const held = new Map<string, object>();
+  const api = {
+    /** Runs when a page asks whether a lock is free, before the answer. */
+    beforeCheck: undefined as (() => void) | undefined,
+    leave: () => held.clear(),
+    remove: () => void Reflect.deleteProperty(navigator, 'locks'),
+  };
+  const request = (name: string, a: { ifAvailable?: boolean } | Cb, b?: Cb) => {
+    const opts = typeof a === 'function' ? {} : a;
+    const cb = typeof a === 'function' ? a : (b as Cb);
+    if (opts.ifAvailable) api.beforeCheck?.();
+    if (opts.ifAvailable && held.has(name)) return Promise.resolve(cb(null));
+    const mine = {};
+    held.set(name, mine);
+    return Promise.resolve(cb({ name })).finally(() => {
+      if (held.get(name) === mine) held.delete(name);
+    });
+  };
+  const query = () => Promise.resolve({ held: [...held.keys()].map((name) => ({ name })), pending: [] });
+  Object.defineProperty(navigator, 'locks', { value: { request, query }, configurable: true });
+  return api;
+}
+
 /** Sent, then the page is left (or reloaded: the same loss of component state). */
 async function payAndLeave(link: PaymentLinkState = verified()) {
   const first = draw(link);
@@ -438,6 +468,198 @@ describe('a wallet that never answered the page', () => {
     await askAndLeave();
     await freshPage(verified({ expiresAt: NOW - 1 }));
     expect(await held()).toBeInTheDocument();
+  });
+
+  describe('beside another tab that is still waiting on the wallet', () => {
+    let locks: ReturnType<typeof browserLocks>;
+    const waitingElsewhere = () => screen.findByText(/the tab where you pressed pay is still waiting for your wallet/i);
+    beforeEach(() => {
+      locks = browserLocks();
+    });
+    afterEach(() => locks.remove());
+
+    it('does not let this tab say the wallet was checked, so a second request is never asked', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await act(async () => {
+        await held();
+        fireEvent.click(release()!);
+      });
+      expect(await waitingElsewhere()).toBeInTheDocument();
+      expect(payButton()).toBeNull();
+      expect(release()).not.toBeNull();
+      expect(localStorage.length).toBe(1);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets this tab say it checked once the other tab is closed or reloaded', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await clickRelease();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted while this tab was asking the browser', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      locks.beforeCheck = () => localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+    });
+
+    it('lets this same tab say it checked once its own wallet has answered with an error', async () => {
+      h.send.mockRejectedValueOnce(await walletError(REQUEST_EXPIRED));
+      await freshPage();
+      await press();
+      await unclear();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet says no, and drops the line', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.reject(await walletError(REFUSED)));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet hands back the hash, and offers no pay again', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.resolve(HASH));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted just before this tab was told', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await held();
+      // Noted by the other tab, and this page not yet told: the button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the payment the other tab noted when this tab, never told of it, is pressed', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      // Every read the page makes on opening has landed: nothing but the press redraws it now.
+      await act(() => new Promise((settled) => setTimeout(settled, 200)));
+      // The other tab's wallet said yes, and no storage event reaches this page: it was in the
+      // browser's page cache, or the event was lost. Its button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      localStorage.removeItem(`${sentPaymentKey(invoice())}:asked`);
+      await act(() => new Promise((seen) => setTimeout(seen, 200)));
+      expect(screen.queryByText(/have not seen the answer/i)).not.toBeNull();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/have not seen the answer/i)).toBeNull();
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the tab that waits, and says the way out when the wallet shows no request', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      const said = (await waitingElsewhere()).closest('[data-still-waiting]');
+      expect(said).toHaveTextContent(/approve or refuse the request in your wallet and this page updates by itself/i);
+      // The way out, one press away under what the buyer would say: that tab's wallet may never answer.
+      expect(said?.querySelector('summary')).toHaveTextContent(/^my wallet shows no request$/i);
+      expect(said?.querySelector('details')).toHaveTextContent(
+        /if your wallet shows no payment either, close the tab where you pressed pay, then press the button above again/i,
+      );
+      expect(said?.textContent).not.toMatch(/another tab of this page/i);
+      expect(said?.textContent).not.toContain(String.fromCharCode(0x2014)); // law 1: no em dash
+    });
+
+    it('drops the line once the other tab is closed, though its wallet never answered', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      locks.leave();
+      await waitFor(() => expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull(), { timeout: 4000 });
+      // Nothing was answered, so the page still holds Pay until the buyer says they checked.
+      expect(release()).not.toBeNull();
+      expect(payButton()).toBeNull();
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('brings the line onto the screen at every refused press: a phone\'s bottom bar can cover it', async () => {
+      const brought: Element[] = [];
+      // jsdom has no scrollIntoView. The page's own helper (lib/bringIntoView.ts) calls it.
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element) {
+          brought.push(this);
+        },
+      });
+      try {
+        heldAnswer();
+        await askAndLeave();
+        await freshPage();
+        await clickRelease();
+        const line = await waitingElsewhere();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The buyer scrolled away and pressed again: brought back, though nothing new was drawn.
+        brought.length = 0;
+        await clickRelease();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The way out opens downwards, under that same bar: opening it brings it onto the screen too.
+        const wayOut = line.closest('[data-still-waiting]')!.querySelector('details')!;
+        brought.length = 0;
+        wayOut.open = true;
+        fireEvent(wayOut, new Event('toggle'));
+        expect(brought).toContain(wayOut);
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+    });
+
+    it('keeps the line for as long as the other tab waits', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(() => new Promise((seen) => setTimeout(seen, 2300)));
+      expect(screen.getByText(/still waiting for your wallet/i)).toBeInTheDocument();
+      expect(payButton()).toBeNull();
+    });
   });
 });
 

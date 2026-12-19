@@ -7,13 +7,23 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
-### 2026-12-17
+### 2026-12-18
 
 - Orders on Solana: each kind of order is drawn as the machine it is. A limit order is a float over the market, as far above or below it as your price, with your other open orders on the pair in grey. A DCA is a tap of drops, one per buy, that fall into a glass as they are bought. A VWAP order is a wheel with a paddle for each slice, which turns as slices fill.
 - Buy all bungalows: each coin has a glass that fills as it is bought, its height its share of the money, and a coin left out of the split is set aside.
 - Swap on Solana: type the trade in words, such as “buy 0.2 sol of bayla” or “sell all soy”, and the form fills in. It never sends: your wallet still asks. A line it cannot read is said, and changes nothing.
 - Price chart on Solana: the price is drawn as water, with the period's high and low as tide marks. With a wallet connected, your own trades in that pool in the last day stand in it as posts, a green head where you bought and an orange one where you sold. Your address is not sent anywhere to find them.
 - Price chart on Solana: the chart is now always the price of the coin it is named for. For a coin whose biggest pool lists it second, it could show the other coin's price.
+- Call to Arms: BIG BRAIN gets a lock ladder too, on its own page (/earn/big-brain), with BAYLA's terms: lock 7 days to 4 years, a longer lock takes a bigger share of the rewards (0.40× to 4.00×), from 100 up to 10,000,000 a wallet. On Home and Earn the Call to Arms block lists both coins, btrumpet and BIG BRAIN, each opening its own page.
+- Home and Earn, on an iPad mini held upright (768px) and up to 820px wide: every pool row shows its whole coin, where BRAINLET was cut to "BRAINL…". On Earn the chain stands under the coin there, instead of running under the terms.
+- Home, from 1024px to 1200px wide (an iPad Pro held upright, an iPad on its side): the pool list beside the big picture shows each coin whole, with its chain and terms under it. At 1024px every coin read as one letter.
+- Home and Earn: Call to Arms, btrumpet's pool, has a block of its own in its own colour, under the island's pool list and marked "Not a bungalow". It no longer takes the island's next number. The island's counts are its bungalows only: Earn says 11 pools, each bungalow's page counts out of 11 ("Pool 06 / 11"), and the Call to Arms page says "Not a bungalow" where a bungalow's page has its number.
+
+### 2026-12-17
+
+- Checkout: while one tab of the page is still waiting for your wallet to answer, a second tab no longer lets you say you checked your wallet, so the two tabs cannot ask your wallet for the same payment twice.
+- Marketplace, cart and sweep: two or more OpenSea listings now buy in one transaction with one confirmation, on any wallet. Before, most wallets were asked once per item. A listing that sells to someone else first is skipped and its ETH stays in your wallet.
+- Marketplace: bids work again. Collection, trait and single-NFT bids had failed since OpenSea changed its bid format in April 2024. Nothing costs gas until a bid is fully built and checked, one WETH approval covers all your open bids, sellers see the bid's real fee (OpenSea's 1%), and the venue takes no fee on bids for now.
 - Swap on Solana, on its page and the quick card: the trade is drawn as water. Hold the tap to pour your coin in, or type the amount as before. The height is how far the trade moves our pool's price, what Jupiter takes runs over into the sea, and the scratch is where the swap cancels itself. It stays dashed until the chain confirms it. The review before you sign is the same.
 - Staking pages: the big word fills to the share of rewards still to be paid, and a line says how much is left and until when.
 - Pools on Solana: a pool's name fills as it grows toward $4,000, about the size Jupiter looks for.
@@ -23,6 +33,7 @@ The site's Changelog tab shows both files.
 - Range pools: a range is drawn as a pair of gates, open while the price is between them and shut when it is not, for a range you are picking and for a position you hold. Behind them is where that pool's price has been.
 - Range pools: a position out of range now says the right side. For most pairs, BAYLA / SOL among them, it said the price was below the range when it was above, and above when it was below. The position itself was never affected.
 - Pools: a figure that was not read is marked with hatching beside its words, and a pool with no dollar price for one of its coins says so in the list.
+- Earn: btrumpet (5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump) can be locked on its own page, Call to Arms, with the same lock ladder as BAYLA: 7 days to 4 years, 0.40x to 4.00x. Its reward vault holds 10,000,000 btrumpet, paid out over 4 years (about 6,849 a day) to whoever locks, by weighted share; the venue takes nothing from it. Its page draws a chicken pen with the coin on the grass, not a bungalow: btrumpet is not an island resident.
 - Checkout: if the page is reloaded while your wallet is still asking you to pay, or your wallet errors without saying whether it sent, Pay now waits until you say you checked your wallet. A second tab waits the same way.
 - Checkout: an invoice that expires while its page is open stops offering Pay at that moment, and the time left counts down instead of standing still.
 - Checkout: an invoice dated ahead of your device's clock waits until the clocks agree before it offers Pay, so a payment is never read as older than its invoice.
