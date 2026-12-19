@@ -93,6 +93,9 @@ describe("vercel.json CSP: Privy's key export on /x-wallet", () => {
       expect(cspAllows('connect-src', `https://${host}/api/v1/apps/app`), `connect-src blocks ${host}`).toBe(true);
       expect(cspAllows('frame-src', `https://${host}/apps/app/embedded-wallets/export`), `frame-src blocks ${host}: no key shown`).toBe(true);
     }
+  });
+});
+
 // Phantom's Google or Apple sign-in (lib/solanaPhantomConnect.ts). The page itself LEAVES
 // for connect.phantom.app (a navigation, which connect-src does not govern), and after the
 // return it fetches the token exchange and the wallet service: blocked, the visitor comes
