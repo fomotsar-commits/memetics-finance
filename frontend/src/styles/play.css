@@ -321,3 +321,116 @@ button.pair-tile:not([data-taken], :disabled):hover::before { height: 14%; borde
 @media (prefers-reduced-motion: no-preference) { .rgate-float { animation: pdeep-bob 3.4s ease-in-out infinite; } }
 @media (prefers-reduced-motion: reduce) { .rgate-band, .rgate-lit, .rgate-gate::after, .rgate-float { transition: none; } }
 @media (forced-colors: active) { .notread > i, .stk-put, .rgate-gate { forced-color-adjust: none; } }
+
+/* ── A machine for each order (components/swap/OrderMachines.tsx, owner's pick 18). ── */
+/* A limit floats: the market is the water, your price the float. */
+.lfl { margin: 4px 0 12px; }
+.lfl-tank { position: relative; height: 112px; overflow: hidden; border: 2px solid rgba(245, 228, 184, 0.5); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(5, 8, 15, 0.72); }
+.lfl-water { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#3cb3ca, #135067); border-top: 2px solid #aeeef8; transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.lfl-water[data-unread] { border-top: 1px dashed rgba(174, 238, 248, 0.6); background: repeating-linear-gradient(-45deg, rgba(90, 209, 230, 0.4) 0 1px, transparent 1px 9px); }
+.lfl-float { position: absolute; z-index: 2; left: 34%; width: 16px; height: 16px; margin: 0 0 -8px -8px; border: 2px solid #fff; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1px rgba(5, 8, 15, 0.6); transition: bottom 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Its line down to the floor: an order is anchored where it was placed. */
+.lfl-float::after { content: ''; position: absolute; left: 50%; top: 14px; height: 140px; border-left: 1px dashed rgba(245, 228, 184, 0.55); }
+/* Your other orders stand left of yours, spaced out, clear of both labels (yours to its right, now at the far right). */
+.lfl-float[data-other] { left: 8%; width: 11px; height: 11px; margin: 0 0 -6px -6px; border-color: rgba(245, 228, 184, 0.75); background: #5b6472; }
+.lfl-float[data-other] + .lfl-float[data-other] { left: 14%; }
+.lfl-float[data-other] + .lfl-float[data-other] + .lfl-float[data-other] { left: 20%; }
+.lfl-float[data-other] + .lfl-float[data-other] + .lfl-float[data-other] + .lfl-float[data-other] { left: 26%; }
+.lfl-now, .lfl-yours { position: absolute; white-space: nowrap; font: 600 12px/1.2 var(--font-family-mono); text-shadow: 0 0 4px #05080f, 0 1px 2px #05080f; }
+.lfl-now { right: 8px; top: 5px; color: #dff8fc; }
+.lfl-yours { left: 22px; top: -2px; color: #bff5d2; }
+.lfl-now::before, .lfl-yours::before, .shore-tide::before { content: attr(data-t); content: attr(data-t) / ""; }
+.lfl-say { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.8); }
+.lfl-others { display: block; color: rgba(255, 255, 255, 0.6); }
+@media (prefers-reduced-motion: no-preference) { .lfl-float:not([data-other]) { animation: lfl-bob 3.2s ease-in-out infinite; } }
+@keyframes lfl-bob { 50% { translate: 0 -2px; } }
+
+/* DCA drips: the tap holds the buys to come, the glass the buys done. */
+.drip { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 10px; }
+.drip[data-compact] { margin: 0; gap: 5px; }
+.drip[data-state='unread'] { font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+.drip-tap { display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 3px; width: 54px; min-height: 30px; padding: 4px; border: 2px solid rgba(245, 228, 184, 0.5); border-radius: 6px 6px 0 6px; }
+.drip[data-compact] .drip-tap { width: 34px; min-height: 18px; padding: 3px; gap: 2px; }
+.drip-tap > i { width: 6px; height: 8px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #3cb3ca; }
+.drip[data-compact] .drip-tap > i { width: 4px; height: 5px; }
+.drip-glass { position: relative; width: 38px; height: 52px; overflow: hidden; border: 2px solid rgba(245, 228, 184, 0.7); border-top: 0; border-radius: 0 0 8px 8px; background: rgba(5, 8, 15, 0.7); }
+.drip[data-compact] .drip-glass { width: 22px; height: 28px; }
+.drip-glass > i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#3cb3ca, #135067); transition: height 0.8s ease-out; }
+.drip-glass > u { position: absolute; left: 0; width: 5px; border-top: 1px solid rgba(245, 228, 184, 0.55); }
+.drip-say { align-self: center; margin: 0; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.8); }
+@media (prefers-reduced-motion: no-preference) {
+  .drip[data-running] .drip-tap > i:first-child { animation: drip-fall 4s ease-in infinite; }
+}
+@keyframes drip-fall { 0%, 70% { translate: 0 0; opacity: 1; } 95% { translate: 14px 26px; opacity: 1; } 100% { translate: 14px 30px; opacity: 0; } }
+
+/* VWAP turns a wheel: one paddle a slice, turned as far as the order has filled. */
+.wheel { position: relative; width: 96px; height: 96px; margin: 0 auto 10px; }
+.wheel > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wheel-turn { transform: rotate(var(--turn, 0deg)); transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.wheel-rim { fill: none; stroke: rgba(245, 228, 184, 0.55); stroke-width: 2; }
+.wheel-spoke { stroke: rgba(245, 228, 184, 0.4); stroke-width: 1.5; }
+.wheel-hub { fill: #8a6b3a; stroke: #f5e4b8; stroke-width: 1.5; }
+.wheel-paddle { fill: rgba(5, 8, 15, 0.8); stroke: rgba(245, 228, 184, 0.7); stroke-width: 1.5; }
+.wheel-paddle[data-s='filled'] { fill: #3cb3ca; stroke: #aeeef8; }
+.wheel-paddle[data-s='sending'] { fill: #f3cf6d; stroke: #fff; }
+.wheel-paddle[data-s='unconfirmed'] { fill: rgba(60, 179, 202, 0.35); stroke: #aeeef8; stroke-dasharray: 3 2; }
+.wheel-paddle[data-s='missed'] { fill: none; stroke: rgba(245, 228, 184, 0.35); stroke-dasharray: 2 3; }
+.wheel-race { position: absolute; left: -20px; right: -20px; bottom: -4px; height: 14px; border-radius: 0 0 6px 6px; background: linear-gradient(#3cb3ca, #135067); opacity: 0.85; }
+@media (prefers-reduced-motion: no-preference) { .wheel[data-turning] .wheel-turn { animation: wheel-nudge 6s ease-in-out infinite; } }
+@keyframes wheel-nudge { 50% { transform: rotate(calc(var(--turn, 0deg) + 4deg)); } }
+@media (prefers-reduced-motion: reduce) { .wheel-turn, .lfl-water, .lfl-float, .drip-glass > i { transition: none; } }
+
+/* Buy all fills its glasses. */
+.glasses { display: flex; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.glass { flex: 1 1 0; min-width: 0; text-align: center; }
+.glass-cup { position: relative; display: block; height: 58px; margin: 0 auto; max-width: 44px; overflow: hidden; border: 2px solid rgba(245, 228, 184, 0.7); border-top: 0; border-radius: 0 0 10px 10px; background: rgba(5, 8, 15, 0.6); }
+.glass-water { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#3cb3ca, #135067); transform-origin: bottom; transform: scaleY(0); transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.glass-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #f5e4b8; }
+.glass[data-s='bought'] .glass-water { transform: none; }
+.glass[data-s='bought'] .glass-line { border-top-style: solid; border-top-color: #aeeef8; }
+.glass[data-s='unconfirmed'] .glass-water { transform: none; background: repeating-linear-gradient(-45deg, rgba(90, 209, 230, 0.5) 0 2px, transparent 2px 6px); }
+.glass[data-s='failed'] .glass-line { border-top-color: #f87171; }
+.glass[data-s='out'] { opacity: 0.45; }
+.glass[data-s='out'] .glass-line { display: none; }
+.glass-name { display: block; margin-top: 4px; font: 700 10px/1.2 var(--font-family-mono); letter-spacing: 0.04em; color: rgba(245, 228, 184, 0.85); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .glass[data-s='pouring'] .glass-water { animation: glass-pour 1.6s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-water { transition: none; }
+  .glass[data-s='pouring'] .glass-water { transform: scaleY(0.5); }
+}
+@keyframes glass-pour { from { transform: scaleY(0.1); } to { transform: scaleY(0.9); } }
+
+/* ── Say it, it fills (components/swap/SayIt.tsx, owner's pick 40). ── */
+.sayit { margin: 0 0 12px; }
+.sayit-row { display: flex; gap: 6px; }
+.sayit-input { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; background: rgba(0, 0, 0, 0.55); color: #fff; font: 16px/1.2 var(--font-family-mono); outline: none; }
+@media (min-width: 640px) { .sayit-input { font-size: 13px; } }
+.sayit-input:focus { border-color: var(--color-stan); }
+.sayit-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.sayit-go { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 600; }
+.sayit-go:disabled { opacity: 0.5; }
+.sayit-said { min-height: 0; margin: 4px 2px 0; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.8); }
+.sayit-said:empty { display: none; }
+.sayit-said[data-tone='warn'] { color: #fcd34d; }
+
+/* ── The price as a shoreline (components/solana/PairChart.tsx, owner's pick 31). ── */
+.shore { position: relative; height: 132px; overflow: hidden; border-radius: 8px; background: linear-gradient(#11161f, #05080f); }
+.shore-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A tide mark: a stained band on the wall at the window's high and low. */
+/* The marks' words stand outside the band the price and the posts move in: the high's above its line,
+   the low's below. On the left, as recent trades (the usual posts) stand on the right. */
+.shore-tide { position: absolute; z-index: 2; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(245, 228, 184, 0.7); }
+.shore-tide::before { position: absolute; left: 6px; padding: 0 4px; background: rgba(5, 8, 15, 0.85); font: 500 11px/1.25 var(--font-family-mono); color: #f5e4b8; white-space: nowrap; }
+.shore-tide[data-k='high']::before { bottom: 2px; }
+.shore-tide[data-k='low']::before { top: 2px; }
+/* A post: a stake from the floor to the price the trade got, capped by which way it went. */
+.shore-post { position: absolute; z-index: 1; bottom: 0; width: 4px; margin-left: -2px; background: #8a6b3a; box-shadow: 0 0 0 1px rgba(5, 8, 15, 0.7); }
+.shore-post::before { content: ''; position: absolute; left: -3px; top: -5px; width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: #22c55e; }
+.shore-post[data-side='sell']::before { background: #f08a6b; }
+.shore-post:not([data-read]) { background: none; border-left: 2px dashed #c9a46a; }
+.shore-say { margin: 6px 0 0; font-size: 11.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.78); }
+.shore-say:empty { display: none; }
+.shore-key::before { content: ''; display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 6px; border: 1.5px solid #fff; border-radius: 50%; background: #22c55e; vertical-align: -1px; }
+.shore-key[data-k='sell']::before { background: #f08a6b; }

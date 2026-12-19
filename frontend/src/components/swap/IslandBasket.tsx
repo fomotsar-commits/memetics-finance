@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { glassesOf } from '../../lib/swapTank/machines';
+import { BasketGlasses } from './OrderMachines';
 import { Modal } from '../ui/Modal';
 import { FinePrint } from '../ui/FinePrint';
 import { Tell, type TellTone } from '../ui/Tell';
@@ -222,17 +224,12 @@ export function IslandBasketDialog(p: {
         </div>
         <p className="mt-2 min-h-[16px] font-mono text-[11px] tracking-[0.04em] text-[#f5e4b8]/70" aria-live="polite">{p.summary ?? ''}</p>
 
+        {/* One glass a coin (owner's pick 18): its line is its share, and it fills as the coin is bought. */}
+        <BasketGlasses glasses={glassesOf(p.rows, p.split?.pcts ?? null, p.locked)} />
         {moved > 0 && (
-          <div data-testid="island-basket-progress" className="mt-3">
-            <div aria-hidden="true" className="flex h-[3px] w-full gap-px">
-              {p.rows.map((r) => (
-                <span key={r.key} className="h-full flex-1 transition-colors duration-500" style={{ background: r.status && r.status.tone !== 'muted' ? TONE_INK[r.status.tone] : 'rgba(245,228,184,0.14)' }} />
-              ))}
-            </div>
-            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5e4b8]/60">
-              {bought} of {p.rows.length} bought{p.locked ? ', buying…' : ''}
-            </p>
-          </div>
+          <p data-testid="island-basket-progress" className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5e4b8]/60">
+            {bought} of {p.rows.length} bought{p.locked ? ', buying…' : ''}
+          </p>
         )}
 
         {p.split && (
