@@ -61,7 +61,7 @@ afterAll(() => {
  * markers and one static dependency (invariants A and B), a lazy Solana page
  * holding the adapter's marker, and a chunk holding sign-client's.
  */
-function fixture({ adapterEdge = 'dynamic', adapterMarker = true, signClient = true, fromEntry = false, preload = false, cardano = 'lazy', wagmi = 'lean', css = 'linked', privy = 'none' } = {}) {
+function fixture({ adapterEdge = 'dynamic', adapterMarker = true, signClient = true, fromEntry = false, preload = false, cardano = 'lazy', wagmi = 'lean', css = 'linked', privy = 'none', privyHost = false } = {}) {
   const SIGN = markerFromGate('SIGN_CLIENT_MARKER');
   const SOLANA = markerFromGate('SOLANA_WALLETCONNECT_MARKER');
   const dir = mkdtempSync(join(tmpdir(), 'dist-graph-'));
@@ -74,6 +74,7 @@ function fixture({ adapterEdge = 'dynamic', adapterMarker = true, signClient = t
       (fromEntry ? 'import{S as c}from"./sign-client-c.js";' : '') +
       (cardano === 'eager' ? 'import"./vendor-cardano-k.js";' : 'const csl=()=>import(`./vendor-cardano-k.js`);') +
       (privy === 'eager' ? 'import"./XWalletPrivy-p.js";' : '') +
+      (privyHost ? 'const PRIVY_ORIGIN="https://auth.privy.io";' : '') +
       'const page=()=>import(`./SolanaPage-s.js`);export{page};',
   );
   chunk('vendor-react-r.js', 'export const r=1;');
@@ -89,7 +90,7 @@ function fixture({ adapterEdge = 'dynamic', adapterMarker = true, signClient = t
   // Privy's SDK (invariant H): /x-wallet's lazy page, and the SDK chunk it loads.
   if (privy !== 'none') {
     chunk('XWalletPage-x.js', 'const privy=()=>import(`./XWalletPrivy-p.js`);export{privy};');
-    chunk('XWalletPrivy-p.js', `const api="https://${markerFromGate('PRIVY_MARKER')}";export{api};`);
+    chunk('XWalletPrivy-p.js', `const send=(h,id)=>h.set("${markerFromGate('PRIVY_MARKER')}",id);export{send};`);
   }
   if (cardano !== 'missing') chunk('vendor-cardano-k.js', 'export const C=1;');
   // The EVM wallet chunk (invariant F): lean as the real one is, or with RainbowKit's
@@ -276,6 +277,13 @@ describe('check-dist-graph invariant H: Privy only with an App ID, and only lazy
     expect(run.stdout).toContain('no Privy App ID: Privy in no chunk');
   });
 
+  it("no App ID, and only our own X sign-in naming Privy's host, passes: a host is not Privy's code", () => {
+    const run = gate(fixture({ privyHost: true }));
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('no Privy App ID: Privy in no chunk');
+  });
+
   it('no App ID, yet a chunk carries Privy, fails even behind a dynamic import', () => {
     const run = gate(fixture({ privy: 'lazy' }));
     expect(run.status).toBe(1);
@@ -322,6 +330,18 @@ describe("the gate's markers stand for what they claim", () => {
     const esm = join(dirname(require.resolve('@privy-io/react-auth')), '..', 'esm');
     const builds = readdirSync(esm).filter((f) => f.endsWith('.mjs')).map((f) => readFileSync(join(esm, f), 'utf8'));
     expect(builds.some((src) => src.includes(markerFromGate('PRIVY_MARKER')))).toBe(true);
+  });
+
+  it("PRIVY_MARKER is in the installed Privy core SDK's own build (X sign-in), and in none of our own code", () => {
+    const require = createRequire(import.meta.url);
+    const core = readFileSync(join(dirname(require.resolve('@privy-io/js-sdk-core')), '..', 'esm', 'index.mjs'), 'utf8');
+    expect(core).toContain(markerFromGate('PRIVY_MARKER'));
+    const src = fileURLToPath(new URL('../src', import.meta.url));
+    const ours = readdirSync(src, { recursive: true })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.|__tests__/.test(f))
+      .filter((f) => readFileSync(join(src, f), 'utf8').includes(markerFromGate('PRIVY_MARKER')));
+    expect(ours, 'site code naming the marker would read as Privy in every build').toEqual([]);
   });
 
   it("SOLANA_WALLETCONNECT_MARKER is in the adapter's own start-failure notice", () => {

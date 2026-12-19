@@ -300,9 +300,12 @@ if (lazyStyles.length) {
 //
 // /x-wallet loads Privy's React SDK (src/App.tsx), behind the literal
 // import.meta.env.VITE_PRIVY_APP_ID. A build without one (CI, forks, production until the owner
-// sets it) carries none of it, found by the API host Privy's builds name. With one, every chunk
-// holding it is outside the entry's static closure and never preloaded, and one must exist.
-const PRIVY_MARKER = 'auth.privy.io';
+// sets it) carries none of it, found by the header Privy's API client sends with every request
+// (@privy-io/js-sdk-core, which the React SDK is built on). Not by Privy's host: our own X sign-in
+// (lib/solanaPrivyConnect.ts) names auth.privy.io to check the messages of Privy's frame, in a
+// module every build carries. With an App ID, every chunk holding the SDK is outside the entry's
+// static closure and never preloaded, and one must exist.
+const PRIVY_MARKER = 'privy-app-id';
 const PRIVY_APP_ID = loadEnv('production', FRONTEND, 'VITE_').VITE_PRIVY_APP_ID ?? '';
 const privyChunks = holding(PRIVY_MARKER);
 let privyVerdict;
@@ -319,7 +322,7 @@ if (!PRIVY_APP_ID) {
   if (!privyChunks.length) {
     die(
       `this build has a VITE_PRIVY_APP_ID, yet no chunk contains "${PRIVY_MARKER}", so invariant H checked ` +
-        `nothing. Either Privy's SDK moved its API host (pick the one its build names now), or nothing loads ` +
+        `nothing. Either Privy's SDK renamed that header (pick the one its build sends now), or nothing loads ` +
         `Privy any more: then /x-wallet is gone, and H goes with it.`,
     );
   }
