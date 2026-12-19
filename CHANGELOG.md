@@ -9,6 +9,11 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-18
 
+- Orders on Solana: each kind of order is drawn as the machine it is. A limit order is a float over the market, as far above or below it as your price, with your other open orders on the pair in grey. A DCA is a tap of drops, one per buy, that fall into a glass as they are bought. A VWAP order is a wheel with a paddle for each slice, which turns as slices fill.
+- Buy all bungalows: each coin has a glass that fills as it is bought, its height its share of the money, and a coin left out of the split is set aside.
+- Swap on Solana: type the trade in words, such as “buy 0.2 sol of bayla” or “sell all soy”, and the form fills in. It never sends: your wallet still asks. A line it cannot read is said, and changes nothing.
+- Price chart on Solana: the price is drawn as water, with the period's high and low as tide marks. With a wallet connected, your own trades in that pool in the last day stand in it as posts, a green head where you bought and an orange one where you sold. Your address is not sent anywhere to find them.
+- Price chart on Solana: the chart is now always the price of the coin it is named for. For a coin whose biggest pool lists it second, it could show the other coin's price.
 - Call to Arms: BIG BRAIN gets a lock ladder too, on its own page (/earn/big-brain), with BAYLA's terms: lock 7 days to 4 years, a longer lock takes a bigger share of the rewards (0.40× to 4.00×), from 100 up to 10,000,000 a wallet. On Home and Earn the Call to Arms block lists both coins, btrumpet and BIG BRAIN, each opening its own page.
 - Home and Earn, on an iPad mini held upright (768px) and up to 820px wide: every pool row shows its whole coin, where BRAINLET was cut to "BRAINL…". On Earn the chain stands under the coin there, instead of running under the terms.
 - Home, from 1024px to 1200px wide (an iPad Pro held upright, an iPad on its side): the pool list beside the big picture shows each coin whole, with its chain and terms under it. At 1024px every coin read as one letter.

@@ -42,6 +42,30 @@ describe('IslandBasketDialog: the order sheet', () => {
       />,
     );
 
+  it('one glass a coin: filled as it is bought, and the split’s shares on the glasses (owner’s pick 18)', () => {
+    renderWithProviders(
+      <IslandBasketDialog
+        open onClose={() => {}} closable chainName="Solana" usd="25" setUsd={() => {}} locked
+        summary={null} rows={rows} feeLine="fee" cta={null} finePrint={null}
+        split={{ pcts: [60, 40, 0], dollars: [15, 10, 0], even: false, onPct: () => {}, onEven: () => {} }}
+      />,
+    );
+    expect(screen.getByTestId('island-basket-glass-bayla')).toHaveAttribute('data-s', 'bought');
+    expect(screen.getByTestId('island-basket-glass-bobo')).toHaveAttribute('data-s', 'pouring');
+    // The split gives RIZZ nothing: its glass is set aside, not waiting to be filled.
+    expect(screen.getByTestId('island-basket-glass-rizz')).toHaveAttribute('data-s', 'out');
+    const line = (k: string) => (screen.getByTestId(`island-basket-glass-${k}`).querySelector('.glass-line') as HTMLElement).style.bottom;
+    expect(parseFloat(line('bobo')) / parseFloat(line('bayla'))).toBeCloseTo(40 / 60, 3);
+  });
+
+  it('before you press Buy, a coin still being priced is not drawn pouring', () => {
+    const pricing: BasketRow[] = [{ key: 'bobo', room: 'bobo', symbol: 'BOBO', venue: null, pays: null, status: { tone: 'busy', text: 'Comparing our pool…' } }];
+    renderWithProviders(
+      <IslandBasketDialog open onClose={() => {}} closable chainName="Solana" usd="25" setUsd={() => {}} locked={false} summary={null} rows={pricing} feeLine="fee" cta={null} finePrint={null} />,
+    );
+    expect(screen.getByTestId('island-basket-glass-bobo')).toHaveAttribute('data-s', 'planned');
+  });
+
   it('numbers every coin, shows its room’s door, and keeps where it is bought and what it pays beside it', () => {
     mount();
     const list = screen.getByRole('list', { name: 'Coins in this order' });
