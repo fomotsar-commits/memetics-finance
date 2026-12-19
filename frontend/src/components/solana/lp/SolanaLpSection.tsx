@@ -269,6 +269,7 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
       doorAsked={doorTask === 'add' && mint !== null}
       pair={pair}
       onPair={homeMint ? undefined : onPair}
+      deep={!homeMint && !module && Boolean(readers.listPools)}
     />
   );
   const positions = (

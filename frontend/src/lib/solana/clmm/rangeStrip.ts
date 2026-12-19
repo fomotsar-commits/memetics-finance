@@ -5,6 +5,8 @@ export interface StripLayout {
   band: { from: number; to: number } | null;
   /** The price the range starts from (the pool's, or a new pool's opening price) against the range: inside it, below it (the range holds the token only), or above it. */
   where: 'inside' | 'below' | 'above' | null;
+  /** The prices at the strip's two edges, for what is drawn on the same axis (the stains). */
+  axis: { from: number; to: number };
 }
 
 const usable = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
@@ -31,5 +33,6 @@ export function stripLayout(o: { now: number; market?: number | null; lo?: numbe
     market: market === null ? null : at(market),
     band: range ? { from: at(range.lo), to: at(range.hi) } : null,
     where: range ? (o.now < range.lo ? 'below' : o.now > range.hi ? 'above' : 'inside') : null,
+    axis: { from: Math.exp(from), to: Math.exp(from + span) },
   };
 }

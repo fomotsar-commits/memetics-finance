@@ -15,6 +15,35 @@ Rules for entries, so this stays worth reading:
 
 ---
 
+## 2026-12-17: "I checked my wallet" cannot tell a tab that is gone from a tab that is still waiting
+
+**Believed:** a second tab that finds an open wallet request in storage is a page that was left, so it
+may offer the buyer a way out ("I checked my wallet, let me pay again"). A reload and a second tab
+look the same from storage: a mark with no answer.
+
+**Measured** (Fable read of #1475, production build at 390 px): Pay in tab 1, open tab 2 (held, as
+designed), press its button while tab 1's request is still open, pay in tab 2, approve both: the
+merchant got 2. Storage cannot say the first page is alive; only the browser knows.
+
+**Do:** have the page that asks the wallet hold a Web Lock for that invoice until the wallet answers
+(`holdAskLock` in `lib/commerce/sentPayments.ts`). The browser lets the lock go when the tab closes or
+reloads, so a held lock means a live page is waiting. The button asks `ifAvailable` and does nothing
+but say so while it is held. Judge the page's own picture too: a release pressed when storage has
+already changed (another tab noted its hash) acts on a state that is gone, so it does nothing. A
+browser without Web Locks (no secure context, old Safari) keeps the old behaviour, so say what each
+guard needs before trusting it. A test that fakes the lock must release it when the fake tab
+"closes", or every reload test goes red for the wrong reason.
+
+**Measured again** (Fable read of #1511, same build, Chromium and WebKit): what the lock puts on the
+screen, the lock must take off. The line saying another tab waits was only removed by a storage
+change, and a tab that is closed or reloaded writes nothing: the line outlived the tab and promised
+the page would follow it. Watch the lock while the line shows (`locks.query()` takes no lock). A
+line drawn under the pressed button lands under a phone's bottom bar (58 of 59 px): bring it into
+view, and measure "on screen" against the bar's top edge, not the screen's. A page that redraws
+only when told is never told by the browser's page cache: on a press that finds storage ahead of
+the page, read again. In a unit test let the page's opening reads land first, or their redraw hides
+the stale page. WebKit can show a tab the lock gone before that tab's copy of storage has the payment.
+
 ## 2026-12-17: a paid invoice read "not paid", and a lapsed one stayed payable, because two rules judged the same moment from different clocks
 
 **Believed:** a payment plan built when the page opened stays right while the page is open, and the
@@ -226,6 +255,28 @@ the page that pressed is gone, as long as the JS context lives. When it does not
 clear the mark but the person ("I checked my wallet"), and that is the design: the page cannot
 know whether the wallet sent anything. A hold that waits for the hash is a hold for the
 visits that did not reload.
+
+## 2026-12-07: on a local validator, a send can check its blockhash or its accounts at a later commitment than it fetched them
+
+**Believed:** an Anchor `.rpc()` or `sendAndConfirm` after a confirmed send just works on
+`solana-test-validator`, since each call confirms before the next begins.
+
+**Measured** (`solana/tegridy-amm/tests/tegridy-launch-opening.test.ts`, Solana 2.3.0, Anchor
+0.32.1, local validator, 2026-12-07; the suite waits out a 60-second window between sends, which
+is when it showed up):
+
+- A send whose blockhash was fetched at `processed` and whose preflight ran at `confirmed` failed
+  `Blockhash not found`: the blockhash was newer than any confirmed slot.
+- An account created by a send confirmed at `processed` (spl-token `createMint`'s default), then
+  used by a send whose preflight simulated at `confirmed`, failed `AccountNotInitialized` (3012):
+  the simulation's bank did not have the account yet.
+- The cure is per pair, not global: in the migration rehearsal, forcing `confirmed` preflight on a
+  buy right after a `processed` token-account creation produced the same 3012 there.
+
+**Do:** confirm a write at least at the commitment the next send's preflight reads. For Anchor
+sends that is `.rpc({ commitment: "confirmed", preflightCommitment: "confirmed" })`; for an
+spl-token helper that creates an account the next send uses, pass
+`{ commitment: "confirmed", preflightCommitment: "processed" }` as its confirm options.
 
 ## 2026-12-07: a Jupiter swap instruction can open an account with the wallet's SOL, so a strict "SOL out" check refuses a good trade
 
