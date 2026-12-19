@@ -16,6 +16,7 @@ import { FeatureNotDeployed } from '../components/ui/FeatureNotDeployed';
 import { FinePrint } from '../components/ui/FinePrint';
 import { Tell } from '../components/ui/Tell';
 import { CoinName } from '../components/ui/CoinName';
+import { FiatOnrampPanel } from '../components/onboarding/FiatOnrampPanel';
 import { tick } from '../lib/tick';
 import { SolanaProviders } from '../components/solana/SolanaProviders';
 import { SheetBodyOutlet } from '../components/sheet/SheetOutlet';
@@ -2885,6 +2886,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
     )}
     {amount.trim() !== '' && !baseAmount && !sameToken && <p className="text-amber-300">Enter a valid amount.</p>}
     {insufficient && <p className="text-amber-300">Insufficient {payToken.symbol} balance.</p>}
+    {insufficient && publicKey && payToken.mint === SOL_MINT && <FiatOnrampPanel chain="solana" walletAddress={publicKey.toBase58()} />}
     {publicKey && payBalance.unread && (
       <div className="text-amber-300" data-testid="solana-balance-unread">
         <Tell tone="warn" short={`${payToken.symbol} balance not read`}>
