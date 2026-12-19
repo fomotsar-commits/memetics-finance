@@ -23,18 +23,23 @@ import { invoiceLifecycle } from '../../lib/commerce/invoice';
 import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
 import {
+  anotherTabIsAsking,
+  askLockIsHeld,
   clearAsk,
   forgetSentPayment,
+  holdAskLock,
   isAsking,
   markAsked,
   markAskUnclear,
   readAsk,
   readSentPayment,
   recordSentPayment,
+  rereadSentPayments,
   sentPaymentKey,
   setAsking,
   subscribeSentPayments,
 } from '../../lib/commerce/sentPayments';
+import { bringIntoView } from '../../lib/bringIntoView';
 import { nothingWasSent } from '../../lib/evm/nothingSent';
 import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, receiptOutcome, shortHash, STILL_PENDING_ADVICE } from '../../lib/txErrors';
 import { getTxUrl } from '../../lib/explorer';
@@ -193,6 +198,30 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   const asked = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? isAsking(sentKey) : false), () => false);
   const askMark = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? readAsk(sentKey) : null), () => null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
+  // The ask whose release was refused because another tab still waits on it (its mark, or '').
+  const [stillAskingFor, setStillAskingFor] = useState<string | null>(null);
+  const waitsElsewhere = stillAskingFor !== null && stillAskingFor === (askMark ?? '');
+  // That tab writes nothing when it is closed or reloaded: only its lock goes, so the lock is watched.
+  useEffect(() => {
+    if (!sentKey || !waitsElsewhere) return;
+    let shown = true;
+    const watch = setInterval(() => {
+      void askLockIsHeld(sentKey).then((held) => {
+        if (shown && !held) setStillAskingFor(null);
+      });
+    }, 1000);
+    return () => {
+      shown = false;
+      clearInterval(watch);
+    };
+  }, [sentKey, waitsElsewhere]);
+  // The refusal is drawn under the button that was pressed, where a phone's bottom bar can cover
+  // it and the press would look dead. Each refused press brings it onto the screen.
+  const [refused, setRefused] = useState<{ button: HTMLElement } | null>(null);
+  useEffect(() => {
+    const line = refused?.button.nextElementSibling;
+    if (line?.hasAttribute('data-still-waiting')) bringIntoView(line, { block: 'nearest' });
+  }, [refused]);
 
   const { writeContractAsync, data: txHash, isPending, reset } = useWriteContract();
   // wagmi's own hash belongs to the invoice it was pressed on, never to another one drawn here.
@@ -295,7 +324,7 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
     // Noted from the promise, which still answers when the page has been left.
     setAsking(sentKey, true);
     const ask = markAsked(sentKey);
-    writeContractAsync({
+    const answered = writeContractAsync({
       address: invoice.settleToken,
       abi: ERC20_ABI,
       functionName: 'transfer',
@@ -311,6 +340,8 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
         (e) => (nothingWasSent(e) ? clearAsk(sentKey, ask) : markAskUnclear(sentKey, ask)),
       )
       .finally(() => setAsking(sentKey, false));
+    // Other tabs can tell this one is still waiting for as long as it is open.
+    holdAskLock(sentKey, answered);
   }
 
   /** Stop judging the payment that was out. */
@@ -318,6 +349,22 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
     if (sentKey) forgetSentPayment(sentKey);
     reset();
     setPosted({ kind: 'idle' });
+  }
+
+  /** The buyer pressed "I checked my wallet": not while a tab of this page still waits on the wallet. */
+  async function checkedWallet(button: HTMLElement) {
+    if (!sentKey) return;
+    // Another tab may have answered before this page was told: it shows what is gone, so it lets
+    // nothing go and draws what storage holds now. A page may never be told (the browser's page cache).
+    const stale = () => readSentPayment(sentKey) !== noted || readAsk(sentKey) !== askMark;
+    const waitingTab = await anotherTabIsAsking(sentKey);
+    if (stale()) return rereadSentPayments();
+    if (waitingTab) {
+      setRefused({ button });
+      return setStillAskingFor(readAsk(sentKey) ?? '');
+    }
+    setStillAskingFor(null);
+    letGo();
   }
 
   async function reportPayment() {
@@ -477,9 +524,34 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   // The button stays, disabled, while a payment is being answered, and goes once one is out.
   const offerPay = canPay && !unanswered && (waiting || !spent);
   const release = (label: string) => (
-    <button type="button" onClick={letGo} className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]">
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(e) => void checkedWallet(e.currentTarget)}
+        className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]"
+      >
+        {label}
+      </button>
+      {waitsElsewhere ? (
+        <div role="status" data-still-waiting className="mt-2">
+          <p className="text-[12px] leading-relaxed text-amber-200/90">
+            The tab where you pressed Pay is still waiting for your wallet. Approve or refuse the request in your wallet
+            and this page updates by itself.
+          </p>
+          <FinePrint
+            summary="My wallet shows no request"
+            onToggle={(e) => {
+              if (e.currentTarget.open) bringIntoView(e.currentTarget, { block: 'nearest' });
+            }}
+          >
+            <p>
+              If your wallet shows no payment either, close the tab where you pressed Pay, then press the button above
+              again.
+            </p>
+          </FinePrint>
+        </div>
+      ) : null}
+    </>
   );
 
   return (

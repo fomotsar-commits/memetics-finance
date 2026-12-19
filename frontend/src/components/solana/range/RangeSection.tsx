@@ -17,10 +17,10 @@ import { quoteCoin, quotesFor } from '../../../lib/solana/lp/quotes';
 import { BAYLA_MINT } from '../../../lib/solana/lp/tokenSafety';
 import { RANGE_PROGRAM_ID } from '../../../lib/solana/clmm/program';
 import { ownPoolPrograms } from '../../../lib/solana/lp/ownPools';
-import { readFeeTiers, readFreezeAuthority, readPairPools, readWalletPositions, type MintFreeze, type Read, type RangePool, type WalletPositionsRead } from '../../../lib/solana/clmm/read';
+import { readFeeTiers, readFreezeAuthority, readPairPools, readPriceRecord, readWalletPositions, type MintFreeze, type Read, type RangePool, type WalletPositionsRead } from '../../../lib/solana/clmm/read';
 import { freezeWarning, readTokenSafety, type TokenSafety } from '../../../lib/solana/lp/tokenSafety';
 import { siteNamed, tokenTicker } from '../../../lib/solana/lp/identity';
-import type { AmmConfigView } from '../../../lib/solana/clmm/program';
+import type { AmmConfigView, PoolStateView } from '../../../lib/solana/clmm/program';
 import { feePaidIn, feeSplit, poolFeeCeiling } from '../../../lib/solana/clmm/feeText';
 import { RANGE_OPENING_FEE_TEXT, rangeVenueEarns } from '../../../lib/solana/clmm/venueEarns';
 import { browserRoomReaders, type RoomReaders } from '../../../lib/solana/clmm/roomRead';
@@ -70,6 +70,8 @@ export interface RangeReaders {
   feeTiers(): Promise<Read<AmmConfigView[]>>;
   pairPools(mintA: string, mintB: string, tiers: AmmConfigView[]): Promise<Read<RangePool[]>>;
   walletPositions(owner: string): Promise<Read<WalletPositionsRead>>;
+  /** Where a pool's price has been (read.ts `readPriceRecord`), for the stains where a range is picked; absent where nothing draws them. */
+  priceRecord?(pool: PoolStateView): ReturnType<typeof readPriceRecord>;
   /** The token's freeze authority, or that the address is not a mint: said where the token is picked. */
   freezeAuthority(mint: string): Promise<Read<MintFreeze>>;
   /** Jupiter's price, refused when it comes through a range pool: the opening's market check. */
@@ -87,6 +89,7 @@ export function browserRangeReaders(rpc: SolanaRpc, programId: PublicKey): Range
     feeTiers: () => readFeeTiers(rpc, programId),
     pairPools: (a, b, tiers) => readPairPools(rpc, programId, a, b, tiers),
     walletPositions: (owner) => readWalletPositions(rpc, programId, new PublicKey(owner)),
+    priceRecord: (pool) => readPriceRecord(rpc, programId, pool),
     freezeAuthority: (mint) => readFreezeAuthority(rpc, mint),
     // The shared list first (one read for everyone, api/outside-prices.js); the two quotes for a coin it does not carry and for a fresh read.
     outsidePrice: async (mint, decimals, o) => {
@@ -365,6 +368,7 @@ export function RangeInner({ readers, load, mode }: { readers: RangeReaders; loa
           rpc={writeRpc}
           programId={programId}
           reads={readers}
+          priceRecord={readers.priceRecord}
           signerState={signerState}
           pending={pending}
           held={held || busyBy.positions}

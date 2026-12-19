@@ -272,6 +272,7 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
       onPair={homeMint ? undefined : onPair}
       // /pools: the vault's one line under the three actions, which stay on a phone's first screen.
       underTasks={homeMint || module ? undefined : <QueuedVaultWarning />}
+      deep={!homeMint && !module && Boolean(readers.listPools)}
     />
   );
   const positions = (

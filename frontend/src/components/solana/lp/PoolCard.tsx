@@ -28,6 +28,7 @@ import { HISTORY_PAGES_MAX } from '../../../lib/solana/lp/txHistory';
 import { Notice, Row } from '../curve/ui';
 import { CARD, CARD_STYLE, DIVIDER, SHADOW } from '../curve/uiFormat';
 import { CardArt } from '../../ui/CardArt';
+import { NotRead } from '../../ui/NotRead';
 import { FinePrint } from '../../ui/FinePrint';
 import { Tell } from '../../ui/Tell';
 import { shortCheckLine } from '../../../lib/solana/lp/shortWords';
@@ -36,6 +37,7 @@ import { CoinName } from '../../ui/CoinName';
 import { AddLiquidityPanel } from './AddLiquidityPanel';
 import { AddOneCoinPanel } from './AddOneCoinPanel';
 import { AddressRow } from './AddressRow';
+import { PoolDeep } from './PoolDeep';
 import { PriceFlip } from './PriceFlip';
 import { usePriceSide } from './priceSide';
 import { depositOffer, lpHeld, type DepositOffer } from './offers';
@@ -167,14 +169,14 @@ function PriceRows({ price, quote, unit }: { price: PoolHealth['price']; quote: 
       if (price.state === 'unread' && price.outside) {
         return (
           <>
-            <Row label="Price here" value={price.pool === null ? 'not worked out' : here(price.pool)} mono={false} />
+            <Row label="Price here" value={price.pool === null ? <NotRead>not worked out</NotRead> : here(price.pool)} mono={false} />
             <Row label="Outside price" value={price.detail.replace(/^Outside price /, '')} mono={false} />
           </>
         );
       }
       return (
         <>
-          <Row label="Price here" value={price.pool === null ? 'not worked out' : here(price.pool)} mono={false} />
+          <Row label="Price here" value={price.pool === null ? <NotRead>not worked out</NotRead> : here(price.pool)} mono={false} />
           <Row label="Checked against" value={price.state === 'skipped' ? `Not compared: ${price.detail.replace(/^not compared, /, '')}` : `Nothing: ${price.detail}`} mono={false} />
         </>
       );
@@ -351,7 +353,10 @@ export function PoolCard({
   onActed,
   fromDoor = false,
   atTop = false,
+  deep = false,
 }: {
+  /** Draw the pool under the card, as deep as its money (PoolDeep.tsx): on the Pools page, where All pools reads the dollars. */
+  deep?: boolean;
   /** The wish this card shows a reason for came from the LP door, not a position (LpWish `door`). */
   fromDoor?: boolean;
   /** The wish came from the door's link (LpWish `top`): its form, or why it did not open, is drawn in the door at the top. */
@@ -460,7 +465,9 @@ export function PoolCard({
               )}
             </>
           ) : (
-            <Notice tone="warn">This pool’s fee settings could not be read.</Notice>
+            <Notice tone="warn">
+              <NotRead>This pool’s fee settings could not be read.</NotRead>
+            </Notice>
           )}
           {/* Each is named for whose it is: neither is a liquidity provider's, and neither can be claimed by one. */}
           <Row label="Venue’s cut, not collected yet" value={`${quoteText(quoteFees[0]!, view.quote)} and ${tokenText(tokFees[0]!, tokenDecimals, unit.many)}`} mono={false} />
@@ -479,7 +486,7 @@ export function PoolCard({
   ) : (
     <div data-testid="lp-door-facts" className="space-y-1.5 text-[12px]">
       <PriceRows price={price} quote={view.quote} unit={unit} />
-      <Row label="Who earns" value={splitText ? `${splitText}.` : 'This pool’s fee settings could not be read.'} mono={false} />
+      <Row label="Who earns" value={splitText ? `${splitText}.` : <NotRead>This pool’s fee settings could not be read.</NotRead>} mono={false} />
     </div>
   );
 
@@ -487,7 +494,7 @@ export function PoolCard({
   // to see too much text unless they want to"): which pool, how its fee splits, what it holds and
   // its price against the outside one (owner, 2026-10-21: "super important"), whether it can be
   // used, and Add. What it earned, what a trade pays and its addresses are under More about this pool.
-  return (
+  const card = (
     <li
       ref={cardRef}
       className={`${CARD} isolate`}
@@ -525,7 +532,7 @@ export function PoolCard({
       <div className="text-white/60 text-[11px] leading-relaxed space-y-3">
         {/* How LPs earn and what the venue takes stays in view (owner, 2026-10-09). */}
         <p data-testid="lp-pool-split" className="text-white/85 text-[12px]">
-          {splitText ? `${splitText}.` : 'This pool’s fee settings could not be read.'}
+          {splitText ? `${splitText}.` : <NotRead>This pool’s fee settings could not be read.</NotRead>}
         </p>
         {/* A creator fee goes to a third party: the wallet it is paid to stays in view (owner, 2026-10-10). */}
         {creatorRate > 0n && openedBy}
@@ -605,6 +612,12 @@ export function PoolCard({
         </details>
       </div>
     </li>
+  );
+  return (
+    <>
+      {card}
+      {deep && <PoolDeep view={view} price={price} chainNow={chainNow} />}
+    </>
   );
 }
 

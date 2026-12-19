@@ -12,7 +12,9 @@ import { everyPoolSearch, pricedInPools } from '../../../lib/solana/lp/pricedIn'
 import { feeSplitText } from '../../../lib/solana/cpswap/venue';
 import { publishFieldPools, setFieldHot, setFieldView, useFieldHot } from '../../../lib/solana/lp/fieldStore';
 import { fieldPoolsOf } from '../../../lib/solana/lp/fieldPools';
+import { publishLiveList } from '../../../lib/solana/lp/livePools';
 import { waterLevel } from '../../dwg/tankFarm';
+import { NotRead } from '../../ui/NotRead';
 import { Card, Notice } from '../curve/ui';
 import { CardArt } from '../../ui/CardArt';
 import { CoinName } from '../../ui/CoinName';
@@ -81,6 +83,17 @@ export function VenuePoolList({
     publishFieldPools(fieldPoolsOf(listedPools(shownPools(read.list.pools), usd, pricedIn), usd, read.list.safety));
   }, [read, usd, pricedIn]);
   useEffect(() => () => publishFieldPools(null), []);
+  // The same read for the pools' depths and the jars on your positions (livePools.ts).
+  const prices = market.prices;
+  useEffect(() => {
+    const failed = read?.kind === 'unread' || prices?.kind === 'unread';
+    publishLiveList({
+      state: failed ? 'unread' : read && prices ? 'read' : 'reading',
+      views: new Map(read?.kind === 'ok' ? read.list.pools.map((v) => [v.address, v]) : []),
+      usd: prices?.kind === 'ok' ? prices.usd : null,
+    });
+  }, [read, prices]);
+  useEffect(() => () => publishLiveList(null), []);
   useEffect(() => setFieldView(onView), [onView]);
   if (!readers.listPools) return null;
   const title = pricedIn ? `Priced in ${pricedIn.symbol}` : 'All pools';
@@ -353,6 +366,12 @@ function PoolRow({
           {worth !== null && (
             <span data-testid="lp-all-pools-worth" className="ml-auto text-white/85 text-[13px] font-semibold tabular-nums" title="In the pool, at Jupiter’s listed prices">
               {usdText(worth)}
+            </span>
+          )}
+          {/* The prices were read, and one of its coins has none: hatched, never a zero and never nothing. */}
+          {usd && worth === null && (
+            <span data-testid="lp-all-pools-no-worth" className="ml-auto text-white/70 text-[12px]">
+              <NotRead>no dollar price</NotRead>
             </span>
           )}
         </div>
