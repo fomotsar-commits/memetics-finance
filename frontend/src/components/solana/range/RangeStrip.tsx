@@ -2,8 +2,11 @@ import { EDITORIAL_INK } from '../../../lib/editorial';
 import { stripLayout } from '../../../lib/solana/clmm/rangeStrip';
 import { monoWidth, placeLabels, sideWithRoom } from '../../../lib/markLabels';
 import { useDrawWidth } from '../../../hooks/useDrawWidth';
+import type { PriceStays } from '../../../lib/solana/lp/priceStains';
+import { StainWall, stainsSince } from '../../ui/StainWall';
 
 const GREEN = '#22c55e';
+const AMBER = '#f08a6b';
 // A mark's label: 10 px capitals, tracked 0.14em, 6 px off its line. Its width is estimated the
 // way the other instruments' labels are (lib/markLabels.ts), plus the tracking.
 const MARK_FONT = 10;
@@ -15,6 +18,12 @@ const markWidth = (text: string) => monoWidth(text, MARK_FONT) + text.length * M
  * price; green), the market's (cream) and the picked range as a band, on one log axis
  * (rangeStrip.ts). Only prices the card already shows are drawn, and one sentence says it all
  * to a screen reader. The band moves as the range does. From PR #978's strip.
+ *
+ * The range is a pair of lock gates (owner's pick 20, 2026-12-16): while the price stands between them
+ * they are open and the water there is lit, and when it leaves them they shut. On the wall above the
+ * water, with `stays`, the stains of where the price has been (pick 21), so a range is picked against
+ * what the price really did. `held`: a position the wallet has; `where` is then the chain's own word on
+ * it (read.ts `rangeStatus`), and the card beside it says whether it earns.
  */
 export function RangeStrip(p: {
   now: number;
@@ -26,10 +35,14 @@ export function RangeStrip(p: {
   nowMark: string;
   /** The same prices as the card's rows write them. */
   words: { now: string; market: string | null; lo: string | null; hi: string | null; unit: string };
+  stays?: PriceStays | null;
+  held?: { where: 'inside' | 'below' | 'above' };
 }) {
   const [box, W] = useDrawWidth();
   const s = stripLayout({ now: p.now, market: p.market, lo: p.lo, hi: p.hi });
   if (!s) return null;
+  const where = p.held?.where ?? s.where;
+  const nowColor = where === null || where === 'inside' ? GREEN : AMBER;
   // Each label goes right of its line, else left of it, else beside the other price's line: the
   // first place where all of it fits and no line runs through it (a pool's price sits close to
   // the market's). Failing all, the side with room, kept whole. The two labels never meet: one
@@ -49,32 +62,36 @@ export function RangeStrip(p: {
   const w = p.words;
   const range = s.band && w.lo && w.hi ? `your range, ${w.lo} to ${w.hi}` : null;
   const label = [
-    `${p.nowName}, ${w.now}${range ? `, is ${s.where === 'inside' ? 'inside' : s.where === 'below' ? 'below' : 'above'} ${range}` : ''}.`,
+    `${p.nowName}, ${w.now}${range ? `, is ${where === 'inside' ? 'inside' : where === 'below' ? 'below' : 'above'} ${range}` : ''}.`,
     s.market !== null && w.market ? `The market price is ${w.market}.` : '',
   ]
     .join(' ')
     .trim();
   return (
-    <figure data-testid="range-strip" data-where={s.where ?? 'none'} className="m-0">
-      <div role="img" aria-label={label} className="relative h-[72px] rounded-lg border border-white/[0.14] bg-black/30 overflow-hidden">
-        {/* A hairline every tenth of the axis: the strip's own ruler. */}
-        <div aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(to right, rgba(245,228,184,0.07) 1px, transparent 1px)', backgroundSize: '10% 100%' }} />
+    <figure data-testid="range-strip" data-where={where ?? 'none'} className="m-0">
+      <div role="img" aria-label={label} className="rgate">
+        <div aria-hidden="true" className="rgate-wall">{p.stays && <StainWall stays={p.stays} from={s.axis.from} to={s.axis.to} />}</div>
+        <i aria-hidden="true" className="rgate-water" />
         {s.band && (
-          <div
-            data-testid="range-strip-band"
-            className="absolute inset-y-3 transition-[left,width] duration-500 ease-out motion-reduce:transition-none"
-            style={{ left: `${s.band.from}%`, width: `${s.band.to - s.band.from}%`, background: 'rgba(34,197,94,0.16)', borderLeft: `1px solid ${GREEN}`, borderRight: `1px solid ${GREEN}` }}
-          />
+          <div data-testid="range-strip-band" aria-hidden="true" className="rgate-band" data-shut={where === 'inside' ? undefined : ''} style={{ left: `${s.band.from}%`, width: `${s.band.to - s.band.from}%` }}>
+            <i className="rgate-lit" />
+            <i className="rgate-gate" />
+            <i className="rgate-gate" data-right="" />
+          </div>
         )}
+        <i aria-hidden="true" className="rgate-float" style={{ left: `${s.now}%`, background: nowColor }} />
         <div ref={box} aria-hidden="true" className="absolute inset-0">
           {s.market !== null && <Mark at={s.market} left={labelLeft(s.market, 'market', s.now)} color={EDITORIAL_INK} label="market" low />}
-          <Mark at={s.now} left={labelLeft(s.now, p.nowMark, s.market)} color={GREEN} label={p.nowMark} />
+          <Mark at={s.now} left={labelLeft(s.now, p.nowMark, s.market)} color={nowColor} label={p.nowMark} />
         </div>
       </div>
-      <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[10px] tracking-[0.12em] text-[#f5e4b8]/55">
-        <span>{s.where === 'inside' ? 'in range: earning from the first swap' : s.where ? 'out of range now: earns once the price reaches it' : 'pick a range to see it here'}</span>
-        <span className="hidden sm:inline">{w.unit}, log scale</span>
-      </figcaption>
+      {!p.held && (
+        <figcaption className="mt-1.5 flex justify-between gap-3 font-mono text-[11px] tracking-[0.06em] text-[#f5e4b8]/70">
+          <span>{where === 'inside' ? 'in range: earning from the first swap' : where ? 'out of range now: earns once the price reaches it' : 'pick a range to see it here'}</span>
+          <span className="hidden sm:inline">{w.unit}, log scale</span>
+        </figcaption>
+      )}
+      {p.stays && <p className="mt-1 text-[11px] text-white/65" data-testid="range-strip-stains">Stains: where the price has been since {stainsSince(p.stays)}. The darker, the longer.</p>}
     </figure>
   );
 }
@@ -87,7 +104,8 @@ function Mark({ at, left, color, label, low = false }: { at: number; left: numbe
       <span
         data-testid={low ? 'range-strip-label-market' : 'range-strip-label-now'}
         className={`absolute ${low ? 'bottom-1' : 'top-1'} whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.14em]`}
-        style={{ left, color }}
+        // Its own dark ground, drawn outside its box so no label is placed any differently: it is read on plaster, water and gate alike.
+        style={{ left, color, background: '#05080f', boxShadow: '0 0 0 3px #05080f' }}
       >
         {label}
       </span>
