@@ -26,12 +26,22 @@ export interface VenuePoolRow {
   venue?: true;
 }
 
+/** The venue's own pools under one name, drawn as one block ("Call to Arms": btrumpet, BIG BRAIN). */
+export interface VenueBlock {
+  name: string;
+  rows: VenuePoolRow[];
+}
+
 /**
- * The pool's name, which its way in says ("Open BAYLA", "Open Call to Arms"). A room's is its
- * coin's ticker; a pool of the venue's is its own name (owner, 2026-12-18: "its call to arms").
+ * The venue's own pools, a block for each name they carry, in the list's order. The block says the
+ * name (owner, 2026-12-18: "its call to arms"); inside it, each pool is its coin, as a room's row is
+ * (owner, 2026-12-18: "lets build out a call to arms for bigbrain as well"), so two pools never share
+ * a way in called "Open Call to Arms".
  */
-export function poolWord(row: VenuePoolRow): string {
-  return row.venue ? row.name : row.symbol;
+export function venueBlocks(rows: VenuePoolRow[] = venuePoolRows()): VenueBlock[] {
+  const byName = new Map<string, VenuePoolRow[]>();
+  for (const r of rows) if (r.venue) byName.set(r.name, [...(byName.get(r.name) ?? []), r]);
+  return [...byName].map(([name, rows]) => ({ name, rows }));
 }
 
 /**

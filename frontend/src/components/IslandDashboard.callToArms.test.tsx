@@ -51,21 +51,26 @@ describe('IslandDashboard: Call to Arms in the pool list', () => {
     // The island's list holds the island's rooms only.
     const onIsland = screen.getByRole('list', { name: 'Pools on the island' });
     expect(within(onIsland).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(island.map((r) => `/earn/${r.id}`));
-    expect(within(onIsland).queryByRole('link', { name: /call to arms|btrumpet/i })).toBeNull();
+    expect(within(onIsland).queryByRole('link', { name: /call to arms|btrumpet|big brain/i })).toBeNull();
 
-    // Call to Arms is its own frame, named by the pool, saying it is no bungalow; its row shows the
-    // coin's ticker and no number of the island's.
+    // Call to Arms is one frame of its own, saying it is no bungalow, holding both of the venue's pools
+    // (owner, 2026-12-18: "a call to arms for bigbrain as well"): a row a coin, no number of the island's.
+    expect(screen.getAllByRole('region', { name: 'Call to Arms' })).toHaveLength(1);
     const frame = screen.getByRole('region', { name: 'Call to Arms' });
     expect(onIsland.contains(frame)).toBe(false);
     expect(frame).toHaveTextContent(/Not a bungalow/i);
     const own = within(frame).getByRole('list', { name: 'Call to Arms' });
-    const open = within(own).getByRole('link', { name: 'Open Call to Arms' });
-    expect(open).toHaveAttribute('href', '/earn/call-to-arms');
-    expect(open).toHaveTextContent(/^btrumpet/);
-    expect(open).not.toHaveTextContent(new RegExp(String(island.length + 1).padStart(2, '0')));
-    expect(screen.queryByRole('link', { name: 'Open btrumpet' })).toBeNull();
+    const opens = within(own).getAllByRole('link');
+    expect(opens.map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])).toEqual([
+      ['Open btrumpet', '/earn/call-to-arms'],
+      ['Open BIG BRAIN', '/earn/big-brain'],
+    ]);
+    expect(opens[0]).toHaveTextContent(/^btrumpet/);
+    expect(opens[1]).toHaveTextContent(/^BIG BRAIN/);
+    for (const open of opens) expect(open).not.toHaveTextContent(new RegExp(String(island.length + 1).padStart(2, '0')));
+    expect(screen.queryByRole('link', { name: 'Open Call to Arms' })).toBeNull();
 
-    // The summary counts the island's rooms as on the island, and names Call to Arms apart.
+    // The summary counts the island's rooms as on the island, and names Call to Arms apart, once.
     const summary = onIsland.closest('details')!.querySelector('summary')!;
     expect(summary).toHaveTextContent(new RegExp(`^All ${island.length} pools on the island \\+ Call to Arms · \\d chains`));
   }, 30_000);

@@ -1,9 +1,9 @@
 import { lazy, Suspense, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { bungalowExplorerUrl, bungalowTradeRoute, type VenueLadder } from '../../lib/bungalows';
+import { VENUE_LADDERS, bungalowExplorerUrl, bungalowTradeRoute, type VenueLadder } from '../../lib/bungalows';
 import { isSolanaSwapLive } from '../../lib/solana';
 import { usePageTitle } from '../../hooks/usePageTitle';
-import { EDITORIAL_GREEN } from '../../lib/editorial';
+import { EDITORIAL_GREEN, pad2 } from '../../lib/editorial';
 import { rowTerms, venuePoolRows } from '../../lib/venuePools';
 import { ArtImg } from '../ArtImg';
 import { CopyButton } from '../ui/CopyButton';
@@ -23,7 +23,7 @@ const SolanaLadderPoolLive = lazy(() =>
 
 /**
  * A pool of the venue's own (VENUE_LADDERS), at /earn/<id>: Call to Arms, btrumpet's lock ladder
- * (owner, 2026-12-17). The rooms' pool page (BungalowFarmPanel) without its island parts: no island
+ * (owner, 2026-12-17) and BIG BRAIN's (2026-12-18). The rooms' pool page (BungalowFarmPanel) without its island parts: no island
  * status, no heat card, no funding routes under evaluation. Its heading is the page's name and its
  * lede names the coin; the coin's whole address is on the page, because a copy of a ticker is the
  * oldest trick there is.
@@ -33,6 +33,8 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
   // Its terms, from Earn's rows. No "Pool 12 / 12" as a room's sheet has: that number is the
   // island's schedule, and this pool is not in it: its sheet says it is no bungalow (owner, 2026-12-18).
   const row = venuePoolRows().find((r) => r.id === pool.id);
+  // Its sheet in the venue's own set (S-01 btrumpet, S-02 BIG BRAIN): two pages are never one sheet.
+  const sheet = `S-${pad2(VENUE_LADDERS.findIndex((v) => v.id === pool.id) + 1)}`;
   const word = `${pool.title}.`;
   // The rooms' pages fill their word with the rewards still to be paid (BungalowFarmPanel); so does this one.
   const rewards = useRewardLevel(pool.id);
@@ -52,7 +54,7 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
           <SheetRuler />
           {/* No doorway (Fig. 02) and no house: a bungalow's marks; this page draws a chicken pen (LadderHouse, IsoPen). */}
           <div className="mb-8 s01-hero dwg-grain">
-            <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t="Sheet S-01 · Not a bungalow" /></p>
+            <p className="dwg-cap s01-kicker" aria-hidden="true"><span className="dwg-t" data-t={`Sheet ${sheet} · Not a bungalow`} /></p>
             <h1 className="dwg-word s01-word" data-break style={{ '--sym': pool.title.length } as CSSProperties}>
               <FillWord text={word} level={rewards?.left ?? null} />
             </h1>
@@ -106,7 +108,7 @@ export function VenueLadderPanel({ pool }: { pool: VenueLadder }) {
           </div>
 
           <div className="dwg-title s01-title" aria-hidden="true">
-            <div><div className="dwg-tcap" data-cap="Sheet" /><div className="dwg-sheetno" data-no="S-01" /></div>
+            <div><div className="dwg-tcap" data-cap="Sheet" /><div className="dwg-sheetno" data-no={sheet} /></div>
             <div><div className="dwg-tcap" data-cap="Coin" /><div className="dwg-tval" data-ink="room" data-val={pool.symbol} /></div>
             <div><div className="dwg-tcap" data-cap="Chain" /><div className="dwg-tval" data-val="Solana" /></div>
             {row && <div><div className="dwg-tcap" data-cap="Terms" /><div className="dwg-tval" data-val={rowTerms(row.terms)} /></div>}

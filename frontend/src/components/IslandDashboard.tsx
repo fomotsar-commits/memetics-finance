@@ -10,7 +10,7 @@ import { CONNECT_ETHEREUM_WALLET } from '../lib/copy';
 import { hasMixedSolanaSection } from '../lib/routeVoice';
 import { getSolanaSurfaceState, requestSolanaOpen, shortSolanaAddress, solanaToRestore, wantOwnSolana } from '../lib/solanaSurface';
 import { timeAgo } from '../lib/solanaActivity';
-import { CHAIN_LABEL, hasLadder, poolWord, rowTerms, venuePoolRows, type VenuePoolRow } from '../lib/venuePools';
+import { CHAIN_LABEL, hasLadder, rowTerms, venueBlocks, venuePoolRows, type VenuePoolRow } from '../lib/venuePools';
 import {
   OTHER_COIN_MIN_USD, WALLET_CHAIN_LABEL, boostOf, fmtUsd, holdingShares, holdingsTotal, pctText,
   type HoldingRow, type HoldingShare, type NamedLeg, type PositionRow, type WalletChain,
@@ -279,7 +279,7 @@ function PoolRow({ n, row, onShow, figKey, current }: { n: number | null; row: V
           (App.tsx EarnPoolRoute). The whole row is the target. */}
       <Link
         to={`/earn/${row.id}`}
-        aria-label={`Open ${poolWord(row)}`}
+        aria-label={`Open ${row.symbol}`}
         onMouseEnter={onShow}
         onFocus={onShow}
         data-fig-key={figKey}
@@ -788,7 +788,7 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
   // The island's rooms, then the venue's own pools (Call to Arms) apart: owner, 2026-12-17, "i just
   // dont want to confuse bungalows with call to arms".
   const island = pools.filter((r) => !r.venue);
-  const venue = pools.filter((r) => r.venue);
+  const blocks = venueBlocks(pools);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const reduce = prefersReducedMotion();
   const connected = Boolean(board.solanaAddress || board.evmAddress);
@@ -977,7 +977,7 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
         {/* Every pool on the island, one press away: where a position starts. */}
         <details className="group/pools mt-6 border-t border-white/25 [grid-area:pools]">
           <summary className="flex items-center justify-between gap-3 min-h-[52px] cursor-pointer select-none list-none font-mono text-[11px] uppercase tracking-[0.16em] text-[#f5e4b8]/80 hover:text-[#22c55e] [&::-webkit-details-marker]:hidden">
-            <span>All {island.length} pools on the island{venue.map((v) => ` + ${v.name}`).join('')} · {chains} chains</span>
+            <span>All {island.length} pools on the island{blocks.map((b) => ` + ${b.name}`).join('')} · {chains} chains</span>
             <span aria-hidden="true" className="text-[16px] transition-transform duration-300 group-open/pools:rotate-45">+</span>
           </summary>
           <p className="flex items-center gap-2.5 pb-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#f5e4b8]/70">
@@ -990,19 +990,19 @@ export function IslandDashboard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) 
               return <PoolRow key={row.id} n={i + 1} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
             })}
           </ol>
-          {/* The venue's own pools, each in a frame of its own: never the island's next number. */}
-          {venue.map((row, i) => {
-            const f = poolFig(row, island.length + i);
-            return (
-              <CallToArmsFrame key={row.id} row={row} heading="p" className="mt-6 -mx-3 px-3 pt-4 md:-mx-4 md:px-4">
-                {(headingId) => (
-                  <ol className="min-w-0 border-t border-white/25" aria-labelledby={headingId}>
-                    <PoolRow n={null} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />
-                  </ol>
-                )}
-              </CallToArmsFrame>
-            );
-          })}
+          {/* The venue's own pools, in a frame of their own: never the island's next numbers. */}
+          {blocks.map((block) => (
+            <CallToArmsFrame key={block.name} block={block} heading="p" className="mt-6 -mx-3 px-3 pt-4 md:-mx-4 md:px-4">
+              {(headingId) => (
+                <ol className="min-w-0 border-t border-white/25" aria-labelledby={headingId}>
+                  {block.rows.map((row) => {
+                    const f = poolFig(row, pools.indexOf(row));
+                    return <PoolRow key={row.id} n={null} row={row} onShow={show(f)} figKey={f.key} current={isCurrent(f)} />;
+                  })}
+                </ol>
+              )}
+            </CallToArmsFrame>
+          ))}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6">
             {/* The venue's OWN earning surface: its pools belong to the factory this venue deployed. */}
             <Link to="/liquidity"

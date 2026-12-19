@@ -32,6 +32,8 @@ describe("Earn's addresses", () => {
       const m = await import('./earnRoutes');
       expect(m.isEarnPoolId('call-to-arms')).toBe(opens);
       expect(m.isVenuePoolId('call-to-arms')).toBe(opens);
+      expect(m.isEarnPoolId('big-brain')).toBe(opens);
+      expect(m.isVenuePoolId('big-brain')).toBe(opens);
       expect(m.isVenuePoolId('bayla'), "a resident's pool is never the venue's").toBe(false);
     } finally {
       vi.unstubAllEnvs();

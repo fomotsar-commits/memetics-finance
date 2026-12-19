@@ -155,6 +155,7 @@ export const SOLANA_STAKE_POOLS = Object.freeze(
     ["9LunTnw1r4Xtjb86Cf9UeMTQMREmx3yc61CqzVLyBdGG", "ladder", "4XKGjKaKowFvL5sYwh2AKx72vj9iwC8MNvpL44E9pump"], // BRAINLET lock ladder
     ["AenisnJhCvL7cPz49T7UHhePvBi1bjhJAfY4bV2t1Hgw", "ladder", "5ad4puH6yDBoeCcrQfwV5s9bxvPnAeWDoYDj3uLyBS8k"], // RIZZ lock ladder
     ["9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4", "ladder", "5EXxJQ7cM7UmHiLbHWicT66RTtfM8AMqq4J3ibuhpump"], // btrumpet lock ladder (Call to Arms, a venue pool)
+    ["Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z", "ladder", "J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump"], // BIG BRAIN lock ladder (Call to Arms, a venue pool)
   ].map(([pool, kind, mint]) => Object.freeze({ pool, kind, mint })),
 );
 

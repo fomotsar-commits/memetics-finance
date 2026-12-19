@@ -3,7 +3,7 @@ import { BUNGALOWS, venueLadderById } from '../../lib/bungalows';
 import { doorArt } from '../../lib/doorArt';
 import { artSrcSet } from '../../lib/artSrcSet';
 import { EDITORIAL_BG, EDITORIAL_GRAIN, EDITORIAL_GREEN, EDITORIAL_INK, HEADING_FONT, pad2 } from '../../lib/editorial';
-import { CHAIN_LABEL, hasLadder, islandPoolRows, poolWord, rowTerms, venuePoolRows, type VenuePoolRow } from '../../lib/venuePools';
+import { CHAIN_LABEL, hasLadder, islandPoolRows, rowTerms, venueBlocks, type VenuePoolRow } from '../../lib/venuePools';
 import { CallToArmsFrame } from './CallToArmsFrame';
 import { CardArt } from '../ui/CardArt';
 import { FinePrint } from '../ui/FinePrint';
@@ -144,7 +144,7 @@ function Row({ n, row, current, onActive }: { n: number | null; row: VenuePoolRo
           onFocus={() => onActive?.(row.id)}
           className="inline-flex items-center justify-center md:justify-between gap-2.5 w-11 h-11 md:w-full md:h-auto md:min-h-[44px] md:pl-3.5 md:pr-3 border border-white/20 no-underline font-mono text-[11px] uppercase tracking-[0.14em] text-[#f5e4b8] transition-colors duration-300 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#22c55e] group-hover/row:bg-[#22c55e] group-hover/row:border-[#22c55e] group-hover/row:text-[#05080f] group-focus-within/row:bg-[#22c55e] group-focus-within/row:border-[#22c55e] group-focus-within/row:text-[#05080f]"
         >
-          <span className="max-md:sr-only text-left leading-[1.35] lg:whitespace-nowrap">Open {poolWord(row)}</span>
+          <span className="max-md:sr-only text-left leading-[1.35] lg:whitespace-nowrap">Open {row.symbol}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
             className="flex-shrink-0 transition-transform duration-300 group-hover/row:translate-x-0.5">
             <path d="M4 12h15M13 6l6 6-6 6" />
@@ -245,21 +245,21 @@ export function VenuePoolIndex({ activeId = null, onActive }: {
 }
 
 /**
- * The venue's own pools (Call to Arms), under the island's sheet on Earn, each in a frame of its
- * own (CallToArmsFrame): no number from the island's schedule, and no house on its drawing to light.
- * Nothing at all where the build lists none.
+ * The venue's own pools (Call to Arms), under the island's sheet on Earn, in a frame of their own
+ * (CallToArmsFrame), one row a coin: no number from the island's schedule, and no house on its
+ * drawing to light. Nothing at all where the build lists none.
  */
 export function CallToArmsIndex({ className = '' }: { className?: string }) {
-  const rows = venuePoolRows().filter((r) => r.venue);
-  if (rows.length === 0) return null;
+  const blocks = venueBlocks();
+  if (blocks.length === 0) return null;
   return (
     <div className={`grid gap-6 ${className}`}>
-      {rows.map((row) => (
-        <CallToArmsFrame key={row.id} row={row} className="px-4 pt-5 pb-2 md:px-7 lg:px-10">
+      {blocks.map((block) => (
+        <CallToArmsFrame key={block.name} block={block} className="px-4 pt-5 pb-2 md:px-7 lg:px-10">
           {(headingId) => (
             <table role="table" aria-labelledby={headingId} className="block w-full text-left">
               <tbody className="block border-t border-white/25">
-                <Row n={null} row={row} current={false} />
+                {block.rows.map((row) => <Row key={row.id} n={null} row={row} current={false} />)}
               </tbody>
             </table>
           )}

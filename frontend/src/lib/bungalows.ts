@@ -3,6 +3,7 @@ import type { GeckoNetwork } from './geckoTerminal/pools';
 import { BUNGALOW_ART_FILES } from './bungalowArtPools';
 import { safeGetItem, safeSetItem } from './storage';
 import { TOWELI_ADDRESS } from './constants';
+import { coinArt } from './coinArt';
 
 // Jungle Bay Island: the bungalows and one open lot, from the island's published canon (memetics.wtf
 // SPOTS + SIGNSV2). Addresses are verbatim: re-read the source, never guess or "fix" one.
@@ -167,13 +168,18 @@ export interface VenueLadder extends Bungalow {
   title: string;
 }
 
-/** Owner, 2026-12-17: btrumpet stakes "same like bayla", on its own Earn page called Call to Arms.
- *  Its pool is PDA ['pool', btrumpet's mint, nonce 0] off LADDER_MAINNET_PROGRAM
- *  (lib/ladder/program.test.ts derives it), created by the deployer with the rooms' terms and accepted
+/** Owner, 2026-12-17: btrumpet stakes "same like bayla", on its own Earn page called Call to Arms;
+ *  2026-12-18: "lets build out a call to arms for bigbrain as well with the whole bayla staking ladder".
+ *  Each pool is PDA ['pool', the coin's mint, nonce 0] off LADDER_MAINNET_PROGRAM
+ *  (lib/ladder/program.test.ts derives them), created by the deployer with the rooms' terms and accepted
  *  by the Squads vault. */
 export const VENUE_LADDER_POOLS = {
   'call-to-arms': '9jFFoisaLGVFyHMCeM4F2sUoia9xuS5RjwJ5bjDd5uF4',
+  'big-brain': 'Dkd19vJ3cgta3TrkghwNpskFBGHLQK54snr6uWGVqB5Z',
 } as const;
+
+/** BIG BRAIN's mint: a classic SPL coin, 6 decimals, mint and freeze authority none (read 2026-12-18). */
+const BIG_BRAIN_MINT = 'J9zjM2nn4DBYpFy3qrReaUzY66g4EFMwLa61YSGCpump';
 
 /**
  * The venue's own staking pools, for coins that are not island residents. Not in BUNGALOWS, so the
@@ -198,6 +204,24 @@ export const VENUE_LADDERS: readonly VenueLadder[] = LADDER_PROGRAM_IS_MAINNET
         thumb: '/tokens/coins/btrumpet.webp',
         thumbPosition: '50% 50%',
         ladderPool: VENUE_LADDER_POOLS['call-to-arms'],
+        live: true,
+      },
+      {
+        id: 'big-brain',
+        title: 'Call to Arms',
+        // Its mint's metadata (Metaplex, read 2026-12-18): name and ticker are both "BIG BRAIN".
+        name: 'BIG BRAIN',
+        symbol: 'BIG BRAIN',
+        chain: 'solana',
+        address: BIG_BRAIN_MINT,
+        decimals: 6,
+        status: 'Venue pool',
+        tagline: 'A pool of the venue, not an island bungalow.',
+        accent: '#e98bb0',
+        // No file of ours: the picture DEX Screener shows for its address (coinArt), as every other coin's.
+        thumb: coinArt('solana', BIG_BRAIN_MINT)!,
+        thumbPosition: '50% 50%',
+        ladderPool: VENUE_LADDER_POOLS['big-brain'],
         live: true,
       },
     ]
