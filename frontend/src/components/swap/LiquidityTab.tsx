@@ -673,7 +673,7 @@ export function LiquidityTab({
   // Said where the button is: the page's banner saying the same is a screen above it on a phone.
   const switchFirst = isConnected && venue && tokenB && !landed && !liq.walletOnChain && (
     <p className="text-white/80 text-[12px]" data-testid="liquidity-switch-first">
-      Your wallet is on {networkName(walletChainId)}. It will ask to switch to {networkName(chainId)} first.
+      Your wallet is on {networkName(liq.walletChain)}. It will ask to switch to {networkName(chainId)} first.
     </p>
   );
 

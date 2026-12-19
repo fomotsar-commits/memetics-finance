@@ -627,6 +627,8 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
     isSwitching: onChain.switching,
     /** The wallet is on this network: a send goes straight to it, with no switch first. */
     walletOnChain: onChain.there,
+    /** The network the wallet is on now, as the wallet names it. */
+    walletChain: onChain.walletChain,
     isConfirming,
     isSuccess,
     isLiquidityReceipt,

@@ -9,7 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-19
 
-- Pools on Ethereum, Base and Robinhood Chain, and the curve: when your wallet is on another network than the page, the button now asks your wallet to switch first, then sends. Before, it stopped at “The current chain of the wallet (id: 1) does not match the target chain…”, so a Base pool could not be taken out of from a wallet left on Ethereum. If you refuse the switch, nothing is sent and the page says so.
+- Pools on Ethereum, Base and Robinhood Chain, the curve, and the island order on the swap page: when your wallet is on another network than the page, the button now asks your wallet to switch first, then sends. Before, it stopped at “The current chain of the wallet (id: 1) does not match the target chain…”, so a Base pool could not be taken out of from a wallet left on Ethereum. If you refuse the switch, nothing is sent and the page says so.
 
 ### 2026-12-18
 

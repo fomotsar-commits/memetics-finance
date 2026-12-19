@@ -298,6 +298,7 @@ vi.mock('wagmi', () => {
     isConnected: state.account.isConnected,
     isConnecting: false,
     isDisconnected: !state.account.isConnected,
+    chainId: state.chainId,
     chain: { id: state.chainId },
   });
 

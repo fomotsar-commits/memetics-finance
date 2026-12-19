@@ -22,8 +22,12 @@ const ME = '0x1111111111111111111111111111111111111111';
 
 const PAIR = '0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a';
 const w = vi.hoisted(() => ({
-  /** The network the wallet is on: wagmi's useChainId. */
+  /** The network the wallet is on, as its connection names it (useAccount().chainId). */
   walletChain: 1,
+  /** wagmi's remembered network (useChainId): it follows the wallet only onto networks this site serves. */
+  configChain: undefined as number | undefined,
+  /** The other coin in the wallet. */
+  coinBalance: 0n,
   /** Whether the wallet has the switch request open (useSwitchChain's isPending). */
   switching: false,
   pairs: {} as Record<string, string>,
@@ -45,15 +49,15 @@ vi.mock('wagmi', () => {
       case 'getReserves': return onPair ? is([14_683_698_429_389_880n, 521_184n * E18, 0]) : { status: 'failure' as const };
       case 'token0': return onPair ? is(w.weth) : { status: 'failure' as const };
       case 'totalSupply': return is(86_870_023_681_765_074_245n);
-      case 'balanceOf': return is(onPair ? w.lp : 0n);
+      case 'balanceOf': return is(onPair ? w.lp : w.coinBalance);
       case 'allowance': return is(w.allowance);
       case 'kLast': return is(1n);
       default: throw new Error(`unstubbed read: ${c.functionName}`);
     }
   };
   return {
-    useAccount: () => ({ address: '0x1111111111111111111111111111111111111111', isConnected: true }),
-    useChainId: () => w.walletChain,
+    useAccount: () => ({ address: '0x1111111111111111111111111111111111111111', isConnected: true, chainId: w.walletChain }),
+    useChainId: () => w.configChain ?? w.walletChain,
     useSwitchChain: () => ({ switchChainAsync: w.switchChainAsync, isPending: w.switching }),
     useWalletClient: () => ({ data: undefined }),
     useBalance: ({ query }: { query: { enabled: boolean } }) => ({ data: query.enabled ? { value: E18, decimals: 18 } : undefined, isError: false }),
@@ -100,6 +104,8 @@ function takeOutAll() {
 
 beforeEach(() => {
   w.walletChain = 1;
+  w.configChain = undefined;
+  w.coinBalance = 0n;
   w.switching = false;
   w.pairs = { [base.factory.toLowerCase()]: PAIR };
   w.weth = base.weth;
@@ -172,12 +178,43 @@ describe('a Base take-out from a wallet left on Ethereum', () => {
     expect(w.toastError).toHaveBeenCalledWith('Your wallet could not switch to Base, so nothing was sent. Switch it to Base in the wallet, then try again.');
   });
 
+  it('putting coins in also switches first, then sends addLiquidityETH on Base', async () => {
+    w.allowance = 2n ** 255n;
+    w.coinBalance = 10n ** 30n;
+    view = render(form());
+    fireEvent.change(screen.getByRole('textbox', { name: 'ETH to put in' }), { target: { value: '0.001' } });
+    expect(last()).toHaveTextContent(/^Hold to/);
+    expect(screen.getByTestId('liquidity-switch-first')).toHaveTextContent('Your wallet is on Ethereum. It will ask to switch to Base first.');
+    await holdPress(last());
+    await settle();
+    expect(w.switchChainAsync).toHaveBeenCalledWith({ chainId: BASE });
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ address: base.router, functionName: 'addLiquidityETH', chainId: BASE, account: ME });
+    expect(w.switchChainAsync.mock.invocationCallOrder[0]!).toBeLessThan(w.writeContract.mock.invocationCallOrder[0]!);
+  });
+
   it('while the wallet has the switch open, the button says so and cannot be pressed again', () => {
     takeOutAll();
     w.switching = true;
     view.rerender(form());
     expect(last()).toHaveTextContent('Switch to Base in your wallet…');
     expect(last()).toBeDisabled();
+  });
+});
+
+describe('a wallet on a network this site does not serve', () => {
+  it('is named as the wallet names it, and asked to switch: wagmi\'s remembered Base is not where the wallet is', async () => {
+    // BNB Chain: wagmi keeps its last served network, Base, while the wallet sits on 56.
+    w.walletChain = 56;
+    w.configChain = BASE;
+    takeOutAll();
+    expect(screen.getByTestId('liquidity-switch-first')).toHaveTextContent('Your wallet is on BNB Chain. It will ask to switch to Base first.');
+    fireEvent.click(last());
+    expect(w.writeContract).not.toHaveBeenCalled();
+    await settle();
+    expect(w.switchChainAsync).toHaveBeenCalledWith({ chainId: BASE });
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ functionName: 'approve', chainId: BASE });
   });
 });
 
