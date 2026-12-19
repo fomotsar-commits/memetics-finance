@@ -451,6 +451,22 @@ describe('naming the token (owner, 2026-10-22: every coin shows its ticker; a co
 });
 
 describe('picking a range', () => {
+  it('against where the price has been: the pool’s record, read once, stains the wall; one that does not read leaves it bare', async () => {
+    const record = { address: 'o', initialized: true, observationIndex: 1, poolId: POOL.toBase58(), observations: Array.from({ length: 100 }, (_, i) => (i === 0 ? { blockTimestamp: 1_766_000_000, tickCumulative: 0n } : i === 1 ? { blockTimestamp: 1_766_003_600, tickCumulative: BigInt(TICK) * 3_600n } : { blockTimestamp: 0, tickCumulative: 0n })) };
+    const priceRecord = vi.fn(async () => ({ kind: 'ok' as const, value: { record, chainTime: 1_766_010_000n } }));
+    show({ ...readers(), priceRecord });
+    const open = await screen.findByTestId('range-open');
+    expect(await within(open).findByTestId('range-strip-stains')).toHaveTextContent('Stains: where the price has been since 17 Dec. The darker, the longer.');
+    expect(within(open).getByTestId('price-stains')).toBeInTheDocument();
+    expect(priceRecord).toHaveBeenCalledTimes(1);
+    cleanup();
+    show({ ...readers(), priceRecord: vi.fn(async () => ({ kind: 'unread' as const, detail: 'down' })) });
+    const bare = await screen.findByTestId('range-open');
+    await within(bare).findByTestId('range-strip');
+    expect(within(bare).queryByTestId('price-stains')).toBeNull();
+    expect(within(bare).queryByTestId('range-strip-stains')).toBeNull();
+  });
+
   it('draws the range: this pool’s price and the market’s on one axis, the picked range as a band that says whether the price is in it', async () => {
     show(readers({ market: { kind: 'ok', solPerToken: 0.0004, source: 'Jupiter' } }));
     const open = await screen.findByTestId('range-open');
@@ -712,7 +728,17 @@ describe('your positions', () => {
     const rows = await within(card).findAllByTestId('range-position');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('In range: earning fees now.');
-    expect(rows[1]!.textContent).toContain('Out of range (the price is below it): earning nothing until the price comes back into it.');
+    // BAYLA is this pool's second coin, so ticks above the price are PRICES below it: the sentence, the drawing and the
+    // range's own figures agree (it said "below" until 2026-12-17).
+    expect(BAYLA_IS_0).toBe(false);
+    expect(rows[1]!.textContent).toContain('Out of range (the price is above it): earning nothing until the price comes back into it.');
+    const strips = rows.map((r) => within(r).getByTestId('range-strip'));
+    expect(strips.map((x) => x.getAttribute('data-where'))).toEqual(['inside', 'above']);
+    const band = within(rows[1]!).getByTestId('range-strip-band');
+    expect(band).toHaveAttribute('data-shut');
+    expect(parseFloat(within(rows[1]!).getByTestId('range-strip').querySelector<HTMLElement>('.rgate-float')!.style.left)).toBeGreaterThan(parseFloat(band.style.left) + parseFloat(band.style.width));
+    // What did not work out is hatched beside its words.
+    expect([...rows[1]!.querySelectorAll('.notread')].map((x) => x.textContent)).toEqual(['could not be worked out just now; Collect pays them in full all the same']);
     expect(rows[1]!.textContent).toContain('could not be worked out just now; Collect pays them in full all the same');
     expect(card.textContent).toContain(`A position (${key(99).toBase58()}) could not be read just now`);
     // Collect asks for a take-out of nothing, with no Review press (one press); Close for the closing.

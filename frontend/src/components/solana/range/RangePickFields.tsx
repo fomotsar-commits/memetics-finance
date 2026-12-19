@@ -2,6 +2,7 @@ import { priceNumber, rangePrices, type Pair, type Preset, type Price } from '..
 import { formatSolPrice } from '../../../lib/solana/lp/format';
 import { Notice, Row } from '../curve/ui';
 import type { RangePick } from './rangePick';
+import type { PriceStays } from '../../../lib/solana/lp/priceStains';
 import { RangeStrip } from './RangeStrip';
 import { RangeDrag } from './RangeDrag';
 import { RangeHoldingsDial } from './RangeHoldingsDial';
@@ -15,6 +16,8 @@ export interface StripPrices {
   nowMark: string;
   /** The market's price in the pool's coin per token; null while unread or when there is none. */
   market: number | null;
+  /** Where the pool's price has been, for the stains on the strip's wall; none for a pool not opened yet. */
+  stays?: PriceStays | null;
 }
 
 /**
@@ -106,6 +109,7 @@ export function RangePickFields({
       <RangeStrip
         now={priceNumber(strip.now)}
         market={strip.market}
+        stays={strip.stays}
         lo={r ? priceNumber(rangePrices(pair, r).min) : null}
         hi={r ? priceNumber(rangePrices(pair, r).max) : null}
         nowName={strip.nowName}

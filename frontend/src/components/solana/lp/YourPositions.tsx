@@ -9,7 +9,7 @@ import { feeNow } from '../../../lib/solana/lp/transferFee';
 import { formatWhen, vaultFreezer, withdrawalsState } from '../../../lib/solana/lp/poolHealth';
 import { swapEnabled } from '../../../lib/solana/cpswap/program';
 import { tokenText } from '../../../lib/solana/lp/format';
-import { pairLabel } from '../../../lib/solana/lp/identity';
+import { pairLabel, tokenSymbol } from '../../../lib/solana/lp/identity';
 import { LEDGER_COPY, LEDGER_LABELS, ledgerFigures, ledgerText, ledgerUnits, type LedgerEntry, type LedgerLine, type LedgerRead } from '../../../lib/solana/lp/ledger';
 import { feeClaimOf } from '../../../lib/solana/lp/feeClaim';
 import { DEFAULT_SLIPPAGE_BPS } from '../curve/uiFormat';
@@ -25,6 +25,7 @@ import { SolanaConnectButton } from '../SolanaConnectButton';
 import { WalletAppHint } from '../curve/WalletNeeded';
 import { Card, Notice, Row } from '../curve/ui';
 import { CardArt } from '../../ui/CardArt';
+import { NotRead } from '../../ui/NotRead';
 import { Tell } from '../../ui/Tell';
 import { FinePrint } from '../../ui/FinePrint';
 import { AddressRow } from './AddressRow';
@@ -32,6 +33,7 @@ import { LeaveWithoutThisSite, LpSummary } from './LpDisclosures';
 import { lpHeld, withdrawOffer, type WithdrawOffer } from './offers';
 import { explorerOf } from './panelKit';
 import { RemoveLiquidityPanel } from './RemoveLiquidityPanel';
+import { ShareTank } from './ShareTank';
 import { useLpWrites, type LpWrites } from './useLpWrites';
 import type { LpClaimBasis } from '../curve/ports';
 import { WholeDates } from './WholeDates';
@@ -454,12 +456,14 @@ function PositionRow({
         Too small to take out at the pool&apos;s current size: one side would round to zero.
       </Notice>
     ) : (
-      <Notice tone="warn">Its value could not be worked out.</Notice>
+      <Notice tone="warn">
+        <NotRead>Its value could not be worked out.</NotRead>
+      </Notice>
     );
   const tokenCheck = (
     <Row
       label="Token check"
-      value={!safety ? 'not read' : safety.kind === 'read' ? VERDICT_WORD[safety.verdict] : safety.kind === 'absent' ? 'not a token' : 'not read'}
+      value={safety?.kind === 'read' ? VERDICT_WORD[safety.verdict] : safety?.kind === 'absent' ? 'not a token' : <NotRead />}
       mono={false}
     />
   );
@@ -878,6 +882,7 @@ function LedgerBlock({
     <div className="relative space-y-1.5" data-testid="lp-ledger" data-ledger={r ? r.kind : working ? 'reading' : 'idle'}>
       {r?.kind === 'ok' && lines ? (
         <>
+          <ShareTank key={r.figures.provenShares.toString()} figures={r.figures} view={view} units={u} tokenName={tokenSymbol(view.tokenMint, safety)} />
           <LedgerRow {...lines.putIn} />
           {lines.takenOut && <LedgerRow {...lines.takenOut} />}
           {worth}

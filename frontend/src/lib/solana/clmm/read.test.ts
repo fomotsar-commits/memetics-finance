@@ -4,9 +4,9 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import type { SolanaRpc } from '../../launcher/solana/curve/rpc';
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '../cpswap/ix';
 import { getDeltaAmountsSigned, getSqrtPriceAtTick } from './math';
-import { decodePoolState, deriveAmmConfig, deriveObservation, derivePersonalPosition, derivePool, deriveTickArray, deriveVault, sortMints } from './program';
+import { ACCOUNT_OBSERVATION_STATE, OBSERVATION_LEN, OBSERVATION_OFFSETS, OBSERVATION_STATE_LEN, OBSERVATION_STATE_OFFSETS, decodePoolState, deriveAmmConfig, deriveObservation, derivePersonalPosition, derivePool, deriveTickArray, deriveVault, sortMints } from './program';
 import { encodeAmmConfig, encodePool, encodePosition, encodeTickArray, type RewardFields } from './encode.fixture';
-import { positionNeedsExtension, rangeStatus, readBandsNear, readFeeTiers, readFreezeAuthority, readPairPools, readWalletPositions } from './read';
+import { positionNeedsExtension, rangeStatus, readBandsNear, readFeeTiers, readFreezeAuthority, readPairPools, readPriceRecord, readWalletPositions } from './read';
 import { encodeMint } from '../../launcher/solana/write/testkit.fixture';
 
 /**
@@ -229,6 +229,48 @@ describe("a wallet's positions", () => {
     const r = await readWalletPositions(rpc, PROG, ME);
     if (r.kind !== 'ok') throw new Error(r.detail);
     expect(r.value.positions[0]!.fees).toEqual({ fee0: 0n, fee1: 0n });
+  });
+
+  /** A price record of two slots, by the program's own layout, that names `pool`. */
+  function recordBytes(pool: PublicKey): Uint8Array {
+    const d = new Uint8Array(OBSERVATION_STATE_LEN);
+    const v = new DataView(d.buffer);
+    d.set(ACCOUNT_OBSERVATION_STATE, 0);
+    d[OBSERVATION_STATE_OFFSETS.initialized] = 1;
+    v.setUint16(OBSERVATION_STATE_OFFSETS.observationIndex, 1, true);
+    d.set(pool.toBytes(), OBSERVATION_STATE_OFFSETS.poolId);
+    [[1_000, 0n], [1_300, -90_000n]].forEach(([at, sum], i) => {
+      const o = OBSERVATION_STATE_OFFSETS.observations + i * OBSERVATION_LEN;
+      v.setUint32(o + OBSERVATION_OFFSETS.blockTimestamp, Number(at), true);
+      v.setBigInt64(o + OBSERVATION_OFFSETS.tickCumulative, BigInt(sum!), true);
+    });
+    return d;
+  }
+
+  it('brings the pool’s own price record in the same calls; one of another pool or program is not read, and stops nothing', async () => {
+    const OBS = deriveObservation(PROG, POOL);
+    const view = decodePoolState(POOL.toBase58(), poolData())!;
+    expect(view.observationKey).toBe(OBS.toBase58());
+    for (const [account, is] of [
+      [{ owner: PROG, data: recordBytes(POOL) }, 1],
+      [{ owner: PROG, data: recordBytes(ME) }, null],
+      [{ owner: ME, data: recordBytes(POOL) }, null],
+      [null, null],
+    ] as const) {
+      const { c } = walletWith();
+      if (account) c.set(OBS, account);
+      c.set(CLOCK, clockAt(1_400n));
+      const r = await readWalletPositions(c.rpc, PROG, ME);
+      if (r.kind !== 'ok') throw new Error(r.detail);
+      const p = r.value.positions[0]!;
+      expect(p.priceRecord?.observationIndex ?? null).toBe(is);
+      expect(p.fees).not.toBeNull();
+      expect(c.calls.filter((m) => m === 'getMultipleAccounts')).toHaveLength(3);
+      const alone = await readPriceRecord(c.rpc, PROG, view);
+      if (alone.kind !== 'ok') throw new Error(alone.detail);
+      expect(alone.value.record?.observations[1]?.tickCumulative ?? null).toBe(is === null ? null : -90_000n);
+      expect(alone.value.chainTime).toBe(1_400n);
+    }
   });
 
   it('past 100 keys, each position’s record, pool, tier, two bands and the Clock are read in one call', async () => {

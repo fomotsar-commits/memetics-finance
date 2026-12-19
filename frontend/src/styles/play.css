@@ -227,3 +227,97 @@ button.pair-tile:not([data-taken], :disabled):hover::before { height: 14%; borde
 /* Forced colours paint no background into text: the word goes back to plain ink. */
 @media (forced-colors: active) { .fillw, .fillw.fillw-name { color: CanvasText; } .fillw::before { content: none; } }
 .s01-left { display: block; margin-top: 4px; color: var(--dwg-spot, #e3b341); font-weight: 600; }
+
+/* ── Not read (components/ui/NotRead.tsx): hatched, as a draughtsman marks what was not surveyed. Never a zero. ── */
+.notread > i { display: inline-block; width: 26px; height: 0.72em; margin-right: 7px; vertical-align: -0.02em; border: 1px solid rgba(245, 228, 184, 0.55); background: repeating-linear-gradient(-45deg, rgba(245, 228, 184, 0.6) 0 1px, transparent 1px 5px); }
+
+/* ── Stains (components/ui/StainWall.tsx): where a price stood, on the wall over the water. ── */
+/* Pale plaster, so the longer it stood the darker the mark. Damp rises from the water and gives out up the wall. */
+.pdeep-wall, .rgate-wall { background: linear-gradient(#8e7f5e, #b9a77e); }
+.stain { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.12), #000 62%); mask-image: linear-gradient(rgba(0, 0, 0, 0.12), #000 62%); }
+
+/* ── A pool, cut open under its card (components/solana/lp/PoolDeep.tsx): 50 px of water is $1,000, for every pool. ── */
+.pdeep { position: relative; margin-top: -12px; overflow: hidden; border: 1px solid rgba(245, 228, 184, 0.16); border-top: 0; background: #05080f; }
+.dwg-sheet[data-sheet='P'] .pdeep { margin-top: 0; border-inline: 0; }
+.pdeep-wall { position: relative; height: 70px; }
+.pdeep-wall[data-unread] { background: repeating-linear-gradient(-45deg, rgba(245, 228, 184, 0.28) 0 1px, transparent 1px 8px); }
+.pdeep-market { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #fff; box-shadow: 0 0 0 1px rgba(5, 8, 15, 0.55); }
+.pdeep-float { position: absolute; z-index: 2; bottom: -8px; width: 18px; height: 18px; margin-left: -9px; border: 2px solid #fff; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1px rgba(5, 8, 15, 0.6), 0 0 22px rgba(34, 197, 94, 0.75); }
+.pdeep-end { position: absolute; left: 0; top: 0; padding: 4px 8px; background: #05080f; font: 600 12px/1.2 var(--font-family-mono); color: #f5e4b8; }
+.pdeep-end[data-right] { left: auto; right: 0; }
+.pdeep-end::before, .pdeep-mark::before, .pdeep-jup::before, .stk-name::before, .stk-brim::before { content: attr(data-t); content: attr(data-t) / ""; }
+/* One scale of dark too: the light is gone at the same depth in every pool (600 px, $12,000). */
+.pdeep-water { position: relative; overflow: hidden; background: linear-gradient(#2f9db3, #17627a 90px, #0c3550 220px, #071a2d 400px, #030914 600px); border-top: 2px solid #aeeef8; }
+.pdeep[data-depth='unread'] .pdeep-water { border-top: 1px dashed rgba(174, 238, 248, 0.6); background: repeating-linear-gradient(-45deg, rgba(90, 209, 230, 0.4) 0 1px, transparent 1px 9px); }
+.pdeep[data-depth='reading'] .pdeep-water { border-top-color: rgba(174, 238, 248, 0.3); background: rgba(90, 209, 230, 0.06); }
+.pdeep-water[data-cut] { -webkit-mask-image: linear-gradient(#000 calc(100% - 60px), transparent); mask-image: linear-gradient(#000 calc(100% - 60px), transparent); }
+/* Light through the surface, and air going up it. */
+.pdeep[data-depth='read'] .pdeep-water::before { content: ''; position: absolute; inset: 0 -20%; background: linear-gradient(107deg, transparent 6%, rgba(255, 255, 255, 0.17) 11%, transparent 18%, transparent 29%, rgba(255, 255, 255, 0.09) 31%, transparent 33%, transparent 41%, rgba(255, 255, 255, 0.15) 49%, transparent 54%, transparent 66%, rgba(255, 255, 255, 0.07) 68%, transparent 69%, transparent 74%, rgba(255, 255, 255, 0.14) 80%, transparent 89%); -webkit-mask-image: linear-gradient(#000, transparent 240px); mask-image: linear-gradient(#000, transparent 240px); }
+.pdeep-air { position: absolute; inset: 0; background: radial-gradient(circle at 23% 31%, rgba(220, 250, 255, 0.5) 0 2px, transparent 2.6px) 0 0 / 419px 263px, radial-gradient(circle at 71% 64%, rgba(220, 250, 255, 0.4) 0 1.2px, transparent 1.8px) 0 0 / 311px 193px, radial-gradient(circle at 44% 12%, rgba(220, 250, 255, 0.35) 0 2.6px, transparent 3.2px) 0 0 / 613px 341px; opacity: 0.6; }
+.pdeep-mark { position: absolute; right: 0; width: 18px; border-top: 1px solid rgba(245, 228, 184, 0.6); }
+.pdeep-mark::before { position: absolute; right: 24px; top: -8px; font: 500 12px/1.3 var(--font-family-mono); color: rgba(245, 228, 184, 0.92); text-shadow: 0 0 4px #05080f; }
+.pdeep-jup { position: absolute; left: 0; right: 0; border-top: 2px solid #6fe09a; }
+.pdeep-jup::before { position: absolute; left: 12px; right: 12px; top: 6px; font: 600 13px/1.3 var(--font-family-body, inherit); color: #bff5d2; text-shadow: 0 1px 4px #05080f; }
+.pdeep-say, .pdeep-floor { margin: 0; padding: 8px 12px; font-size: 12.5px; line-height: 1.4; color: rgba(245, 228, 184, 0.85); }
+.pdeep-say { border-top: 1px solid rgba(245, 228, 184, 0.2); }
+.pdeep-key { display: inline-block; margin-left: 12px; white-space: nowrap; }
+.pdeep-key > i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border: 1.5px solid #fff; border-radius: 50%; background: #22c55e; vertical-align: -1px; }
+.pdeep-key > i[data-k='market'] { width: 0; height: 12px; margin-left: 12px; border-width: 0 0 0 2px; border-radius: 0; vertical-align: -2px; }
+.pdeep-floor { border-top: 3px solid #8a6b3a; background: #17120c; font-size: 13px; }
+.pdeep-floor b { color: #f5e4b8; }
+@media (prefers-reduced-motion: no-preference) {
+  .pdeep-float { animation: pdeep-bob 3.4s ease-in-out infinite; }
+  .pdeep-water::before { animation: pdeep-light 9s ease-in-out infinite alternate; }
+  .pdeep-air { animation: pdeep-air 22s linear infinite; }
+}
+@keyframes pdeep-bob { 50% { transform: translateY(-4px) rotate(5deg); } }
+@keyframes pdeep-light { to { transform: translateX(5%); } }
+@keyframes pdeep-air { to { background-position: 0 -263px, 0 -193px, 0 -341px; } }
+
+/* ── A share of a pool (components/solana/lp/ShareTank.tsx): the outline is what went in, the water what is there now. ── */
+.stk { padding: 2px 0 6px; }
+.stk-row { display: flex; align-items: stretch; gap: 14px; max-width: 460px; }
+.stk-tank { position: relative; flex: 1 1 auto; display: flex; height: 150px; padding-top: 14px; border: 2px solid rgba(245, 228, 184, 0.55); border-top: 0; background: rgba(5, 8, 15, 0.7); }
+.stk-col { position: relative; flex: 1 1 0; }
+.stk-col > i { position: absolute; left: 0; right: 0; bottom: 0; transition: height 0.8s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.stk-water { background: linear-gradient(#3cb3ca, #135067); }
+.stk-layer { background: #e3b341; }
+/* However thin, fees that are there are seen: two pixels, with the figure written under it. */
+.stk-layer[data-some] { min-height: 2px; }
+.stk-out { background: radial-gradient(circle, rgba(245, 228, 184, 0.5) 0.8px, transparent 1.2px) 0 0 / 7px 7px; }
+.stk-col > .stk-put { left: 7px; right: 7px; border: 2px dashed #f5e4b8; border-bottom: 0; }
+.stk-col + .stk-col { border-left: 1px solid rgba(5, 8, 15, 0.55); }
+.stk-name { position: absolute; left: 0; right: 0; bottom: 9px; padding: 0 12px; text-align: center; font: 700 13px/1.2 var(--font-family-mono); color: #fff; text-shadow: 0 0 5px #04121a, 0 1px 2px #04121a; overflow-wrap: anywhere; }
+.stk-jar { position: relative; flex: 0 0 84px; display: flex; flex-direction: column; justify-content: flex-end; }
+.stk-brim { margin-bottom: 5px; text-align: center; font: 500 11px/1.2 var(--font-family-mono); color: rgba(245, 228, 184, 0.8); overflow-wrap: anywhere; }
+.stk-brim[data-dry]::before { content: none; }
+.stk-glass { position: relative; display: block; height: 96px; margin: 0 8px; overflow: hidden; border: 2px solid rgba(245, 228, 184, 0.7); border-radius: 4px 4px 12px 12px; background: rgba(5, 8, 15, 0.7); }
+.stk-fees { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#f3cf6d, #b9831d); transition: height 0.6s ease-out 0.5s; }
+.stk-drop { position: absolute; left: 50%; top: 0; width: 9px; height: 12px; margin-left: -5px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #f3cf6d; opacity: 0; }
+.stk-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 0 0; padding: 0; list-style: none; font-size: 12px; color: rgba(255, 255, 255, 0.82); }
+.stk-key > li::before { content: ''; display: inline-block; width: 13px; height: 10px; margin-right: 6px; vertical-align: -1px; background: #3cb3ca; }
+.stk-key > li[data-k='put']::before { background: none; border: 1.5px dashed #f5e4b8; }
+.stk-key > li[data-k='out']::before { border: 1px solid rgba(245, 228, 184, 0.4); background: radial-gradient(circle, rgba(245, 228, 184, 0.7) 0.8px, transparent 1.2px) 0 0 / 4px 4px; }
+.stk-key > li[data-k='fees']::before { background: #e3b341; }
+.stk-live { margin: 5px 0 0; font-size: 12.5px; font-weight: 600; color: #f3cf6d; }
+@media (prefers-reduced-motion: no-preference) { .stk-drop { animation: stk-drop 0.75s cubic-bezier(0.5, 0, 0.9, 0.6) both; } }
+@media (prefers-reduced-motion: reduce) { .stk-col > i, .stk-fees { transition: none; } }
+@keyframes stk-drop { 0% { opacity: 0; transform: translateY(-12px) scale(0.5); } 22% { opacity: 1; transform: none; } 92% { opacity: 1; transform: translateY(84px); } 100% { opacity: 0; transform: translateY(84px) scaleX(2.2) scaleY(0.2); } }
+
+/* ── A price range as lock gates (components/solana/range/RangeStrip.tsx): open while the price stands between them. ── */
+.rgate { position: relative; height: 118px; overflow: hidden; border: 1px solid rgba(245, 228, 184, 0.2); border-radius: 8px; background: #05080f; }
+.rgate-wall { position: absolute; left: 0; right: 0; top: 0; height: 52px; }
+.rgate-water { position: absolute; left: 0; right: 0; top: 52px; bottom: 0; border-top: 2px solid rgba(174, 238, 248, 0.5); background: linear-gradient(#14384c, #071422); }
+.rgate-band { position: absolute; top: 0; bottom: 0; transition: left 0.5s ease-out, width 0.5s ease-out; }
+.rgate-lit { position: absolute; left: 0; right: 0; top: 52px; bottom: 0; border-top: 2px solid #d4f7fc; background: linear-gradient(#49bfd5, #155a70); transition: opacity 0.6s ease-out; }
+.rgate-band[data-shut] > .rgate-lit { opacity: 0.16; }
+/* A gate: its post, and its leaf, edge-on while open and right across when shut. */
+.rgate-gate { position: absolute; top: 22px; bottom: 0; left: 0; width: min(34px, 46%); border-left: 4px solid #f5e4b8; }
+.rgate-gate::after { content: ''; position: absolute; inset: 8px 0 0; transform: scaleX(0.16); transform-origin: left; border: 1.5px solid rgba(5, 8, 15, 0.75); background: linear-gradient(transparent 12%, rgba(5, 8, 15, 0.55) 12% 18%, transparent 18% 78%, rgba(5, 8, 15, 0.55) 78% 84%, transparent 84%), linear-gradient(to top right, transparent 47%, rgba(5, 8, 15, 0.45) 47% 53%, transparent 53%) 0 34% / 100% 66% no-repeat, repeating-linear-gradient(90deg, transparent 0 6px, rgba(5, 8, 15, 0.4) 6px 7px), #22c55e; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s; }
+.rgate-gate[data-right] { left: auto; right: 0; border-left: 0; border-right: 4px solid #f5e4b8; }
+.rgate-gate[data-right]::after { transform-origin: right; }
+.rgate-band[data-shut] > .rgate-gate::after { transform: none; background-color: #f08a6b; }
+.rgate-float { position: absolute; top: 43px; width: 16px; height: 16px; margin-left: -8px; border: 2px solid #fff; border-radius: 50%; transition: background-color 0.4s; }
+@media (prefers-reduced-motion: no-preference) { .rgate-float { animation: pdeep-bob 3.4s ease-in-out infinite; } }
+@media (prefers-reduced-motion: reduce) { .rgate-band, .rgate-lit, .rgate-gate::after, .rgate-float { transition: none; } }
+@media (forced-colors: active) { .notread > i, .stk-put, .rgate-gate { forced-color-adjust: none; } }
