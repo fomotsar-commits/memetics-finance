@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-19
+
+- Pools on Ethereum, Base and Robinhood Chain, and the curve: when your wallet is on another network than the page, the button now asks your wallet to switch first, then sends. Before, it stopped at “The current chain of the wallet (id: 1) does not match the target chain…”, so a Base pool could not be taken out of from a wallet left on Ethereum. If you refuse the switch, nothing is sent and the page says so.
+
 ### 2026-12-18
 
 - Orders on Solana: each kind of order is drawn as the machine it is. A limit order is a float over the market, as far above or below it as your price, with your other open orders on the pair in grey. A DCA is a tap of drops, one per buy, that fall into a glass as they are bought. A VWAP order is a wheel with a paddle for each slice, which turns as slices fill.

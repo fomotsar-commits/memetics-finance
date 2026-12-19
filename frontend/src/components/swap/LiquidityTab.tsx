@@ -11,6 +11,7 @@ import { useUniswapV2MarketPrice, matchAtMarket, gapFromMarketBps } from '../../
 import { DEFAULT_TOKENS, defaultTokensFor, headlineTokenFor, swapTokensFor, type TokenInfo, tokenArt } from '../../lib/tokenList';
 import { TokenSelectModal } from './TokenSelectModal';
 import { getTxUrl } from '../../lib/explorer';
+import { networkName } from '../../lib/txErrors';
 import { CHAIN_ID } from '../../lib/constants';
 import { liquidityVenueOn } from '../../lib/chains/liquidityVenue';
 import { CONFIGURED_CHAIN_IDS, getChainConfig } from '../../lib/chains/registry';
@@ -329,7 +330,9 @@ export function LiquidityTab({
   const hasLP = liq.lpBalance > 0n;
 
   // ── the send ──
-  const busy = liq.isPending || liq.isConfirming;
+  // A wallet on another network is asked to switch first (useAddLiquidity): the form waits on that too.
+  const busy = liq.isPending || liq.isConfirming || liq.isSwitching;
+  const switchingWords = `Switch to ${networkName(chainId)} in your wallet…`;
   const [act, setAct] = useState<'approve' | 'add' | 'remove' | null>(null);
   const holding = busy && (act === 'add' || act === 'remove');
   const [rising, setRising] = useState(false);
@@ -642,7 +645,7 @@ export function LiquidityTab({
           step.run();
         }}
       >
-        {liq.isPending ? 'Confirm in wallet…' : liq.isConfirming ? 'Approving…' : justApproved ? 'Approved. One moment…' : `Approve ${step.symbol}`}
+        {liq.isSwitching ? switchingWords : liq.isPending ? 'Confirm in wallet…' : liq.isConfirming ? 'Approving…' : justApproved ? 'Approved. One moment…' : `Approve ${step.symbol}`}
       </button>
       <p className="text-white/70 text-[12px]" data-testid="liquidity-step">
         {steps.length > 1 ? `${steps.length} approvals, then the hold.` : 'One approval, then the hold.'} Allows exactly {step.amount}; nothing moves yet.
@@ -653,7 +656,7 @@ export function LiquidityTab({
       key={task}
       testId="liquidity-submit"
       label={removing ? 'Hold to take it out' : opening ? 'Hold to open the pool' : 'Hold to add liquidity'}
-      busyLabel={holding ? (liq.isPending ? 'Confirm in wallet…' : removing ? 'Taking it out…' : opening ? 'Opening…' : 'Adding…') : null}
+      busyLabel={holding ? (liq.isSwitching ? switchingWords : liq.isPending ? 'Confirm in wallet…' : removing ? 'Taking it out…' : opening ? 'Opening…' : 'Adding…') : null}
       className={cta}
       lines={lines}
       armedFor={[address, chainId, tokenA.address, tokenB?.address, removing ? lpOut : `${unitsA}:${unitsB}:${openingFee}`, slippageBps].join('|')}
@@ -665,6 +668,13 @@ export function LiquidityTab({
         else liq.addLiquidity(boxes.a, boxes.b, slippageBps);
       }}
     />
+  );
+
+  // Said where the button is: the page's banner saying the same is a screen above it on a phone.
+  const switchFirst = isConnected && venue && tokenB && !landed && !liq.walletOnChain && (
+    <p className="text-white/80 text-[12px]" data-testid="liquidity-switch-first">
+      Your wallet is on {networkName(walletChainId)}. It will ask to switch to {networkName(chainId)} first.
+    </p>
   );
 
   const landedLine = landed && (
@@ -921,6 +931,7 @@ export function LiquidityTab({
 
       {removing ? removeForm : addForm}
       {landedLine || submit}
+      {switchFirst}
     </div>
   );
 

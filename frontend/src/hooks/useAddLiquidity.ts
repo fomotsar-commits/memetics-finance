@@ -9,6 +9,7 @@ import { venueCutOf } from '../lib/evm/venueCut';
 import { getTxUrl } from '../lib/explorer';
 import { surfaceTxError, surfaceUnconfirmedTx, receiptOutcome, noteReplacement, RECEIPT_WAIT_TIMEOUT_MS } from '../lib/txErrors';
 import { useReplacedTxNotice } from './useReceiptOutcome';
+import { useSendOnChain } from './useSendOnChain';
 
 const ZERO_ADDR = '0x0000000000000000000000000000000000000000' as const;
 const PLACEHOLDER_ADDR = '0x0000000000000000000000000000000000000001' as const;
@@ -17,8 +18,10 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
   const { address } = useAccount();
   const walletChainId = useChainId();
   // The page's chain (useLiquidityChainId): the network picked, else the wallet's. Every write
-  // below names it (`chainId`), so wagmi refuses one while the wallet is on another network.
+  // below names it (`chainId`), and the wallet refuses one while it is on another network, so
+  // each write first asks the wallet to switch there (useSendOnChain).
   const chainId = chainIdOverride ?? walletChainId;
+  const onChain = useSendOnChain(chainId);
   /**
    * Router + factory + WETH for the CONNECTED chain, resolved together so an
    * address and a chainId can never come from different chains. Null where we
@@ -366,6 +369,10 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
 
   // ─── Actions ──────────────────────────────────────────────────
 
+  // Every write below names the wallet it was built for (`account`): the wallet's network prompt
+  // can stay open for seconds, and a wallet that changed accounts meanwhile is refused (lib/txErrors
+  // says so) rather than sending from one account while the coins or the shares go to another.
+  //
   // AUDIT FIX M-8: every action below short-circuits on wrong chain so the
   // user can't burn ETH approving / adding liquidity on a non-mainnet chain
   // where the router/factory addresses are unallocated or colliding.
@@ -385,54 +392,66 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
     const v = _ensureVenue();
     if (!v) return;
     if (!tokenA || tokenA.isNative) return;
-    lastActionRef.current = 'approve';
+    let units: bigint;
     try {
-      writeContract({
-        chainId: v.chainId,
-        address: addrA,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [v.router, parseUnits(amount, decimalsA)],
-      });
+      units = parseUnits(amount, decimalsA);
     } catch {
       toast.error('Invalid amount for token A approval');
+      return;
     }
+    lastActionRef.current = 'approve';
+    onChain.send(() => writeContract({
+      chainId: v.chainId,
+      account: address,
+      address: addrA,
+      abi: ERC20_ABI,
+      functionName: 'approve',
+      args: [v.router, units],
+    }));
   }
 
   function approveTokenB(amount: string) {
     const v = _ensureVenue();
     if (!v) return;
     if (!tokenB || tokenB.isNative) return;
-    lastActionRef.current = 'approve';
+    let units: bigint;
     try {
-      writeContract({
-        chainId: v.chainId,
-        address: addrB,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [v.router, parseUnits(amount, decimalsB)],
-      });
+      units = parseUnits(amount, decimalsB);
     } catch {
       toast.error('Invalid amount for token B approval');
+      return;
     }
+    lastActionRef.current = 'approve';
+    onChain.send(() => writeContract({
+      chainId: v.chainId,
+      account: address,
+      address: addrB,
+      abi: ERC20_ABI,
+      functionName: 'approve',
+      args: [v.router, units],
+    }));
   }
 
   function approveLP(amount: string) {
     const v = _ensureVenue();
     if (!v) return;
     if (!pairExists) return;
-    lastActionRef.current = 'approve';
+    let units: bigint;
     try {
-      writeContract({
-        chainId: v.chainId,
-        address: pairAddr,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [v.router, parseUnits(amount, 18)],
-      });
+      units = parseUnits(amount, 18);
     } catch {
       toast.error('Invalid LP amount for approval');
+      return;
     }
+    lastActionRef.current = 'approve';
+    onChain.send(() => writeContract({
+      chainId: v.chainId,
+      account: address,
+      address: pairAddr,
+      abi: ERC20_ABI,
+      functionName: 'approve',
+      args: [v.router, units],
+    }));
   }
 
   // Add liquidity — dispatches to correct variant based on ETH involvement
@@ -458,15 +477,16 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
         const tokenMin = (tokenAmount * slippageFactor) / 10000n;
         const ethMin = (ethAmount * slippageFactor) / 10000n;
 
-        writeContract({
+        onChain.send(() => writeContract({
           chainId: v.chainId,
+          account: address,
           address: v.router,
           abi: TEGRIDY_ROUTER_ABI,
           functionName: 'addLiquidityETH',
           args: [tokenAddr, tokenAmount, tokenMin, ethMin, address, deadline],
           // The router keeps the opening fee for the factory and pools only the rest.
           value: ethAmount + openingFeeWei,
-        });
+        }));
       } else {
         // Both are ERC20 tokens — use addLiquidity
         const amountAWei = parseUnits(amountAStr, decimalsA);
@@ -474,15 +494,16 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
         const amountAMin = (amountAWei * slippageFactor) / 10000n;
         const amountBMin = (amountBWei * slippageFactor) / 10000n;
 
-        writeContract({
+        onChain.send(() => writeContract({
           chainId: v.chainId,
+          account: address,
           address: v.router,
           abi: TEGRIDY_ROUTER_ABI,
           functionName: 'addLiquidity',
           args: [addrA, addrB, amountAWei, amountBWei, amountAMin, amountBMin, address, deadline],
           // Exactly the opening fee when this add opens the pool, nothing otherwise.
           value: openingFeeWei,
-        });
+        }));
       }
     } catch {
       toast.error('Invalid amount entered');
@@ -515,8 +536,9 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
         const tokenOut = isAEth ? expectedB : expectedA;
         const ethOut = isAEth ? expectedA : expectedB;
 
-        writeContract({
+        onChain.send(() => writeContract({
           chainId: v.chainId,
+          account: address,
           address: v.router,
           abi: TEGRIDY_ROUTER_ABI,
           functionName: 'removeLiquidityETH',
@@ -527,10 +549,11 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
             (ethOut * slippageFactor) / 10000n,
             address, deadline,
           ],
-        });
+        }));
       } else {
-        writeContract({
+        onChain.send(() => writeContract({
           chainId: v.chainId,
+          account: address,
           address: v.router,
           abi: TEGRIDY_ROUTER_ABI,
           functionName: 'removeLiquidity',
@@ -541,7 +564,7 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
             (expectedB * slippageFactor) / 10000n,
             address, deadline,
           ],
-        });
+        }));
       }
     } catch {
       toast.error('Invalid LP amount entered');
@@ -600,6 +623,10 @@ export function useAddLiquidity(tokenA: TokenInfo | null, tokenB: TokenInfo | nu
     removeLiquidity,
     // State
     isPending,
+    /** The wallet is being asked to switch to this network before a send (useSendOnChain). */
+    isSwitching: onChain.switching,
+    /** The wallet is on this network: a send goes straight to it, with no switch first. */
+    walletOnChain: onChain.there,
     isConfirming,
     isSuccess,
     isLiquidityReceipt,
