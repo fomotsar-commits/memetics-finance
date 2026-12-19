@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { PublicKey } from '@solana/web3.js';
@@ -285,6 +285,7 @@ export function PoolFinder({
   doorAsked = false,
   pair = null,
   onPair,
+  underTasks,
   deep = false,
   ref,
 }: {
@@ -325,6 +326,12 @@ export function PoolFinder({
   pair?: string | null;
   /** The Open a pool form's Another coin: the coin to pair with, written to the address. */
   onPair?: (m: string | null) => void;
+  /**
+   * Drawn under the three actions, above the tokens and the form they open: on /pools, the vault's
+   * one line (QueuedVaultWarning). Above the actions it pushed them off a phone's first screen
+   * (e2e/tab-target-size.spec.ts, 2026-12-17).
+   */
+  underTasks?: ReactNode;
 }) {
   const [input, setInput] = useState(mint ?? linkError?.raw ?? '');
   const [error, setError] = useState<string | null>(linkError?.reason ?? null);
@@ -609,6 +616,7 @@ export function PoolFinder({
             </p>
           </div>
         )}
+        {underTasks}
         {tokens.length > 0 && (
           <div data-testid="lp-site-tokens" className="space-y-1.5">
             <p className="text-white/75 text-[12px]">{canAdd ? 'Then pick a token' : 'Tokens on this site'}</p>

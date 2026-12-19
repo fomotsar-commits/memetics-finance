@@ -21,6 +21,7 @@ import { fetchAddressTxList, type TxRecord } from '../lib/txHistory';
 import { CopyButton } from '../components/ui/CopyButton';
 import { ArtImg } from '../components/ArtImg';
 import { CardArt } from '../components/ui/CardArt';
+import { SolanaVenueLive } from '../components/solana/vaultQueue/SolanaVenueLive';
 import { Tell } from '../components/ui/Tell';
 
 const fade = { hidden: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0 } };
@@ -521,6 +522,12 @@ export default function TreasuryPage() {
         <Tell className="max-w-[720px] mb-10" short="A near-zero treasury is by design.">
           A near-zero treasury is by design — the protocol is built to fund its operating costs from ETH swap and marketplace fees rather than a pre-funded war chest, so no ETH is held or spent ahead of the revenue meant to back it.
         </Tell>
+
+        {/* Roadmap item 20 (G2-2): the team's Solana vault and the four programs it holds, read from chain. The
+            figures above are Ethereum's; the Solana rail is the live one. */}
+        <div className="mb-10" id="solana-venue">
+          <SolanaVenueLive artPageId="treasury" artIdx={11} />
+        </div>
 
         {/* Distribution split — inner card layer over the page art. */}
         <div className="relative overflow-hidden rounded-xl p-6 md:p-8 mb-10" style={glass}>
