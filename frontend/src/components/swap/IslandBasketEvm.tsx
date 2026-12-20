@@ -9,12 +9,13 @@ import { toFixedUp } from '../../lib/formatting';
 import { coinsInOrder, dollarsEach, evmBasketFor, MIN_USD_PER_COIN, minOrderUsd, minOut, shortAmount, splitOrder, usdText, usdToBaseUnits } from '../../lib/islandBasket';
 import { buildEvmOrder, quoteEvmLegs, routeEvmLeg, type EvmLegQuote, type EvmLegRoute, type QuoteClient } from '../../lib/evm/islandBasketEvm';
 import { universalRouterOn } from '../../lib/evm/universalRouter';
-import { extractErrorMessage, isUserRejection, surfaceReceiptNotice, waitForReceiptOutcome } from '../../lib/txErrors';
+import { extractErrorMessage, isUserRejection, networkName, surfaceReceiptNotice, waitForReceiptOutcome } from '../../lib/txErrors';
 import { BasketCta, IslandBasketButton, IslandBasketDialog, type BasketRow, type RowTone } from './IslandBasket';
 import { useBasketSplit } from './useBasketSplit';
 import { PendingSwapNotice } from './PendingSwapNotice';
 import { heldLabel, useSwapHold } from '../../hooks/useSwapHold';
 import { nothingWasSent } from '../../lib/evm/nothingSent';
+import { useSendOnChain } from '../../hooks/useSendOnChain';
 
 /** A quote older than this is asked for again while the order is open (the swap's own window). */
 const REQUOTE_MS = 30_000;
@@ -50,6 +51,8 @@ export function IslandBasketEvm({ chainId, slippagePct }: { chainId: number; sli
   const publicClient = usePublicClient({ chainId });
   const { data: balance, refetch: refetchBalance } = useBalance({ address, chainId, query: { enabled: !!address } });
   const { sendTransactionAsync } = useSendTransaction();
+  // Every transaction is pinned to this network: a wallet elsewhere is asked to switch before anything.
+  const onChain = useSendOnChain(chainId);
   // The price only sizes how much ETH the dollars are (the ETH figure is shown before anything is
   // signed, and every coin is held to its on-chain floor). So the feed's own heartbeat is fresh
   // enough: the 300 s window of `ethUsd` would leave the order unsized most of each hour.
@@ -155,6 +158,10 @@ export function IslandBasketEvm({ chainId, slippagePct }: { chainId: number; sli
     setRunning(true);
     setNotice(null);
     setStatuses({});
+    if (!onChain.there && !(await onChain.arrive({ say: (text) => setNotice({ tone: 'warn', short: 'Wallet not switched: nothing sent', text }) }))) {
+      setRunning(false);
+      return;
+    }
     if (shares) setFrozen({ usd, chainId, split: splitKey, shares });
     const all = legs.map((_, i) => i);
     try {
@@ -299,7 +306,8 @@ export function IslandBasketEvm({ chainId, slippagePct }: { chainId: number; sli
 
   let label = n === all ? `Buy all ${n}` : `Buy ${n} coin${n === 1 ? '' : 's'}`;
   let disabled = false;
-  if (running) [label, disabled] = ['Buying…', true];
+  if (onChain.switching) [label, disabled] = [`Switch to ${networkName(chainId)} in your wallet…`, true];
+  else if (running) [label, disabled] = ['Buying…', true];
   else if (!isConnected) [label, disabled] = ['Connect a wallet to buy', true];
   else if (hold.held) [label, disabled] = [heldLabel(hold), true];
   else if (!dollars) [label, disabled] = ['Enter an amount', true];
@@ -334,7 +342,13 @@ export function IslandBasketEvm({ chainId, slippagePct }: { chainId: number; sli
         notice={shownNotice}
         split={{ pcts: split ?? coins.map(() => 100 / all), dollars: dollarsEach(dollars, all, split), even: !split, onPct: basketSplit.setPct, onEven: basketSplit.reset }}
         cta={<><PendingSwapNotice hold={hold} chainId={chainId} act="buy" className="mb-2" /><BasketCta label={label} disabled={disabled} onClick={() => void buy()} /></>}
-        after={txCount > 1 && !running ? <span className="text-white/60 text-[10px]">{txCount} wallet prompts for this order.</span> : null}
+        after={!running && (txCount > 1 || (isConnected && !onChain.there)) ? (
+          <span className="text-white/60 text-[10px]" data-testid="island-basket-after">
+            {isConnected && !onChain.there ? `Your wallet is on ${networkName(onChain.walletChain)}. It will ask to switch to ${networkName(chainId)} first.` : ''}
+            {isConnected && !onChain.there && txCount > 1 ? ' ' : ''}
+            {txCount > 1 ? `${txCount} wallet prompts for this order.` : ''}
+          </span>
+        ) : null}
         finePrint={
           <>
             <p>Every pool here was read on chain. The order quotes each coin’s pools, takes the one that pays most, and takes our own pool when it pays at least as much after its fee, the same rule as the swap.</p>

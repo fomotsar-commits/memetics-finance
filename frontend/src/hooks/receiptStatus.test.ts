@@ -70,6 +70,7 @@ vi.mock('wagmi', async () => {
       chain: { id: wagmiState.chainId },
     }),
     useChainId: () => wagmiState.chainId,
+    useSwitchChain: () => ({ switchChainAsync: vitest.fn(async () => undefined), isPending: false }),
     useReadContract: () => ({
       data: undefined, error: undefined, isLoading: false, isError: false, refetch: vitest.fn(),
     }),

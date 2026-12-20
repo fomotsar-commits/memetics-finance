@@ -57,6 +57,7 @@ vi.mock('wagmi', () => {
   return {
     useAccount: () => (w.connected ? { address: '0x1111111111111111111111111111111111111111', isConnected: true } : { address: undefined, isConnected: false }),
     useChainId: () => 1,
+    useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
     useWalletClient: () => ({ data: undefined }),
     useBalance: ({ query }: { query: { enabled: boolean } }) => ({ data: query.enabled ? { value: w.eth, decimals: 18 } : undefined, isError: false }),
     useReadContract: ({ address, functionName }: { address: string; functionName: string }) => ({

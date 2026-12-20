@@ -14,7 +14,7 @@ import { parseHeatReading } from '../../lib/heat/heatOracle';
 // ── mocks — vi.hoisted so the (hoisted) vi.mock factories can see them ──
 const {
   uploadFile, uploadJson, writeContractAsync, waitForTransactionReceipt, getTransactionReceipt, parseEventLogs,
-  toastSuccess, toastError, toastWarning, fetchHeat, wallet,
+  toastSuccess, toastError, toastWarning, fetchHeat, wallet, switchChainAsync,
 } = vi.hoisted(() => ({
   uploadFile: vi.fn(),
   uploadJson: vi.fn(),
@@ -26,7 +26,8 @@ const {
   toastError: vi.fn(),
   toastWarning: vi.fn(),
   fetchHeat: vi.fn(),
-  wallet: { address: undefined as string | undefined },
+  wallet: { address: undefined as string | undefined, chainId: 1 },
+  switchChainAsync: vi.fn(),
 }));
 const order: string[] = []; // records call ordering: heat, then upload, then write
 
@@ -38,6 +39,9 @@ vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastError, wa
 vi.mock('../../hooks/useIrysUpload', () => ({ useIrysUpload: () => ({ uploadFile, uploadJson }) }));
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: wallet.address }),
+  // On the curve's chain (CHAIN) unless a test moves it: a launch then goes straight to it, with no switch first.
+  useChainId: () => wallet.chainId,
+  useSwitchChain: () => ({ switchChainAsync, isPending: false }),
   useWriteContract: () => ({ writeContractAsync, isPending: false }),
   usePublicClient: () => ({ waitForTransactionReceipt, getTransactionReceipt }),
   // AUDIT TF-023: the panel now READS the launch terms it displays. Undefined
@@ -101,6 +105,8 @@ beforeEach(() => {
   order.length = 0;
   clearGateAudit();
   wallet.address = MAKER;
+  wallet.chainId = CHAIN;
+  switchChainAsync.mockReset().mockImplementation(async ({ chainId }: { chainId: number }) => { order.push('switch'); wallet.chainId = chainId; });
   fetchHeat.mockReset().mockImplementation(async () => { order.push('heat'); return reading(195.54, 'Resident'); });
   uploadFile.mockReset().mockImplementation(async () => { order.push('upload'); return 'imgTx'; });
   uploadJson.mockReset().mockResolvedValue('metaTx');
@@ -122,6 +128,28 @@ describe('CurveCreatePanel container — first-creator orchestration', () => {
     // The tx must never fire if the image upload failed — nothing on-chain.
     expect(writeContractAsync).not.toHaveBeenCalled();
     // Form is usable again (back to idle), not stuck mid-flight.
+    expect(screen.getByRole('button', { name: /create launch/i })).toBeInTheDocument();
+  });
+
+  // A wallet on another network than the curve's is asked to switch before the image upload's
+  // signature: refused, nothing is uploaded or sent, and the form comes back (2026-12-19).
+  it('a wallet on another network is asked to switch before the upload; agreed, the launch goes on', async () => {
+    wallet.chainId = 8453;
+    renderPanel();
+    fillAndSubmit();
+    await screen.findByText(TOKEN);
+    expect(switchChainAsync).toHaveBeenCalledWith({ chainId: CHAIN });
+    expect(order).toEqual(['heat', 'switch', 'upload', 'write']);
+  });
+
+  it('a wallet that refuses the switch uploads nothing and sends nothing', async () => {
+    wallet.chainId = 8453;
+    switchChainAsync.mockReset().mockRejectedValue(Object.assign(new Error('User rejected the request.'), { code: 4001 }));
+    renderPanel();
+    fillAndSubmit();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Your wallet stayed on Base, so nothing was sent. This is on Ethereum.'));
+    expect(uploadFile).not.toHaveBeenCalled();
+    expect(writeContractAsync).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /create launch/i })).toBeInTheDocument();
   });
 

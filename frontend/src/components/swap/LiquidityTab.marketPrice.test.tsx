@@ -33,6 +33,7 @@ const refetch = vi.fn();
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: '0xdddddddddddddddddddddddddddddddddddddddd', isConnected: true }),
   useChainId: () => 8453,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
   useWalletClient: () => ({ data: undefined }),
   useBalance: () => ({ data: undefined, isError: false }),
   useReadContract: ({ address, functionName, query }: { address: string; functionName: string; query?: { enabled?: boolean } }) => {

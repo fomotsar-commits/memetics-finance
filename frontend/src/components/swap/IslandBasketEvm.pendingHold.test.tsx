@@ -30,6 +30,8 @@ vi.mock('wagmi', () => ({
   useBalance: () => ({ data: { value: 10n ** 18n }, refetch: vi.fn() }),
   usePublicClient: () => h.client,
   useSendTransaction: () => ({ sendTransactionAsync: h.send }),
+  useChainId: () => 8453,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../contexts/PriceContext', () => ({ useTOWELIPriceOptional: () => ({ ethUsd: 0, ethUsdForDisplay: 2401 }) }));
 vi.mock('../../lib/evm/islandBasketEvm', async (orig) => ({ ...(await orig<typeof import('../../lib/evm/islandBasketEvm')>()), quoteEvmLegs: h.quotes }));
