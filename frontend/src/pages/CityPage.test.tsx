@@ -28,7 +28,7 @@ import { cityRooms } from '../hooks/useCityReads';
 
 const rooms = cityRooms();
 const bayla = BUNGALOWS.find((b) => b.id === 'bayla')!;
-const base = (over: Partial<CityReads> = {}): CityReads => ({ rooms, pools: new Map<string, PoolRead>(), poolsReadAt: null, wallet: 'none', chains: [], pay: { rooms: [], unread: 0 }, ...over });
+const base = (over: Partial<CityReads> = {}): CityReads => ({ rooms, pens: [], pools: new Map<string, PoolRead>(), poolsReadAt: null, wallet: 'none', chains: [], pay: { rooms: [], unread: 0 }, ...over });
 const mount = (r: CityReads) => {
   reads.current = r;
   return render(<MemoryRouter><CityPage /></MemoryRouter>);
@@ -87,9 +87,16 @@ describe('/city', () => {
   });
 
   // Review, 2026-11-19: two chips read "OPEN LOT", and nothing told them apart.
-  it('names every plot in the list once: the two open lots are numbered', () => {
+  it('names every plot in the list once: two open lots are numbered', () => {
     mount(base());
-    const names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
+    let names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    // owner, 2026-12-19: Call to Arms took the island's empty lot
+    expect(names).toContain('CALL TO ARMS');
+    document.body.innerHTML = '';
+    // two rooms the registry no longer lists: their plots wait as open lots, told apart
+    mount(base({ rooms: rooms.filter((r) => r.id !== 'toweli' && r.id !== 'pepe') }));
+    names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(expect.arrayContaining(['OPEN LOT 1', 'OPEN LOT 2']));
   });

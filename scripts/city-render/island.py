@@ -325,15 +325,19 @@ for p in plots:
     _before = set(bpy.data.objects)
     x0, y0 = p['x0'], p['y0']
     box('plot', x0, y0, 0.0, PW, PD, ZP, kit.terrazzo())
-    inner = kit.lawn() if p['kind'] == 'room' else stock.scored()
+    # a room's garden and Call to Arms' pens stand on a lawn; the civic buildings on scored card
+    inner = kit.lawn() if p['kind'] == 'room' or p['pens'] is not None else stock.scored()
     ground = box('plot inner', x0 + 0.3, y0 + 0.3, ZP, PW - 0.6, PD - 0.6, 0.004, inner)
     if p['pool'] and p['piece'] not in owners.OWN_POOLS:
         pool(p)
     if p['garden']:
         stones(p['garden'])
+    for q in p['pens'] or []:
+        stones(q['garden'])
     if p['kind'] == 'room':
         kit.patio(x0 + 2.5, y0 + 4.75, p['pool']['water'] if p['pool'] else p['acc'], p['id'])
-    A = art.get(p['mural']) if p['mural'] else None
+    # Call to Arms: each pen's picture, by its pool's id; a room: the picture its walls wear
+    A = {q['id']: art.get(q['id']) for q in p['pens']} if p['pens'] is not None else art.get(p['mural']) if p['mural'] else None
     tops[p['id']] = buildings.BUILDERS[p['piece']](p, A)
     # its own palms and lamps stand in its frame too
     for t in plan['palms']:

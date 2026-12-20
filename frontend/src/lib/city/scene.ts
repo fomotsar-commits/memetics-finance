@@ -10,10 +10,10 @@
 
 import type { Pt } from '../iso';
 import { BG, COS30, GLOW, INK, SPOT, TAU, UNIT, ZP, alpha, createKit, ink, mix, type Cam } from './kit';
-import { DISTRICTS, FD, FW, ISLAND_CX, ISLAND_CY, ISLAND_REACH, TOWN_CENTRE, VILLA_DECK, coast, onSite, plotCorners, roadAt, walkAt, walkLength, type Plan, type Plot } from './plan';
+import { DISTRICTS, FD, FW, ISLAND_CX, ISLAND_CY, ISLAND_REACH, TOWN_CENTRE, VILLA_DECK, coast, onSite, plotCorners, roadAt, walkAt, walkLength, type Plan, type Plot, type Way } from './plan';
 import { PIECE_TOP, RENDER, RENDER_CENTER } from './render';
 
-/** A room whose pool a read says is paying the connected wallet. */
+/** A pool a read says is paying the connected wallet: a room's, or a Call to Arms pen's (Harvest's own id for it). */
 export interface Paying {
   roomId: string;
 }
@@ -32,8 +32,8 @@ export interface Backdrop {
 }
 
 interface Walker {
-  plot: Plot;
-  /** How far along the plot's walk. */
+  way: Way;
+  /** How far along its way. */
   d: number;
   ph: number;
 }
@@ -208,11 +208,11 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
    * The way a paying room's people walk, dotted along the pavement in its pool's colour and
    * marching toward the wallet's door, so the route reads between one walker and the next.
    */
-  function drawTrail(b: Plot): void {
+  function drawTrail(b: Way): void {
     const k = K();
     ctx.save();
     ctx.beginPath();
-    b.walk!.forEach(([x, y, z], i) => {
+    b.walk.forEach(([x, y, z], i) => {
       const [sx, sy] = P(x, y, ZP + (z ?? 0));
       if (i) ctx.lineTo(sx, sy);
       else ctx.moveTo(sx, sy);
@@ -222,7 +222,7 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
     ctx.lineWidth = Math.max(2, 0.1 * k);
     ctx.setLineDash([0.01, Math.max(7, 0.55 * k)]);
     ctx.lineDashOffset = -T * WALK_SPEED * k;
-    ctx.strokeStyle = alpha(waterOf(b), 0.6);
+    ctx.strokeStyle = alpha(b.colour, 0.6);
     ctx.stroke();
     ctx.restore();
   }
@@ -365,17 +365,17 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
     // each paying room's way to the wallet, under the people walking it
     if (data.walletLit) {
       for (const p of data.paying) {
-        const b = plan.byId.get(p.roomId);
-        if (b?.walk) drawTrail(b);
+        const b = plan.ways.get(p.roomId);
+        if (b) drawTrail(b);
       }
     }
     // people, nearest the eye drawn last
     const people = walkers.flatMap((w) => {
-      const at = walkAt(w.plot.walk!, w.d);
+      const at = walkAt(w.way.walk, w.d);
       return at ? [{ at, w }] : [];
     });
     people.sort((a, b) => a.at[0] + a.at[1] - (b.at[0] + b.at[1]));
-    for (const { at, w } of people) person(at[0], at[1], at[2], waterOf(w.plot), w.ph);
+    for (const { at, w } of people) person(at[0], at[1], at[2], w.way.colour, w.ph);
     // the wallet's door lights up as each one walks in
     if (data.walletLit && doorPulse > 0) {
       const [dx, dy] = onSite(plan.wallet, plan.wallet.X + 1.6, plan.wallet.Y + 2.05);
@@ -397,15 +397,15 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
     data = next;
     const now = new Set(next.paying.map((p) => p.roomId));
     // a pool that stopped paying: its people leave the street
-    for (let i = walkers.length - 1; i >= 0; i--) if (!now.has(walkers[i]!.plot.id)) walkers.splice(i, 1);
+    for (let i = walkers.length - 1; i >= 0; i--) if (!now.has(walkers[i]!.way.id)) walkers.splice(i, 1);
     for (const id of [...nextOut.keys()]) if (!now.has(id)) nextOut.delete(id);
     for (const id of now) {
       if (was.has(id)) continue;
-      const plot = plan.byId.get(id);
-      if (!plot?.walk) continue;
+      const way = plan.ways.get(id);
+      if (!way) continue;
       // a pool that was already paying before the page opened: its people are part-way along
-      const total = walkLength(plot.walk);
-      for (let d = hashStep(id) * WALK_SPEED * WALK_EVERY; d < total; d += WALK_SPEED * WALK_EVERY) walkers.push({ plot, d, ph: d * 1.7 });
+      const total = walkLength(way.walk);
+      for (let d = hashStep(id) * WALK_SPEED * WALK_EVERY; d < total; d += WALK_SPEED * WALK_EVERY) walkers.push({ way, d, ph: d * 1.7 });
       nextOut.set(id, WALK_EVERY);
     }
     dirty = true;
@@ -421,18 +421,18 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
     T += dt;
     doorPulse = Math.max(0, doorPulse - dt * 1.4);
     for (const [id, left] of nextOut) {
-      const plot = plan.byId.get(id);
-      if (!plot?.walk) continue;
+      const way = plan.ways.get(id);
+      if (!way) continue;
       if (left - dt > 0) nextOut.set(id, left - dt);
       else {
-        walkers.push({ plot, d: 0, ph: T * 3 });
+        walkers.push({ way, d: 0, ph: T * 3 });
         nextOut.set(id, WALK_EVERY);
       }
     }
     for (let i = walkers.length - 1; i >= 0; i--) {
       const w = walkers[i]!;
       w.d += WALK_SPEED * dt;
-      if (walkAt(w.plot.walk!, w.d)) continue;
+      if (walkAt(w.way.walk, w.d)) continue;
       walkers.splice(i, 1);
       doorPulse = Math.min(1, doorPulse + 0.4);
     }
@@ -584,6 +584,6 @@ export function createScene(opts: { ctx: CanvasRenderingContext2D; plan: Plan; m
     /** Pixels to one world unit at the present zoom: which picture is sharp enough. */
     pixelsPerUnit: () => UNIT * cam.z,
     /** Everyone on the street: which room's pay they carry, and how far along its walk they are. */
-    people: (): { roomId: string; d: number }[] => walkers.map((w) => ({ roomId: w.plot.id, d: w.d })),
+    people: (): { roomId: string; d: number }[] => walkers.map((w) => ({ roomId: w.way.id, d: w.d })),
   };
 }

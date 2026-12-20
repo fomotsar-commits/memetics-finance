@@ -1,14 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// The Call to Arms pools are listed only when the build points at the mainnet ladder program, as
+// production's does (lib/bungalows.ts VENUE_LADDERS). The render is production's island: its pens
+// are always drawn, so the plan it is made from lists them.
+vi.hoisted(() => {
+  vi.stubEnv('VITE_BAYLA_LADDER_PROGRAM', 'EJLP5GEJXEyPTdoKbGtp2xJiREJpE4DkHSWbVEs9FfUQ');
+});
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BUNGALOWS } from '../bungalows';
 import { doorArt } from '../doorArt';
-import { cityRooms } from '../../hooks/useCityReads';
+import { cityPens, cityRooms } from '../../hooks/useCityReads';
 import { ZP } from './kit';
 import {
   FD, FW, FX, FY, HILLS, ISLAND_CX, ISLAND_CY, ISLAND_REACH, JUNCTION_R, KERB, NC, NR, PAVE_W, PD, PIER_X, PIER_Y0, PIER_Y1, PW, ROAD_HALF, RW, SX, SY, VILLA_DECK,
-  buildPlan, coast, plotCorners,
+  PEN_BOXES, buildPlan, coast, plotCorners,
 } from './plan';
 import { RENDER, RENDER_CENTER, RENDER_K, RENDER_SPAN } from './render';
 
@@ -24,12 +31,14 @@ const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 const pt = (p: readonly (number | undefined)[]): number[] => p.flatMap((n) => (n === undefined ? [] : [r4(n)]));
 
 function renderPlan() {
-  const plan = buildPlan(cityRooms());
+  const plan = buildPlan(cityRooms(), cityPens());
   const art: Record<string, string> = {};
   for (const b of BUNGALOWS) {
     const src = doorArt(b)?.src;
     if (src && plan.byId.get(b.id)?.kind === 'room') art[b.id] = src;
   }
+  // a pen's coin picture, laid on its grass, when the site keeps a file of it
+  for (const p of plan.plots) for (const pen of p.pens ?? []) if (pen.art) art[pen.id] = pen.art;
   return {
     note: 'Written by frontend/src/lib/city/renderPlan.test.ts from lib/city/plan.ts. Do not edit by hand.',
     grid: {
@@ -44,6 +53,10 @@ function renderPlan() {
       site: { x: r4(p.site.x), y: r4(p.site.y), rot: r4(p.site.rot) },
       pool: p.pool ? { pts: p.pool.pts.map(pt), cx: r4(p.pool.cx), cy: r4(p.pool.cy), rw: r4(p.pool.rw), rd: r4(p.pool.rd), water: p.pool.water, lanes: p.pool.lanes, jet: p.pool.jet, lilies: p.pool.lilies } : null,
       garden: p.garden ? p.garden.map(pt) : null,
+      // Call to Arms: each pen's fence and gate in its frame, its coin, and whether its picture is laid on its grass
+      pens: p.pens
+        ? p.pens.map((pen) => ({ id: pen.id, tick: pen.tick, acc: pen.acc, art: Boolean(pen.art), ...PEN_BOXES[pen.slot]!, garden: pen.garden.map(pt) }))
+        : null,
     })),
     // a plot's palms in its frame; the street's and the shore's on the island
     palms: plan.palms.map((t) => ({ x: r4(t.x), y: r4(t.y), h: r4(t.h), lean: r4(t.lean), r: r4(t.r), ph: r4(t.ph), plot: t.plot?.id ?? null })),
@@ -69,8 +82,11 @@ describe('the island Blender renders', () => {
 
   it('frames the whole island, with every room’s picture known', () => {
     const want = renderPlan();
-    expect(Object.keys(want.art).sort()).toEqual(want.plots.filter((p) => p.kind === 'room').map((p) => p.id).sort());
-    for (const src of Object.values(want.art)) expect(src).toMatch(/^\/art\/.+\.(jpe?g|png|webp)$/i);
+    const pens = want.plots.flatMap((p) => p.pens ?? []);
+    expect(Object.keys(want.art).sort()).toEqual([...want.plots.filter((p) => p.kind === 'room').map((p) => p.id), ...pens.filter((p) => p.art).map((p) => p.id)].sort());
+    for (const src of Object.values(want.art)) expect(src).toMatch(/^\/(art|tokens\/coins)\/.+\.(jpe?g|png|webp)$/i);
+    // Call to Arms, as production lists it: btrumpet's pen with its picture, BIG BRAIN's on plain grass (owner, 2026-12-19)
+    expect(pens.map((p) => [p.id, p.tick, p.art])).toEqual([['call-to-arms', 'btrumpet', true], ['big-brain', 'BIG BRAIN', false]]);
     // every plot inside the frame where it stands, with room above it for its roof
     const plan = buildPlan(cityRooms());
     const [cx, cy, cz] = RENDER_CENTER;

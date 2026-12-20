@@ -7,9 +7,13 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-20
+
+- City: Call to Arms stands on the island's empty lot at its north tip, as two chicken pens marked "Not a bungalow": btrumpet's, with its coin on the grass, and BIG BRAIN's. Its card names each coin with its whole address and opens its page on Earn, and so does its inside view. A wallet with pay waiting in either pool now sees that pool named, and its people walk from the pen's gate to the wallet. Before, a wallet paid only there read "No staking pay is waiting".
+- Range pools on Solana: a token can be paired with any coin too. Under Paired with, pick Another coin and paste its address. Such a range pool is opened, added to, taken out of and swapped through like the others, and its pricing coin is named by its own ticker with its whole address. When the pair is priced in the token you are on, the form links to the other coin's page, where that pool is opened.
+
 ### 2026-12-19
 
-- Range pools on Solana: a token can be paired with any coin too. Under Paired with, pick Another coin and paste its address. Such a range pool is opened, added to, taken out of and swapped through like the others, and its pricing coin is named by its own ticker with its whole address. When the pair is priced in the token you are on, the form links to the other coin's page, where that pool is opened.
 - Pools on Ethereum, Base and Robinhood Chain, the curve, and the island order on the swap page: when your wallet is on another network than the page, the button now asks your wallet to switch first, then sends. Before, it stopped at “The current chain of the wallet (id: 1) does not match the target chain…”, so a Base pool could not be taken out of from a wallet left on Ethereum. If you refuse the switch, nothing is sent and the page says so.
 
 ### 2026-12-18
