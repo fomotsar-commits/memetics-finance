@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { BUNGALOWS } from '../lib/bungalows';
 import type { PoolRead } from '../lib/city/plan';
@@ -14,14 +14,21 @@ vi.mock('../hooks/useCityReads', async (actual) => ({
   ...(await actual<typeof import('../hooks/useCityReads')>()),
   useCityReads: () => reads.current!,
 }));
-vi.mock('../components/city/CityCanvas', () => ({ CityCanvas: () => <canvas aria-hidden="true" data-testid="city-canvas" /> }));
+// Its press is handed out as `press`, so a test can press a building the canvas would have found.
+const drawing = vi.hoisted(() => ({ press: (_id: string): void => {} }));
+vi.mock('../components/city/CityCanvas', () => ({
+  CityCanvas: ({ onSelect }: { onSelect: (id: string) => void }) => {
+    drawing.press = onSelect;
+    return <canvas aria-hidden="true" data-testid="city-canvas" />;
+  },
+}));
 
 import CityPage from './CityPage';
 import { cityRooms } from '../hooks/useCityReads';
 
 const rooms = cityRooms();
 const bayla = BUNGALOWS.find((b) => b.id === 'bayla')!;
-const base = (over: Partial<CityReads> = {}): CityReads => ({ rooms, pools: new Map<string, PoolRead>(), poolsReadAt: null, wallet: 'none', chains: [], pay: { rooms: [], unread: 0 }, ...over });
+const base = (over: Partial<CityReads> = {}): CityReads => ({ rooms, pens: [], pools: new Map<string, PoolRead>(), poolsReadAt: null, wallet: 'none', chains: [], pay: { rooms: [], unread: 0 }, ...over });
 const mount = (r: CityReads) => {
   reads.current = r;
   return render(<MemoryRouter><CityPage /></MemoryRouter>);
@@ -38,6 +45,27 @@ beforeEach(() => {
 });
 
 describe('/city', () => {
+  // Owner's pick 1, 2026-12-16: a press on a building goes in, and Back comes out where it began.
+  it('goes into the building pressed on the drawing, brings it into view, and comes back out', () => {
+    mount(base());
+    expect(screen.queryByTestId('city-inside')).toBeNull();
+    act(() => drawing.press('soy'));
+    expect(screen.getByRole('region', { name: 'Inside SOY' })).toBeTruthy();
+    expect(intoView).toHaveBeenCalledTimes(1);
+    // The close-up stands in for the strip that led to it.
+    expect(screen.queryByTestId('city-peek')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Back to the island/ }));
+    expect(screen.queryByTestId('city-inside')).toBeNull();
+    expect(screen.getByTestId('city-peek')).toBeTruthy();
+  });
+  it('comes back out before it shows a plot picked from the list', () => {
+    mount(base());
+    act(() => drawing.press('soy'));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Every plot' })).getByRole('button', { name: 'PEPE' }));
+    expect(screen.queryByTestId('city-inside')).toBeNull();
+    expect(card().getByText('PEPE')).toBeTruthy();
+  });
+
   it('opens on one heading, one line and the drawing, which screen readers skip', () => {
     mount(base());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('City.');
@@ -59,9 +87,16 @@ describe('/city', () => {
   });
 
   // Review, 2026-11-19: two chips read "OPEN LOT", and nothing told them apart.
-  it('names every plot in the list once: the two open lots are numbered', () => {
+  it('names every plot in the list once: two open lots are numbered', () => {
     mount(base());
-    const names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
+    let names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    // owner, 2026-12-19: Call to Arms took the island's empty lot
+    expect(names).toContain('CALL TO ARMS');
+    document.body.innerHTML = '';
+    // two rooms the registry no longer lists: their plots wait as open lots, told apart
+    mount(base({ rooms: rooms.filter((r) => r.id !== 'toweli' && r.id !== 'pepe') }));
+    names = within(screen.getByRole('navigation', { name: 'Every plot' })).getAllByRole('button').map((b) => b.textContent);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(expect.arrayContaining(['OPEN LOT 1', 'OPEN LOT 2']));
   });

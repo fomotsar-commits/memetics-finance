@@ -47,8 +47,9 @@ export type RouteGate =
    */
   | 'unlisted'
   /**
-   * Routed only once what it needs is on the chain. Until then App.tsx declares no route for
-   * it in any build the suite runs, the nav lists nothing, and the path is the not-found page.
+   * Routed only once what it needs exists: a deploy on the chain, or an App ID in the build.
+   * Until then App.tsx declares no route for it in any build the suite runs, the nav lists
+   * nothing, and the path is the not-found page.
    */
   | 'not-yet-routed';
 
@@ -391,14 +392,14 @@ export const ROUTES: readonly RouteSpec[] = [
     gate: null,
     // ⚠️ EMPTIED, NOT CARRIED OVER — and the first draft of this entry got it
     // wrong by assuming the pin travelled with the form. `aria-valid-attr-value`
-    // was never LiquidityTab's: LiquidityTab has no aria-controls /
-    // aria-labelledby / aria-describedby at all. It was TRADEPAGE's inner strip,
+    // was never LiquidityTab's: every idref it carries names a node it draws in
+    // the same breath (SheetField's label, hint and error). It was TRADEPAGE's inner strip,
     // which puts `aria-controls={`trade-panel-${t}`}` on all six tab buttons
     // (TradePage.tsx:259) while mounting only the active panel, leaving five
     // idrefs dangling. /liquidity inherited it by rendering that page.
     //
     // /liquidity renders LiquidityPage now, whose only idrefs resolve
-    // (VenuePoolTable's aria-labelledby points at its own h2; RouteTabs points
+    // (each SheetCard's aria-labelledby points at its own h2; RouteTabs points
     // every tab at the one mounted `pools-panel`). /swap keeps the pin because
     // /swap still renders TradePage — which is the cross-check that this is an
     // attribution fix and not a suppression.
@@ -1014,6 +1015,16 @@ export const ROUTES: readonly RouteSpec[] = [
       'because a door is a shop window rather than a surface owned by the resident behind it. ' +
       'Unlisted in production on the same export-only footing as the surface studios; it takes ' +
       'no params, so there is no unknown-id leg to redirect.',
+    knownViolations: [],
+  },
+  {
+    path: '/x-wallet',
+    voice: null,
+    owner: 'pages/XWalletPage.tsx',
+    gate: 'not-yet-routed',
+    why:
+      'The way out for a wallet made at "Continue with X": Privy’s own window shows its key. Routed only in a build ' +
+      'with VITE_PRIVY_APP_ID (src/App.tsx), which no build this suite runs has. Walked on vite preview with one.',
     knownViolations: [],
   },
   {

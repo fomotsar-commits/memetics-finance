@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, onTestFinished, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { PublicKey } from '@solana/web3.js';
 import type { LpReaders } from '../components/solana/lp/readers';
+import { __resetVaultQueueStore } from '../lib/solana/vaultQueue';
 
 // The REAL LP section on the Venue AMM tab: /pools?mint=<mint> opens the pool finder on that
 // token (an old /solana-lp?mint= link forwards here, App.tsx), and /pools opens on the finder.
@@ -105,6 +106,12 @@ describe('the ?mint= link on /pools', () => {
 // the fee tiers, where a visitor did not find it. It comes first, right under the hero.
 describe('/pools opens on the pool finder', () => {
   it('live: the earn line, the finder, the positions, the rates, the routes, the full notice, the status card, "The program"', async () => {
+    // The vault's read never answers here, so no earlier test's read can put its one line between the
+    // earn line and the finder (where it stands when it has something to say: SolanaLpSection.test.tsx).
+    __resetVaultQueueStore();
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL, init?: RequestInit) => (String(url).includes('/api/vault-queue') ? new Promise<Response>(() => {}) : realFetch(url, init))));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     fakeReaders();
     await mount();
     await screen.findByTestId('lp-finder');
@@ -119,9 +126,11 @@ describe('/pools opens on the pool finder', () => {
     expect(screen.queryByRole('region', { name: 'Fee sheet' })).toBeNull();
     expect(screen.getAllByTestId('fee-tiers')).toHaveLength(1);
     expect(document.body.textContent).not.toContain('The full notice is below your positions.');
-    // The section is the hero's next neighbour: the one line on earning (fees need no claim), then
+    // The section comes next after the hero and its one row of networks: the one line on earning (fees need no claim), then
     // the finder; no risk line (owner, 2026-10-17). e2e/tab-target-size.spec.ts holds the finder on the first screen.
-    expect(h1.parentElement!.nextElementSibling!.firstElementChild).toBe(screen.getByTestId('lp-section'));
+    const networks = screen.getByTestId('pool-networks');
+    expect(h1.parentElement!.nextElementSibling).toBe(networks);
+    expect(networks.nextElementSibling!.firstElementChild).toBe(screen.getByTestId('lp-section'));
     expect(screen.queryByTestId('lp-risk-line')).toBeNull();
     expect(screen.getByTestId('lp-section').firstElementChild).toBe(screen.getByTestId('lp-earn-line'));
     expect(screen.getByTestId('lp-earn-line').nextElementSibling).toBe(screen.getByTestId('lp-finder'));

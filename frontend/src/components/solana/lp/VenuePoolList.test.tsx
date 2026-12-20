@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, renderHook, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { resetField, useFieldPools } from '../../../lib/solana/lp/fieldStore';
+import { useLiveList } from '../../../lib/solana/lp/livePools';
 import { MemoryRouter } from 'react-router-dom';
 import { QUOTE_COINS_IN_TURN, USDC_QUOTE } from '../../../lib/solana/lp/quotes';
 import { PublicKey } from '@solana/web3.js';
@@ -277,6 +278,25 @@ describe('All pools: every pool on the venue, before a token is picked', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'Swap USDC / SOL · 1% tier' })).toHaveAttribute('href', `/solana?in=${WSOL_MINT}&out=${USDC_MINT}`);
     // A pool priced in USDC pays with USDC.
     expect(within(rows[2]!).getByRole('link', { name: 'Swap CORN / USDC · 1% tier' })).toHaveAttribute('href', `/solana?in=${USDC_MINT}&out=${C}`);
+  });
+
+  // Owner's pick 28, 2026-12-16: a name is filled by the pool's dollars, so a pool with none read keeps a whole name.
+  it('a pool’s name fills toward $4,000 at Jupiter’s prices, and stands whole when its dollars were not read', async () => {
+    const fills = () => screen.getAllByTestId('lp-all-pools-row').map((r) => r.querySelector('.fillw')?.getAttribute('data-fill') ?? 'whole');
+    const { unmount } = mount(readers({ marketPrices: vi.fn(async () => ({ [WSOL_MINT]: 100, [BAYLA_MINT]: 3, [C]: 0.95 })) }));
+    expect(await screen.findByTestId('lp-fill-key')).toHaveTextContent('Names fill to $4,000, about the size Jupiter looks for.');
+    expect(fills()).toEqual(['full', 'part']);
+    const corn = screen.getAllByTestId('lp-all-pools-row')[1]!.querySelector<HTMLElement>('.fillw')!;
+    expect(Number(corn.style.getPropertyValue('--fill'))).toBeCloseTo(1_950 / 4_000, 3);
+    unmount();
+    const second = mount(readers({ marketPrices: vi.fn(async () => ({ [WSOL_MINT]: 100, [BAYLA_MINT]: 3 })) }));
+    await screen.findByTestId('lp-fill-key');
+    expect(fills()).toEqual(['full', 'whole']);
+    second.unmount();
+    mount(readers({ marketPrices: vi.fn(async () => { throw new Error('Price fetch failed (502)'); }) }));
+    await screen.findAllByTestId('lp-all-pools-row');
+    expect(fills()).toEqual(['whole', 'whole']);
+    expect(screen.queryByTestId('lp-fill-key')).toBeNull();
   });
 
   it('each row says what the pool holds in dollars at Jupiter’s prices, beside its pair; a coin with no price gets none, and none when prices are unread', async () => {
@@ -739,7 +759,8 @@ describe('Arbitrage: only round trips that pay at Jupiter’s live quote are lis
     expect(screen.queryByTestId('lp-arb-checking')).toBeNull();
     const unchecked = screen.getByTestId('lp-arb-unchecked');
     expect(unchecked).toHaveTextContent('2 pools were not checked against Jupiter’s live quote, so they are not listed.');
-    expect(unchecked).toHaveClass('text-amber-300/90');
+    expect(unchecked).toHaveAttribute('data-tone', 'warn');
+    expect(unchecked).toHaveTextContent('2 pools not checked: not listed');
     expect(screen.queryByTestId('lp-arb-none')).toBeNull();
     expect(screen.getByTestId('lp-arb')).toHaveTextContent('the top 5 gaps each ask Jupiter for a live quote of the other half of the round trip');
   });
@@ -884,5 +905,56 @@ describe('An empty pool beside one of its pair with money in is left off (owner,
     await waitFor(() => expect(cards()).toContain(empty.address));
     expect(cards()).toEqual([live.address, empty.address]);
     expect(screen.getByTestId('lp-status')).toHaveTextContent(/^2 pools found for this token\./);
+  });
+});
+
+describe('what All pools reads is what the drawings below it use', () => {
+  const PRICES = { [WSOL_MINT]: 250, [BAYLA_MINT]: 2, [C]: 2.5 };
+  const open = async () => {
+    const rows = await screen.findAllByTestId('lp-all-pools-row');
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: /^View / }));
+    return screen.findByTestId('lp-pool');
+  };
+
+  it('a pool opened from the list is drawn under its own card, as deep as the list says it is worth', async () => {
+    mount(readers(jupiter(PRICES)));
+    const card = await open();
+    const deep = card.nextElementSibling!;
+    expect(deep).toHaveAttribute('data-testid', 'lp-pool-depth');
+    expect(deep.tagName).toBe('LI');
+    // 10 SOL at $250 and 1,000 CORN at $2.50: $5,000, and the row says the same.
+    await waitFor(() => expect(deep).toHaveTextContent('$5,000 deep.'));
+    expect(screen.getAllByTestId('lp-all-pools-row').map((r) => r.textContent).join(' ')).toContain('$5,000');
+  });
+
+  it('a coin with no dollar price is hatched on its row and under its card, never a zero and never silent', async () => {
+    mount(readers(jupiter({ [WSOL_MINT]: 250, [BAYLA_MINT]: 2 })));
+    expect(await screen.findByTestId('lp-all-pools-no-worth')).toHaveTextContent('no dollar price');
+    expect(screen.getAllByTestId('lp-all-pools-no-worth')).toHaveLength(1);
+    await open();
+    expect(await screen.findByTestId('lp-pool-depth')).toHaveTextContent('Depth not worked out: no dollar price for one of its coins.');
+  });
+
+  it('a list that did not read says so to the drawings, and one that has left the page is forgotten', async () => {
+    const seen = renderHook(() => useLiveList());
+    expect(seen.result.current).toBeNull();
+    const failing = mount(readers({ ...jupiter(PRICES), listPools: vi.fn(async () => ({ kind: 'unread' as const, detail: 'down' })) }));
+    await waitFor(() => expect(seen.result.current?.state).toBe('unread'));
+    failing.unmount();
+    expect(seen.result.current).toBeNull();
+    const good = mount(readers(jupiter(PRICES)));
+    await waitFor(() => expect(seen.result.current?.state).toBe('read'));
+    expect(seen.result.current?.views.size).toBe(2);
+    expect(seen.result.current?.usd?.get(WSOL_MINT)).toBe(250);
+    good.unmount();
+    expect(seen.result.current).toBeNull();
+  });
+
+  it('the home card, where no list is read, draws no depth', async () => {
+    const corn = view(CORN);
+    const r = readers({ findPools: vi.fn(async (mint: PublicKey) => search(mint.toBase58(), [corn])) });
+    render(<MemoryRouter><LpInner readers={r} writes={{ mode: 'off' }} home={{ mint: C, pool: corn.address }} /></MemoryRouter>);
+    await screen.findByTestId('lp-pool');
+    expect(screen.queryByTestId('lp-pool-depth')).toBeNull();
   });
 });

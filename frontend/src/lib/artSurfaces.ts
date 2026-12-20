@@ -690,15 +690,18 @@ export const SURFACES: Surface[] = [
   { group: 'Swap · Cardano', pageId: 'cardano-swap', idx: 2, label: 'Your order card (after an order is placed)' },
 
   // Pools · Cardano (hidden until the venue's own Cardano pools open)
-  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 0, label: 'Page background' },
-  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 1, label: 'Pools card (positions, add, remove, open a pool)' },
+  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 0, label: 'How it works band, under the cards' },
+  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 1, label: 'Start here card (open a pool, add, remove)' },
   { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 2, label: 'Your pool orders card (after an order is placed)' },
+  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 3, label: 'Your positions card' },
+  { group: 'Pools · Cardano', pageId: 'cardano-pools', idx: 4, label: 'All pools card' },
 
   // Pools · Add / Remove
   { group: 'Pools · Add / Remove', pageId: 'il-calculator', idx: 0, label: 'Impermanent loss calculator card (calculator opened)' },
   { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 0, label: 'Page background' },
-  { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 1, label: 'Pools on this venue table' },
-  { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 2, label: 'New to this? primer' },
+  { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 1, label: 'All pools card' },
+  { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 2, label: 'No lock card (who earns what, the primer)' },
+  { group: 'Pools · Add / Remove', pageId: 'liquidity', idx: 3, label: 'Your positions card' },
   { group: 'Pools · Add / Remove', pageId: 'liquidity-tab', idx: 0, label: 'Add or remove liquidity card' },
 
   // Pools · Solana LP
@@ -883,6 +886,7 @@ export const SURFACES: Surface[] = [
   { group: 'Treasury', pageId: 'treasury', idx: 8, label: 'Treasury rotation pending banner (router treasury differs from the one this…)' },
   { group: 'Treasury', pageId: 'treasury', idx: 9, label: 'Fee routing paused banner (swap fee router is paused)' },
   { group: 'Treasury', pageId: 'treasury', idx: 10, label: 'Price oracle stale banner (price oracle stale)' },
+  { group: 'Treasury', pageId: 'treasury', idx: 11, label: 'The Solana venue, read from chain (programs, vault, queued vault changes)' },
 
   // Numbers · Tax
   { group: 'Numbers · Tax', pageId: 'tax', idx: 1, label: 'Period picker card' },
@@ -967,6 +971,7 @@ export const SURFACES: Surface[] = [
 
   // Security
   { group: 'Security', pageId: 'security', idx: 22, label: 'No paid audit notice' },
+  { group: 'Security', pageId: 'security', idx: 23, label: 'The Solana venue, read from chain (programs, vault, queued vault changes)' },
 
   // FAQ
   { group: 'FAQ', pageId: 'faq', idx: 1, label: 'FAQ question group 1' },
@@ -993,6 +998,7 @@ export const SURFACES: Surface[] = [
 
   // Legal · Privacy
   { group: 'Legal · Privacy', pageId: 'privacy', idx: 1, label: 'Error reports change notice' },
+  { group: 'Legal · Privacy', pageId: 'privacy', idx: 2, label: 'Solana liquidity-add count notice' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 0, label: 'Privacy section card 1' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 1, label: 'Privacy section card 2' },
   { group: 'Legal · Privacy', pageId: 'privacy-cards', idx: 2, label: 'Privacy section card 3' },
@@ -1039,6 +1045,7 @@ export const SURFACES: Surface[] = [
   // Contracts
   { group: 'Contracts', pageId: 'contracts', idx: 8, label: 'Relaunch closure notice' },
   { group: 'Contracts', pageId: 'contracts', idx: 9, label: 'App is a convenience notice' },
+  { group: 'Contracts', pageId: 'contracts', idx: 10, label: 'The Solana venue, read from chain (programs, vault, queued vault changes)' },
 
   // Home · TOWELI room
   { group: 'Home · TOWELI room', pageId: 'home', idx: 19, label: 'FAQ teaser card (TOWELI room only)' },

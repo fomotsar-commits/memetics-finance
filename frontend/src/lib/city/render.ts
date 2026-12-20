@@ -28,7 +28,7 @@ export const PIECE_TOP: Record<PieceId, number> = {
   wing: 4.06, pads: 3.86, market: 2.47, balance: 3.36, ghost: 3.26,
   slouch: 3.46, monolith: 4.06, gridshell: 2.13, wave: 2.81, lantern: 3.26,
   lighthouse: 8.04, pavilion: 3.26, bank: 3.35, poolclub: 1.23, lift: 5.06,
-  halo: 4.16, stack: 4.96, villa: 2.61, bloom: 3.81, marina: 3.34,
+  halo: 4.16, stack: 4.96, villa: 2.61, bloom: 3.81, marina: 3.34, pens: 3.08,
 };
 
 /**
@@ -47,6 +47,7 @@ export const PIECE_MEDIUM: Partial<Record<PieceId, string>> = {
   lift: 'Glazed tile, jute, basswood, card', halo: 'Glazed tile, walnut, card, light',
   stack: 'Glazed tile, jute, basswood, card', villa: 'Card, basswood, jute, light',
   bloom: 'Glazed tile, basswood, light', marina: 'Carved basswood, card, light',
+  pens: 'Glazed tile, basswood, brass, flock',
 };
 
 /** The world point at the middle of the image: x, y, z. */

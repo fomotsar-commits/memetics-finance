@@ -208,6 +208,28 @@ describe('the city scene', () => {
     expect(scene.people()).toEqual([]);
   });
 
+  // Owner, 2026-12-19: Call to Arms in the city, a chicken pen for each of its pools on the empty lot.
+  it('walks a Call to Arms pool’s people from its own pen’s gate, by the id Harvest gives its pay', () => {
+    const canvas = fakeCanvas();
+    const pens = [
+      { id: 'call-to-arms', symbol: 'btrumpet', chain: 'solana', address: 'btrumpet-mint', accent: '#e0a83a' },
+      { id: 'big-brain', symbol: 'BIG BRAIN', chain: 'solana', address: 'big-brain-mint', accent: '#e98bb0' },
+    ];
+    const plan = buildPlan(rooms, pens);
+    const scene = createScene({ ctx: canvas.ctx, plan, monoFont: 'monospace' });
+    scene.resize(1200, 700, 1);
+    scene.setData({ ...NONE, walletLit: true, paying: [{ roomId: 'big-brain' }] });
+    const people = scene.people();
+    expect(people.length).toBeGreaterThan(3);
+    expect(new Set(people.map((p) => p.roomId))).toEqual(new Set(['big-brain']));
+    const total = walkLength(plan.ways.get('big-brain')!.walk);
+    expect(people.every((p) => p.d >= 0 && p.d < total)).toBe(true);
+    for (let i = 0; i < 400; i++) scene.advance(0.1);
+    expect(scene.people().every((p) => p.roomId === 'big-brain' && p.d < total)).toBe(true);
+    scene.setData({ ...NONE, walletLit: true, paying: [] });
+    expect(scene.people()).toEqual([]);
+  });
+
   it('ignores a paying room it has no plot for, rather than inventing a walk', () => {
     const { scene } = stage();
     scene.setData({ ...NONE, walletLit: true, paying: [{ roomId: 'no-such-room' }] });
@@ -323,6 +345,25 @@ describe('the city scene', () => {
     scene.setHint(null);
     scene.render();
     expect(texts.join('')).not.toContain('TAP A');
+  });
+
+  it('dives closer than the zoom buttons go, and comes back up to exactly where it was', () => {
+    const { scene, plan } = stage();
+    scene.setData(NONE);
+    const before = { ...scene.cam };
+    const fly = (from: number) => { let t = from; while (scene.flyStep(t) && t < from + 5_000) t += 16; return t; };
+    scene.diveTo(plan.byId.get('soy')!, 0, false);
+    expect(scene.isDown()).toBe(true);
+    let t = fly(0);
+    expect(t).toBeLessThan(1_200);
+    expect(UNIT * scene.cam.z).toBeGreaterThan(RENDER.full.k * 1.3);
+    // A second building pressed while down still comes back up to where the first dive began.
+    scene.diveTo(plan.byId.get('bayla')!, t, true);
+    t = fly(t + 1);
+    scene.surface(t, false);
+    expect(scene.isDown()).toBe(false);
+    fly(t);
+    for (const k of ['x', 'y', 'z'] as const) expect(scene.cam[k], k).toBeCloseTo(before[k], 6);
   });
 
   it('opens readable on a phone, and zooms no further than the full picture stays sharp', () => {

@@ -13,7 +13,9 @@ import { shortenAddress } from '../../lib/formatting';
 import { CardArt } from '../ui/CardArt';
 import { useOnStakesChanged } from '../../lib/harvest/stakesChanged';
 import { FinePrint } from '../ui/FinePrint';
+import { Tell } from '../ui/Tell';
 import { rewardsEndedLine, rewardsHaveEnded, rewardsZeroLine } from '../../lib/rewardsEnded';
+import { publishRewardLevel, windowRewardLevel } from '../../lib/rewardLevel';
 
 import { PositionMark, positionHost } from '../ui/PositionMark';
 /**
@@ -195,6 +197,10 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
   const rewardsEnded = rewardsHaveEnded(periodFinishRaw, nowSecs);
   const paysNothing = !rewardsEnded && notPaying;
   const stakeClosed = rewardsEnded || paysNothing || periodFinishRaw === null || big(2) === null;
+  // What the page's big word is filled to: how much of the funded window is still ahead.
+  const rewardLevel = identityMismatch ? null : windowRewardLevel({ rateRaw: big(2), finishSecs: big(3), durationSecs: big(4) }, Number(nowSecs));
+  useEffect(() => publishRewardLevel(bungalow.id, rewardLevel));
+  useEffect(() => () => publishRewardLevel(bungalow.id, null), [bungalow.id]);
 
   return (
     <div className={positionHost('relative isolate overflow-hidden rounded-2xl glass-card-animated', userStakedRaw !== null && userStakedRaw > 0n)} style={{ border: '1px solid var(--color-purple-75)' }}>
@@ -223,17 +229,17 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
           // AUDIT FIX TF-035 (breadth): a configuration error, not a network
           // problem — so no figures, and nothing below can send a transaction.
           // Same wording and styling as EvmLadderPoolLive.tsx:175-180.
-          <p className="text-[13px] mb-4 rounded-lg p-3" style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5' }}>
+          <Tell tone="bad" className="mb-4" short="Wrong staking token: nothing shown or sent">
             This pool does not stake {bungalow.symbol}. It reports {shortenAddress(poolToken ?? '', 6)} as its staking
             token. That is a configuration error, not a network problem, so no figures are shown and nothing here
             will send a transaction.
-          </p>
+          </Tell>
         ) : !view.coreKnown && !isLoading ? (
           // OUTAGE, not zeros: some core read failed.
-          <p className="text-[13px] mb-4" style={{ color: '#f0b26b' }}>
+          <Tell tone="warn" className="mb-4" short="Pool not read: figures withheld">
             The pool could not be read just now. Figures are withheld rather than shown
             as zeros. Refresh, or check the explorer link above.
-          </p>
+          </Tell>
         ) : (
           <>
             {/* The vault headline — balance MINUS principal, per the same-token law. */}
@@ -278,7 +284,7 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
             )}
 
             <p className="text-[11px] text-white/55 mb-1">
-              No locks on this pool: stake and withdraw are free at any time.
+              No locks on this pool: stake and withdraw free, anytime.
             </p>
             <FinePrint summary="How it works" className="mb-3">
               <p className="m-0">
@@ -343,7 +349,8 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
                     </button>
                   </div>
                   {lastHash && (
-                    <p className="text-[11px] text-white/55 mt-3">
+                    <div className="text-[11px] text-white/55 mt-3">
+                    <p className="m-0">
                       Last tx:{' '}
                       <a href={getTxUrl(poolChainId, lastHash)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                         {shortenAddress(lastHash, 6)} ↗
@@ -353,7 +360,7 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
                         : lastOutcome.isReverted
                           ? '· REVERTED on-chain'
                           : lastOutcome.isReceiptUnreadable
-                            ? `· couldn't read the result, so we can't tell whether it went through. Check the link before sending it again. ${STILL_PENDING_ADVICE}`
+                            ? '· result not read'
                             : lastOutcome.isReplaced
                               ? lastOutcome.replacement?.reason === 'cancelled'
                                 ? '· cancelled in your wallet, so it did not happen'
@@ -362,6 +369,12 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
                                   : '· another transaction from your wallet confirmed in its place. Check the link before sending it again'
                               : '· pending'}
                     </p>
+                    {lastOutcome.isReceiptUnreadable && (
+                      <Tell tone="warn" short="Sent. Check the link before sending again.">
+                        {`Couldn't read the result, so we can't tell whether it went through. Check the link before sending it again. ${STILL_PENDING_ADVICE}`}
+                      </Tell>
+                    )}
+                    </div>
                   )}
                 </>
               )
@@ -375,8 +388,7 @@ export function EvmLighthousePoolLive({ bungalow, harvest }: { bungalow: Bungalo
                 )}
               </ConnectButton.Custom>
                 <p className="text-[12px] text-white/60 m-0">
-                  Connect a wallet to stake. Reading the pool needs no wallet. The figures
-                  above are live either way.
+                  Reading the pool needs no wallet: figures above are live.
                 </p>
               </div>
             )}

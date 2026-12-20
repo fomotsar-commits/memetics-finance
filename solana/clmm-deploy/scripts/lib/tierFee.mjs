@@ -81,6 +81,20 @@ export function decideFee(cfg, s) {
 // user-fee change (2026-10-19): the last approval waits until its 48-hour lock would end no sooner
 // than the notice's end, so the chain itself holds the execute until then, whatever tool is used.
 
+// The owner may waive that notice for one change (2026-12-16: "no we need this implemented right
+// away so the real wait is the 48 hr lock"): the folder then carries notice.waived = { by: 'owner',
+// at, words }, and the 48-hour lock alone holds the execute. A waiver without the owner's words and
+// its time stops the page; a folder without one keeps the notice, as before.
+
+/** null: no waiver (the notice holds). Else { ok, why } or { ok, at, words }. */
+export function noticeWaiver(cfg) {
+  const w = cfg.notice?.waived;
+  if (w == null) return null;
+  const at = typeof w.at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(w.at) && Number.isFinite(Date.parse(w.at));
+  if (w.by !== 'owner' || typeof w.words !== 'string' || w.words.trim().length < 10 || !at) return { ok: false, why: 'this folder says the notice was waived, but not with the owner\'s words and the time: stop and ask' };
+  return { ok: true, at: w.at, words: w.words.trim() };
+}
+
 const POOL_WORDS = { range: 'range', pool: 'standard-pool' };
 /** "range fee tier 0" or "standard-pool fee setting 1". */
 export const settingName = (c) => (c.program === 'pool' ? `standard-pool fee setting ${c.index}` : `range fee tier ${c.index}`);
@@ -188,6 +202,13 @@ export function decidePoolFee(cfg, s) {
   if (pr.status === 'Active') {
     if (pr.approved.includes(s.member)) return { action: null, lines: [...lines, { ok: true, w: `#${open.index} has your approval; the other member approves next` }] };
     if (!(member.mask & 2)) return { action: null, lines: [...lines, { ok: false, w: 'this member may not approve' }] };
+    // The owner waived the notice: the approval that starts the lock is offered now.
+    const waiver = noticeWaiver(cfg);
+    if (waiver && !waiver.ok) return { action: null, lines: [...lines, { ok: false, w: waiver.why }] };
+    if (waiver) {
+      ok(`the owner waived the seven days' notice for this change on ${waiver.at.slice(0, 10)} ("${waiver.words}"): only the ${lockHours}-hour lock holds the execute`);
+      return { action: 'approve', index: open.index, lines: [...lines, { ok: true, w: `#${open.index} is this page's proposal, waiting for your approval. Yours is the last one needed: it starts the ${lockHours}-hour time lock` }] };
+    }
     // The approval that starts the lock waits until the lock would end no sooner than the notice's end.
     const n = noticeState(cfg, s.notice, s.clock);
     if (!n.ok) return { action: null, lines: [...lines, { ok: false, w: n.why }] };
@@ -202,6 +223,9 @@ export function decidePoolFee(cfg, s) {
   const lockEnds = pr.timestamp + s.ms.timeLock;
   if (s.clock < lockEnds) return { action: null, lines: [...lines, { ok: true, w: `#${open.index} has both approvals. The time lock holds it until ${at(lockEnds)} by the network's clock` }] };
   ok(`approved at ${at(pr.timestamp)}; the time lock was over at ${at(lockEnds)}`);
+  const waiver = noticeWaiver(cfg);
+  if (waiver && !waiver.ok) return { action: null, lines: [...lines, { ok: false, w: waiver.why }] };
+  if (waiver) { ok(`the owner waived the seven days' notice for this change on ${waiver.at.slice(0, 10)} ("${waiver.words}"): the lock was the only wait`); return { action: 'execute', index: open.index, lines }; }
   const n = noticeState(cfg, s.notice, s.clock);
   if (!n.ok) return { action: null, lines: [...lines, { ok: false, w: n.why }] };
   ok(n.words);

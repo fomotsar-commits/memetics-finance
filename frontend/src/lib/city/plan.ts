@@ -49,7 +49,7 @@ export type PieceId =
   | 'wing' | 'pads' | 'market' | 'balance' | 'ghost'
   | 'slouch' | 'monolith' | 'gridshell' | 'wave' | 'lantern'
   | 'lighthouse' | 'pavilion' | 'bank' | 'poolclub' | 'lift'
-  | 'halo' | 'stack' | 'villa' | 'bloom' | 'marina';
+  | 'halo' | 'stack' | 'villa' | 'bloom' | 'marina' | 'pens';
 
 /**
  * What each piece is called on the sheet. The market, pavilion, bank, pool club and marina are the
@@ -60,10 +60,11 @@ export const PIECE_NAME: Record<PieceId, string> = {
   slouch: 'The Slouch', monolith: 'The Monolith', gridshell: 'The Gridshell', wave: 'The Surf', lantern: 'The Lantern',
   lighthouse: 'The Lighthouse', pavilion: 'The Pavilion', bank: 'The Bank', poolclub: 'The Pool Club', lift: 'The Raising',
   halo: 'The Halo', stack: 'The Wrong Way Up', villa: 'The Villa', bloom: 'The Bloom', marina: 'The Harbour Office',
+  pens: 'The Chicken Pens',
 };
 
 export type PoolShape = 'rect' | 'lap' | 'round' | 'oct' | 'hex' | 'kidney' | 'pond' | 'lagoon' | 'blob' | 'peanut' | 'L' | 'pixel' | 'lanes' | 'fountain';
-export type CivicId = 'loans' | 'keeper' | 'lot' | 'station' | 'treasury' | 'range' | 'wallet' | 'launch';
+export type CivicId = 'loans' | 'keeper' | 'lot' | 'station' | 'treasury' | 'range' | 'wallet' | 'launch' | 'arms';
 
 /**
  * Where a plot is set down. On a street: `s` units along it from its first point, on its far side,
@@ -96,8 +97,24 @@ interface CivicSlot {
   shape?: PoolShape;
   /** A page of the site this building stands for. */
   href?: string;
+  /** Call to Arms only: the venue pools (lib/bungalows.ts VENUE_LADDERS) whose pens stand on it, left to right. */
+  pens?: readonly string[];
 }
 export type Slot = RoomSlot | CivicSlot;
+
+/**
+ * CALL TO ARMS (owner, 2026-12-19: "add the call to arms to the city", then, the island being full,
+ * "The empty lot"). The venue's own staking pools are no bungalows (owner, 2026-12-17: "give it a
+ * chicken pen with its art on the grass ... i just dont want to confuse bungalows with call to arms"),
+ * so their plot holds no building and no pool: a fenced chicken pen for each, side by side, each
+ * coin's picture laid on its grass. Where each pen stands in its frame, and its gate in its front
+ * fence: scripts/city-render/buildings.py builds them from these numbers (plan.json), and each pen's
+ * people leave by its own gate.
+ */
+export const PEN_BOXES: readonly { x0: number; y0: number; x1: number; y1: number; gate: number }[] = [
+  { x0: 0.45, y0: 0.45, x1: 3.2, y1: 4.0, gate: 1.85 },
+  { x0: 3.8, y0: 0.45, x1: 6.55, y1: 4.0, gate: 5.15 },
+];
 
 /* ── The town ── */
 /** The island's middle. The shore is drawn round it (`coast`), and the render is framed on it. */
@@ -143,7 +160,7 @@ export const SLOTS: readonly Slot[] = [
   { c: 1, r: 0, at: { road: 'ring', s: 36 }, room: 'pepe', piece: 'pads', water: '#a6e83a', shape: 'kidney', lilies: true },
   { c: 2, r: 0, at: { x: 51, y: 4.5, deg: -110 }, civic: 'loans', piece: 'market', name: 'NFT loans', tick: 'LOANS', acc: '#b49cff', href: '/nft-finance' },
   { c: 3, r: 0, at: { x: 55.5, y: 18, deg: -85 }, civic: 'keeper', piece: 'balance', name: 'Price keeper', tick: 'KEEPER', acc: '#9aa6b2' },
-  { c: 4, r: 0, at: { x: -1.5, y: 4.7, deg: -14 }, civic: 'lot', piece: 'ghost', name: 'Open lot', tick: 'OPEN LOT', acc: '#f5e4b8', shape: 'rect' },
+  { c: 4, r: 0, at: { x: -1.5, y: 4.7, deg: -14 }, civic: 'arms', piece: 'pens', name: 'Call to Arms', tick: 'CALL TO ARMS', acc: '#e0a83a', pens: ['call-to-arms', 'big-brain'] },
 
   { c: 0, r: 1, at: { road: 'ring', s: 61.5 }, room: 'mfer', piece: 'slouch', water: '#9db3c9', shape: 'lap' },
   { c: 1, r: 1, at: { road: 'ring', s: 71, back: 0.6 }, room: 'bnkr', piece: 'monolith', water: '#3f63ff', shape: 'oct' },
@@ -183,6 +200,21 @@ export interface Room {
   /** Its coin's whole address. */
   address?: string;
   accent: string;
+}
+/**
+ * What the plan needs to know about a Call to Arms pool: the registry's own facts (VENUE_LADDERS),
+ * and its coin's picture when the site keeps a file of it (a picture fetched from elsewhere is not
+ * laid on the grass: the render reads files, not links).
+ */
+export interface Pen {
+  id: string;
+  /** Its coin's ticker. */
+  symbol: string;
+  chain: string;
+  /** Its coin's whole address. */
+  address: string;
+  accent: string;
+  art?: string;
 }
 
 /** What a read says of a room's market pool: not read yet, read but with no dollar figure, or its dollars. */
@@ -257,6 +289,39 @@ export interface Plot {
   garden?: WalkPt[];
   /** On the island: the whole walk from its door to the wallet's. */
   walk?: WalkPt[];
+  /** Call to Arms: its pens, left to right, each a venue pool the registry lists. */
+  pens?: PenPlot[];
+}
+/** A pen on the Call to Arms plot: its pool's facts, and its own way out to the wallet. */
+export interface PenPlot {
+  id: string;
+  /** Which of PEN_BOXES it stands in. */
+  slot: number;
+  tick: string;
+  chain: string;
+  acc: string;
+  addr: string;
+  /** Its page on Earn. */
+  href: string;
+  art?: string;
+  /** In the plot's frame: from its gate to the front of the plot. */
+  garden: WalkPt[];
+  /** On the island: from its gate to the wallet's door. */
+  walk?: WalkPt[];
+}
+/**
+ * A way staking pay walks to the wallet: from a room's door, or a pen's gate. Keyed in the plan by
+ * the pool's id, the id Harvest gives its pay.
+ */
+export interface Way {
+  id: string;
+  /** The plot it sets out from. */
+  plot: Plot;
+  /** The pool's ticker. */
+  tick: string;
+  /** What its people carry: its pool's water, or its coin's colour. */
+  colour: string;
+  walk: WalkPt[];
 }
 /** A street, as drawn: its centre line, closely set, and whether each end stops short (a turning circle). */
 export interface Road {
@@ -285,6 +350,8 @@ export interface Plan {
   /** Lamps along the streets, on the island. */
   streetLamps: Pt[];
   zebras: Zebra[];
+  /** Every way pay walks to the wallet, by the id of the pool it comes from. */
+  ways: Map<string, Way>;
   /** Rooms in the registry with no plot. A test holds this empty. */
   unplaced: string[];
 }
@@ -538,7 +605,7 @@ export const VILLA_DECK = 0.55;
 /** Where a room's people leave its building, from its near corner. A plot not listed uses the middle of its front. */
 const EXITS: Record<string, Pt> = { lighthouse: [1.35, 2.6], slouch: [1.25, 2.5], lift: [1.6, 2.4], halo: [1.55, 2.7] };
 const PALM_SPOTS: Partial<Record<CivicId, Pt[]>> = {
-  station: [[6.4, 2.6], [6.2, 4.9]], treasury: [[0.45, 5.4]], range: [], lot: [[0.55, 5.4], [3.7, 0.7]],
+  station: [[6.4, 2.6], [6.2, 4.9]], treasury: [[0.45, 5.4]], range: [], arms: [[0.45, 5.45], [6.6, 5.45]],
   launch: [[4.8, 1.3], [6.1, 2.8], [5.0, 4.7]], loans: [[5.6, 0.7], [6.3, 5.2]], keeper: [[5.6, 1.2], [6.1, 4.6]], wallet: [[4.7, 0.9], [6.3, 4.3], [5.0, 5.1]],
 };
 const mkPalm = (x: number, y: number, i: number): Palm => ({
@@ -582,9 +649,10 @@ function siteOf(at: Place, roads: readonly Road[]): Site {
   }
 }
 
-/** Set the island out for the rooms the registry lists. */
-export function buildPlan(rooms: readonly Room[]): Plan {
+/** Set the island out for the rooms the registry lists, and the Call to Arms pools it lists. */
+export function buildPlan(rooms: readonly Room[], pens: readonly Pen[] = []): Plan {
   const roomById = new Map(rooms.map((r) => [r.id, r]));
+  const penById = new Map(pens.map((p) => [p.id, p]));
   const { roads, junctions } = buildRoads();
   const plots: Plot[] = [];
   const palms: Plan['palms'] = [];
@@ -609,6 +677,19 @@ export function buildPlan(rooms: readonly Room[]): Plan {
       if (s.shape) plot.pool = makePool(SHAPES[s.shape]().map(([x, y]): Pt => [x0 + x, y0 + y]), s.water ?? '#5ad1e6', { lanes: s.shape === 'lanes', jet: s.shape === 'fountain' });
       if (s.civic === 'range' && plot.pool) {
         [plot.fx, plot.fy] = [plot.pool.cx, plot.pool.cy];
+        [plot.cx, plot.cy] = onSite(plot, plot.fx, plot.fy);
+        plot.depth = plot.cx + plot.cy;
+      }
+      if (s.pens) {
+        // only the pools the registry lists: a pen it does not list is still drawn, but opens nothing and pays nobody
+        plot.pens = s.pens.flatMap((id, slot): PenPlot[] => {
+          const pen = penById.get(id);
+          return pen && PEN_BOXES[slot]
+            ? [{ id, slot, tick: pen.symbol, chain: pen.chain, acc: pen.accent, addr: pen.address, href: `/earn/${id}`, art: pen.art, garden: [] }]
+            : [];
+        });
+        // its plaque hangs over the bugle between the two pens
+        [plot.fx, plot.fy] = [x0 + PW / 2, y0 + 2.2];
         [plot.cx, plot.cy] = onSite(plot, plot.fx, plot.fy);
         plot.depth = plot.cx + plot.cy;
       }
@@ -637,14 +718,9 @@ export function buildPlan(rooms: readonly Room[]): Plan {
   wallet.walk = tail;
   const walletFront: Pt = [tail[0]![0], tail[0]![1]];
 
-  for (const p of plots) {
-    if (p.kind !== 'room') continue;
-    const [ex, ey] = EXITS[p.piece] ?? [1.6, FD + 0.05];
-    const kerbY = p.y0 + PD - 0.16;
-    const pathX = p.x0 + 1.2;
-    const turnY = p.y0 + 3.95;
-    p.garden = dedupe([[p.X + ex, p.Y + ey], [p.X + ex, turnY], [pathX, turnY], [pathX, kerbY]]);
-    const out = p.garden.map((w) => toIsland(p, w));
+  /** A walk from a garden path in a plot's frame, down the street to the wallet's door. */
+  const toWallet = (p: Plot, garden: readonly WalkPt[]): WalkPt[] => {
+    const out = garden.map((w) => toIsland(p, w));
     const front: Pt = [out.at(-1)![0], out.at(-1)![1]];
     // down the street to the wallet, on the pavement of the side the walk set out on
     const way = route(roads, front, walletFront);
@@ -652,14 +728,32 @@ export function buildPlan(rooms: readonly Room[]): Plan {
     const side = Math.sign(left(t0)[0] * (front[0] - way[0]![0]) + left(t0)[1] * (front[1] - way[0]![1])) || 1;
     // through a junction in one straight step, from one pavement to the next, over the road between
     const pave = offset(way, side * KERB).filter((_, i) => i === 0 || i === way.length - 1 || !junctions.some((j) => len(sub(way[i]!, j)) < JUNCTION_R));
-    p.walk = dedupe([...out, ...pave.map((q): WalkPt => [q[0], q[1]]), ...tail]);
+    return dedupe([...out, ...pave.map((q): WalkPt => [q[0], q[1]]), ...tail]);
+  };
+  const ways = new Map<string, Way>();
+  for (const p of plots) {
+    const kerbY = p.y0 + PD - 0.16;
+    if (p.kind === 'room') {
+      const [ex, ey] = EXITS[p.piece] ?? [1.6, FD + 0.05];
+      const pathX = p.x0 + 1.2;
+      const turnY = p.y0 + 3.95;
+      p.garden = dedupe([[p.X + ex, p.Y + ey], [p.X + ex, turnY], [pathX, turnY], [pathX, kerbY]]);
+      p.walk = toWallet(p, p.garden);
+      ways.set(p.id, { id: p.id, plot: p, tick: p.tick, colour: p.pool?.water ?? p.acc, walk: p.walk });
+    }
+    // each pen's people leave by its own gate, straight down its path to the street
+    for (const pen of p.pens ?? []) {
+      const box = PEN_BOXES[pen.slot]!;
+      pen.garden = [[p.x0 + box.gate, p.y0 + box.y1], [p.x0 + box.gate, kerbY]];
+      pen.walk = toWallet(p, pen.garden);
+      ways.set(pen.id, { id: pen.id, plot: p, tick: pen.tick, colour: pen.acc, walk: pen.walk });
+    }
   }
 
   // A crossing wherever a walk goes over a road. Walks crossing a road at nearly the same place share one.
   const zebras: Zebra[] = [];
-  for (const p of plots) {
-    const walk = p.walk;
-    if (!walk || p.kind !== 'room') continue;
+  // the rooms' walks first, so a crossing they share stands where it stood before any pen's
+  for (const { walk } of [...ways.values()].sort((a, b) => Number(a.plot.kind !== 'room') - Number(b.plot.kind !== 'room'))) {
     for (let i = 0; i < walk.length - 1; i++) {
       const a: Pt = [walk[i]![0], walk[i]![1]];
       const b: Pt = [walk[i + 1]![0], walk[i + 1]![1]];
@@ -705,7 +799,7 @@ export function buildPlan(rooms: readonly Room[]): Plan {
     if (clear(x, y)) palms.push(mkPalm(x, y, i));
   }
   const placed = new Set(SLOTS.flatMap((s) => ('room' in s ? [s.room] : [])));
-  return { plots, byId, wallet, roads, junctions, palms, lamps, streetLamps, zebras, unplaced: rooms.filter((r) => !placed.has(r.id)).map((r) => r.id) };
+  return { plots, byId, wallet, roads, junctions, palms, lamps, streetLamps, zebras, ways, unplaced: rooms.filter((r) => !placed.has(r.id)).map((r) => r.id) };
 }
 /** A plot's roof before its piece has drawn once. */
 const ZP_TOP = 2.06;

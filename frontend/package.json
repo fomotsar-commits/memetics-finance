@@ -31,10 +31,14 @@
     "@irys/web-upload-ethereum": "^0.0.16",
     "@metamask/connect-evm": "^2.1.1",
     "@noble/curves": "1.9.1",
+    "@phantom/browser-sdk": "2.0.5",
+    "@privy-io/js-sdk-core": "0.82.0",
+    "@privy-io/react-auth": "3.52.2",
     "@rainbow-me/rainbowkit": "^2.2.11",
     "@safe-global/safe-apps-provider": "^0.18.6",
     "@safe-global/safe-apps-sdk": "^9.1.0",
     "@scure/base": "1.2.6",
+    "@solana-program/memo": "0.15.0",
     "@solana/kit": "8.3.0",
     "@solana/spl-token": "^0.4.15",
     "@solana/wallet-adapter-base": "^0.9.28",
@@ -45,6 +49,7 @@
     "@solana/web3.js": "^1.98.4",
     "@streamflow/common": "^13.4.0",
     "@streamflow/staking": "^13.4.0",
+    "@stripe/stripe-js": "1.54.2",
     "@supabase/supabase-js": "^2.116.0",
     "@tanstack/react-query": "^5.103.1",
     "@tanstack/react-virtual": "^3.14.10",
@@ -54,7 +59,7 @@
     "@upstash/ratelimit": "^2.0.5",
     "@upstash/redis": "^1.38.4",
     "@wallet-standard/base": "1.1.1",
-    "@walletconnect/ethereum-provider": "^2.25.0",
+    "@walletconnect/ethereum-provider": "2.25.0",
     "@walletconnect/keyvaluestorage": "1.1.1",
     "@walletconnect/sign-client": "2.25.0",
     "@whetstone-research/doppler-sdk": "^1.0.39",
@@ -73,7 +78,7 @@
     "siwe": "^3.0.0",
     "sonner": "^2.0.8",
     "three": "^0.187.0",
-    "viem": "^2.58.8",
+    "viem": "^2.58.13",
     "wagmi": "^3.7.12",
     "web-push": "^3.6.7",
     "zod": "^4.6.6"
@@ -86,7 +91,7 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/bn.js": "^5.2.0",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
@@ -94,19 +99,22 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.12.0",
+    "globals": "^17.15.0",
     "jsdom": "^30.1.1",
     "rollup-plugin-visualizer": "^7.1.3",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.2.2",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.69.0",
-    "vite": "^8.4.1",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
     "vitest": "^5.0.3"
   },
   "overrides": {
     "@ethersproject/providers": {
       "ws": "~8.23.0"
+    },
+    "@phantom/browser-sdk": {
+      "axios": "1.20.0"
     },
     "ethers": {
       "ws": "~8.23.0"

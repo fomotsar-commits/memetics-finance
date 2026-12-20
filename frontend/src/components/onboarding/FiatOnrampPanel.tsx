@@ -18,15 +18,18 @@ import {
   onrampPartnerFeeDisclosure,
 } from '../../lib/onramp/partnerFee';
 import { requiresSignature, type OnrampChain } from '../../lib/onramp/widgetUrl';
-import { useOnrampSession } from '../../hooks/useOnrampSession';
+import { useOnrampSession, type OnrampSessionState } from '../../hooks/useOnrampSession';
+import { FinePrint } from '../ui/FinePrint';
+import { Tell } from '../ui/Tell';
 
 export interface FiatOnrampPanelProps {
   /** The connected receiving address, or undefined when no wallet is connected. */
   walletAddress?: string;
   /**
-   * Which chain the purchase should land on. Ethereum-only today: routing a Solana
-   * purchase needs a Solana receiving address, which this flow does not ask for and must
-   * not guess — an EVM address handed to a Solana ramp is funds sent nowhere.
+   * Which chain the purchase lands on. 'solana' is the Solana swap's short-balance top-up
+   * (roadmap item 7, 2026-12-07): its caller passes the connected SOLANA address, never an
+   * EVM one, since an EVM address handed to a Solana ramp is funds sent nowhere. /start
+   * stays on Ethereum.
    */
   chain?: OnrampChain;
 }
@@ -45,20 +48,24 @@ function PartnerFeeLine() {
   const disclosure = onrampPartnerFeeDisclosure();
   if (!disclosure.declared) {
     return (
-      <p className="text-white/40 text-[11px] leading-relaxed">
-        This venue’s share of the purchase is not declared in this build, which is not the
-        same as there being none. The partner’s checkout shows the complete breakdown —
-        their fee, the network fee and the rate — and that breakdown is the authority:
-        nothing on this page is a quote.
-      </p>
+      <div className="text-white/60 text-[11px] leading-relaxed">
+        <Tell tone="warn" short="Venue’s share: not declared, not zero">
+          This venue’s share of the purchase is not declared in this build, which is not the
+          same as there being none. The partner’s checkout shows the complete breakdown:
+          their fee, the network fee and the rate. That breakdown is the authority:
+          nothing on this page is a quote.
+        </Tell>
+      </div>
     );
   }
   return (
-    <p className="text-white/40 text-[11px] leading-relaxed">
-      This venue receives a partner fee of {formatPartnerFeeBps(disclosure.bps)} on the
-      purchase, charged by the partner on top of their own fee. Their checkout shows the
-      complete breakdown, including the rate — nothing on this page is a quote.
-    </p>
+    <div className="text-white/60 text-[11px] leading-relaxed">
+      <Tell short={`Venue gets ${formatPartnerFeeBps(disclosure.bps)}, on top of the partner’s fee`}>
+        This venue receives a partner fee of {formatPartnerFeeBps(disclosure.bps)} on the
+        purchase, charged by the partner on top of their own fee. Their checkout shows the
+        complete breakdown, including the rate: nothing on this page is a quote.
+      </Tell>
+    </div>
   );
 }
 
@@ -70,18 +77,35 @@ export function FiatOnrampPanel({ walletAddress, chain = 'ethereum' }: FiatOnram
   const provider = status.providers.find((p) => p.id === selectedId) ?? null;
   const { state, prepare } = useOnrampSession({ provider, chain, walletAddress });
 
+  if (chain === 'solana') {
+    return (
+      <SolanaTopUp
+        status={status}
+        provider={provider}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        state={state}
+        prepare={prepare}
+      />
+    );
+  }
+
   if (status.providers.length === 0) {
     return (
       <Shell>
-        <p className="text-white/70 text-[13px] leading-relaxed">
-          Card purchases are <strong className="text-white/85">not configured</strong> on
-          this deployment. No card rail is running here, and none is hidden behind a
-          button — there is nothing to click.
-        </p>
-        <p className="text-white/60 text-[12px] mt-2 leading-relaxed">
-          Fund your wallet by sending ETH from an exchange or another wallet you control.
-          That path needs nothing from this venue and is what most people use anyway.
-        </p>
+        <div className="text-white/70 text-[13px] leading-relaxed">
+          <Tell short="No card rail on this deployment">
+            Card purchases are <strong className="text-white/85">not configured</strong> on
+            this deployment. No card rail is running here, and none is hidden behind a
+            button: there is nothing to click.
+          </Tell>
+        </div>
+        <div className="text-white/60 text-[12px] mt-2 leading-relaxed">
+          <Tell short="Send ETH from an exchange or your other wallet">
+            Fund your wallet by sending ETH from an exchange or another wallet you control.
+            That path needs nothing from this venue and is what most people use anyway.
+          </Tell>
+        </div>
         <div className="mt-3 rounded-lg border border-white/10 bg-black/30 p-3">
           <p className="text-white/45 text-[11px] mb-1.5">
             Operator: a partner account plus these keys turn this on.
@@ -121,18 +145,22 @@ export function FiatOnrampPanel({ walletAddress, chain = 'ethereum' }: FiatOnram
         </div>
       )}
 
-      <p className="text-white/60 text-[12px] leading-relaxed mb-3">
-        {provider ? provider.descriptor.label : 'The partner'} is a licensed payment
-        provider. Clicking through opens their site in a new tab, where you enter your card
-        and identity details with them. This venue never receives them, and cannot see or
-        reverse the purchase.
-      </p>
+      <div className="text-white/60 text-[12px] leading-relaxed mb-3">
+        <Tell short="Card details go to the partner, never to us">
+          {provider ? provider.descriptor.label : 'The partner'} is a licensed payment
+          provider. Clicking through opens their site in a new tab, where you enter your card
+          and identity details with them. This venue never receives them, and cannot see or
+          reverse the purchase.
+        </Tell>
+      </div>
 
       {state.kind === 'needs-address' && (
-        <p className="text-white/50 text-[12px]">
-          Connect a wallet first — the purchase needs an address to deliver to, and this
-          page will not guess one.
-        </p>
+        <div className="text-white/60 text-[12px]">
+          <Tell short="No wallet: no address to deliver to">
+            Connect a wallet first: the purchase needs an address to deliver to, and this
+            page will not guess one.
+          </Tell>
+        </div>
       )}
 
       {state.kind === 'invalid-address' && (
@@ -156,10 +184,12 @@ export function FiatOnrampPanel({ walletAddress, chain = 'ethereum' }: FiatOnram
       )}
 
       {state.kind === 'unavailable' && (
-        <p className="text-amber-300/80 text-[12px]" role="status">
-          {state.reason} Card purchases are unavailable right now. That is an outage, not
-          a price or a limit on your account.
-        </p>
+        <div className="text-amber-300/80 text-[12px]" role="status">
+          <Tell tone="warn" short="Card purchases down right now">
+            {state.reason} Card purchases are unavailable right now. That is an outage, not
+            a price or a limit on your account.
+          </Tell>
+        </div>
       )}
 
       {state.kind === 'ready' && provider && (
@@ -175,18 +205,132 @@ export function FiatOnrampPanel({ walletAddress, chain = 'ethereum' }: FiatOnram
 
       <div className="mt-3 space-y-1.5">
         <PartnerFeeLine />
-        <p className="text-white/40 text-[11px] leading-relaxed">
-          Availability, limits and accepted payment methods are decided by the partner from
-          your own jurisdiction. This page cannot tell you whether you are eligible — their
-          checkout can, and it is the only thing that knows.
-        </p>
+        <div className="text-white/60 text-[11px] leading-relaxed">
+          <Tell short="Eligibility and limits: the partner decides">
+            Availability, limits and accepted payment methods are decided by the partner from
+            your own jurisdiction. This page cannot tell you whether you are eligible: their
+            checkout can, and it is the only thing that knows.
+          </Tell>
+        </div>
         {provider && requiresSignature(provider) && (
-          <p className="text-white/35 text-[11px] leading-relaxed">
-            {provider.descriptor.label} requires the purchase link to be signed by this
-            venue before it opens, so the button above prepares it first.
-          </p>
+          <div className="text-white/60 text-[11px] leading-relaxed">
+            <Tell short="We sign the link first">
+              {provider.descriptor.label} requires the purchase link to be signed by this
+              venue before it opens, so the button above prepares it first.
+            </Tell>
+          </div>
         )}
       </div>
     </Shell>
+  );
+}
+
+/**
+ * The Solana swap's top-up, in the house's short form (owner, 2026-10-13): a heading, one
+ * line, the action and the money line in view; everything else one press away. No em dash
+ * anywhere (law 1: e2e/em-dash-zero.spec.ts counts /solana). The same partners, keys,
+ * signing and URL rules as the panel above: only the words and the layout differ.
+ */
+function SolanaTopUp({
+  status,
+  provider,
+  selectedId,
+  onSelect,
+  state,
+  prepare,
+}: {
+  status: ReturnType<typeof onrampStatus>;
+  provider: ReturnType<typeof onrampStatus>['providers'][number] | null;
+  selectedId: OnrampProviderId | null;
+  onSelect: (id: OnrampProviderId) => void;
+  state: OnrampSessionState;
+  prepare: () => void;
+}) {
+  const headingClass = 'text-white/85 font-semibold text-sm mb-1';
+  // No partner on: no card is offered, and the keys that would switch one on are listed
+  // in .env.example, never on a visitor's screen.
+  if (status.providers.length === 0) {
+    return (
+      <div className="rounded-xl border border-white/10 bg-black/40 p-3 mt-2" data-testid="solana-top-up">
+        <h3 className={headingClass}>Top up this wallet</h3>
+        <p className="text-white/70 text-[12px] leading-relaxed">
+          Send SOL to this wallet from an exchange or another wallet.
+        </p>
+      </div>
+    );
+  }
+  const heading = <h3 className={headingClass}>Top up with a card</h3>;
+  const label = provider ? provider.descriptor.label : 'The partner';
+  const fee = onrampPartnerFeeDisclosure();
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/40 p-3 mt-2" data-testid="solana-top-up">
+      {heading}
+      <p className="text-white/70 text-[12px] leading-relaxed mb-2">
+        {label} sells you SOL by card and sends it straight to this wallet.
+      </p>
+      {status.providers.length > 1 && (
+        <div className="flex gap-2 mb-2" role="group" aria-label="Card purchase partner">
+          {status.providers.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onSelect(p.id)}
+              aria-pressed={p.id === selectedId}
+              className={`px-3 py-1.5 rounded-lg text-[12px] border min-h-[44px] ${
+                p.id === selectedId ? 'border-emerald-400/50 text-white bg-emerald-500/10' : 'border-white/15 text-white/60'
+              }`}
+            >
+              {p.descriptor.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {state.kind === 'needs-address' && (
+        <p className="text-white/60 text-[12px]">Connect a wallet first: the SOL needs an address to arrive at.</p>
+      )}
+      {state.kind === 'invalid-address' && (
+        <p className="text-amber-300/80 text-[12px]">This is not a Solana address, so no purchase can be prepared.</p>
+      )}
+      {state.kind === 'needs-preparation' && provider && (
+        <button type="button" onClick={prepare} className="btn-primary px-4 py-2 min-h-[44px] text-[13px]">
+          {`Prepare purchase with ${provider.descriptor.label}`}
+        </button>
+      )}
+      {state.kind === 'preparing' && (
+        <p className="text-white/60 text-[12px]" role="status">Preparing the link to {label}…</p>
+      )}
+      {state.kind === 'unavailable' && (
+        <p className="text-amber-300/80 text-[12px]" role="status">
+          {state.reason} Card top-ups are down right now. That is an outage, not a limit on your account.
+        </p>
+      )}
+      {state.kind === 'ready' && provider && (
+        <a
+          href={state.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-primary inline-flex items-center px-4 min-h-[44px] text-[13px]"
+        >
+          {`Buy SOL with ${provider.descriptor.label}`}
+        </a>
+      )}
+      <p className="text-white/55 text-[11px] leading-relaxed mt-2" data-testid="solana-top-up-fee">
+        {!fee.declared
+          ? `You pay ${label}. Their checkout shows every fee before you pay, and any share for this site.`
+          : fee.bps === 0
+            ? `You pay ${label}. This site takes no partner fee. Their checkout shows every fee before you pay.`
+            : `You pay ${label}. ${label} sends the SOL and pays this site a ${formatPartnerFeeBps(fee.bps)} partner fee, added to their own fee. Their checkout shows every fee before you pay.`}
+      </p>
+      <FinePrint summary="Details">
+        <ul className="text-white/50 text-[11px] leading-relaxed space-y-1">
+          <li>{label} is a licensed payment provider. Their site opens in a new tab, and you give your card and identity details to them. This site never receives them, and cannot see or reverse the purchase.</li>
+          <li>{label} decides from where you live whether you can buy, your limits and how you can pay.</li>
+          <li>The SOL arrives in this wallet. Then come back and swap.</li>
+          {provider && requiresSignature(provider) && (
+            <li>{label} needs this site to sign the purchase link first, so the button prepares it.</li>
+          )}
+        </ul>
+      </FinePrint>
+    </div>
   );
 }

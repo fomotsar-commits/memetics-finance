@@ -8,6 +8,15 @@
 // No hashing happens here: every discriminator is pinned in config.json by stage.mjs.
 import { Buffer } from 'buffer';
 
+/** The most compute one transaction may ask for. */
+export const MAX_CU = 1_400_000;
+/** The compute a signed transaction asks for: what the simulation used, a fifth more and 10,000
+ *  more, never more than MAX_CU. No units read (an old RPC): the most. */
+export function cuLimitFor(units) {
+  if (!Number.isFinite(units) || units <= 0) return MAX_CU;
+  return Math.min(MAX_CU, Math.ceil(units * 1.2) + 10_000);
+}
+
 export function makeCore({ web3, cfg }) {
   const { PublicKey, TransactionInstruction, SystemProgram, TransactionMessage, VersionedTransaction } = web3;
   const P = (s) => (s instanceof PublicKey ? s : new PublicKey(s));
@@ -208,20 +217,27 @@ export function makeCore({ web3, cfg }) {
     // The vault signs inside Squads (invoke_signed): no account here is a signer.
     ...EXPECTED.accounts.map((a) => m(a.key, a.writable))], Buffer.alloc(0));
 
-  /** An unsigned transaction for the member's wallet: sign it, or simulate it first (sigVerify off). */
-  async function txFor(conn, member, ixs) {
+  /** An unsigned transaction for the member's wallet: sign it, or simulate it first (sigVerify off).
+   *  `units`: what the network's simulation used. The transaction then asks for only that much
+   *  compute, plus a margin (cuLimitFor). Without it (a simulation) it asks for the most a
+   *  transaction may. A transaction that asks for the default (200,000 a call, 600,000 for a
+   *  proposal) at a low price is among the last a leader takes: on mainnet 2026-12-16 five such
+   *  sends of proposal #40 were all dropped. */
+  async function txFor(conn, member, ixs, units) {
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
+    const limit = web3.ComputeBudgetProgram.setComputeUnitLimit({ units: units == null ? MAX_CU : cuLimitFor(units) });
     const fee = web3.ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cfg.cuPrice });
-    const msg = new TransactionMessage({ payerKey: P(member), recentBlockhash: blockhash, instructions: [fee, ...ixs] }).compileToLegacyMessage();
+    const msg = new TransactionMessage({ payerKey: P(member), recentBlockhash: blockhash, instructions: [limit, fee, ...ixs] }).compileToLegacyMessage();
     return { vtx: new VersionedTransaction(msg), lastValidBlockHeight };
   }
-  /** `watch`: addresses whose data the network returns as they would be after the transaction. */
+  /** `watch`: addresses whose data the network returns as they would be after the transaction.
+   *  `units`: the compute it used, for txFor. */
   async function simulate(conn, member, ixs, watch = []) {
     const { vtx } = await txFor(conn, member, ixs);
     const r = await conn.simulateTransaction(vtx, { sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed',
       ...(watch.length ? { accounts: { encoding: 'base64', addresses: watch.map((k) => P(k).toBase58()) } } : {}) });
     const after = watch.length ? (r.value.accounts ?? []).map((a) => (a ? Buffer.from(a.data[0], 'base64') : null)) : [];
-    return { ok: !r.value.err, err: r.value.err, logs: r.value.logs ?? [], after };
+    return { ok: !r.value.err, err: r.value.err, logs: r.value.logs ?? [], after, units: r.value.unitsConsumed ?? null };
   }
 
   // ---- reading everything the page decides on --------------------------------------------------

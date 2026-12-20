@@ -2,8 +2,9 @@ import { useEffect, type Ref } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { PoolView } from '../../../lib/solana/lp/poolFinder';
 import type { TokenSafety } from '../../../lib/solana/lp/tokenSafety';
-import { LITTLE_MONEY_TEXT, byWorth, marketGap, offersRestart, pairSwapLink, poolTags, poolWorthUsd, refusesDeposits, shownPools, tokenDecimalsOf, type MarketPrices, type PoolListRead } from '../../../lib/solana/lp/poolList';
+import { JUPITER_SIZE_USD, LITTLE_MONEY_TEXT, byWorth, marketGap, offersRestart, pairSwapLink, poolTags, poolWorthUsd, refusesDeposits, shownPools, tokenDecimalsOf, type MarketPrices, type PoolListRead } from '../../../lib/solana/lp/poolList';
 import { PRICE_TOLERANCE, poolPricePerToken } from '../../../lib/solana/lp/poolHealth';
+import { FillWord } from '../../ui/FillWord';
 import { quoteText, tokenText, turnedDiff, usdText } from '../../../lib/solana/lp/format';
 import { pairLabel, siteNamed, tokenTicker } from '../../../lib/solana/lp/identity';
 import { QUOTE_COINS_IN_TURN, searchedCoinsOr, type QuoteCoin } from '../../../lib/solana/lp/quotes';
@@ -11,10 +12,13 @@ import { everyPoolSearch, pricedInPools } from '../../../lib/solana/lp/pricedIn'
 import { feeSplitText } from '../../../lib/solana/cpswap/venue';
 import { publishFieldPools, setFieldHot, setFieldView, useFieldHot } from '../../../lib/solana/lp/fieldStore';
 import { fieldPoolsOf } from '../../../lib/solana/lp/fieldPools';
+import { publishLiveList } from '../../../lib/solana/lp/livePools';
 import { waterLevel } from '../../dwg/tankFarm';
+import { NotRead } from '../../ui/NotRead';
 import { Card, Notice } from '../curve/ui';
 import { CardArt } from '../../ui/CardArt';
 import { CoinName } from '../../ui/CoinName';
+import { Tell } from '../../ui/Tell';
 import { FinePrint } from '../../ui/FinePrint';
 import type { LpReaders } from './readers';
 import { useLivePoolList } from './usePoolList';
@@ -79,6 +83,17 @@ export function VenuePoolList({
     publishFieldPools(fieldPoolsOf(listedPools(shownPools(read.list.pools), usd, pricedIn), usd, read.list.safety));
   }, [read, usd, pricedIn]);
   useEffect(() => () => publishFieldPools(null), []);
+  // The same read for the pools' depths and the jars on your positions (livePools.ts).
+  const prices = market.prices;
+  useEffect(() => {
+    const failed = read?.kind === 'unread' || prices?.kind === 'unread';
+    publishLiveList({
+      state: failed ? 'unread' : read && prices ? 'read' : 'reading',
+      views: new Map(read?.kind === 'ok' ? read.list.pools.map((v) => [v.address, v]) : []),
+      usd: prices?.kind === 'ok' ? prices.usd : null,
+    });
+  }, [read, prices]);
+  useEffect(() => () => publishLiveList(null), []);
   useEffect(() => setFieldView(onView), [onView]);
   if (!readers.listPools) return null;
   const title = pricedIn ? `Priced in ${pricedIn.symbol}` : 'All pools';
@@ -92,7 +107,9 @@ export function VenuePoolList({
             <p className="text-white/70 text-[13px]">Reading the pools from the chain…</p>
           ) : read.kind === 'unread' ? (
             <>
-              <Notice tone="warn">Not read just now. That does not mean there are none: search a token above.</Notice>
+              <Notice tone="warn" short="Pools not read: search a token">
+                Not read just now. That does not mean there are none: search a token above.
+              </Notice>
               <FinePrint summary="Why">
                 <p>{read.detail}</p>
               </FinePrint>
@@ -252,6 +269,11 @@ function PoolRows({
         unread === 0 &&
         !truncated &&
         (pricedIn ? <p data-testid="lp-priced-in-none">No pool is priced in {pricedIn.symbol} yet.</p> : <p data-testid="lp-all-pools-none">No pools yet.</p>)}
+      {pools.length > 0 && usd && (
+        <p data-testid="lp-fill-key" className="text-white/60 text-[12px]">
+          Names fill to {usdText(JUPITER_SIZE_USD)}, about the size Jupiter looks for.
+        </p>
+      )}
       {pools.length > 0 && (
         <ul className="space-y-2" aria-label={named}>
           {pools.map((view) => (
@@ -270,19 +292,19 @@ function PoolRows({
       )}
       {/* No price tag on any row would otherwise read as every price agreeing. */}
       {pools.length > 0 && prices?.kind === 'unread' && (
-        <p data-testid="lp-all-pools-prices-unread" className="text-amber-300/90 text-[12.5px]">
+        <Tell testId="lp-all-pools-prices-unread" tone="warn" short="Jupiter prices not read: no gaps marked">
           Jupiter’s prices could not be read just now, so no row is marked for a price gap.
-        </p>
+        </Tell>
       )}
       {unread > 0 && <Notice tone="warn">{unread === 1 ? 'One more pool' : `${unread} more pools`} could not be read just now.</Notice>}
       {/* The index flags only that SOME coin had more pools than it holds, not which (pool-index.js `answerAll`): a coin's
           own flag is phase-2 work, so the "Priced in" list says one MAY be missing, never that there are more of its coin's. */}
       {truncated && (
-        <p data-testid="lp-all-pools-truncated" className="text-amber-300/90 text-[12.5px]">
+        <Tell testId="lp-all-pools-truncated" tone="warn" short={pricedIn ? `A ${pricedIn.symbol} pool may be missing` : 'More pools than this list holds'}>
           {pricedIn
             ? `The pool index could not hold every pool, so one priced in ${pricedIn.symbol} may be missing. Search its token above.`
             : 'There are more pools than this list holds. Search a token above to find the rest.'}
-        </p>
+        </Tell>
       )}
     </div>
   );
@@ -334,13 +356,22 @@ function PoolRow({
       className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg px-3 py-2.5"
       style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.12)' }}
     >
-      {/* On a phone the text takes the whole width and the buttons wrap below it; beside them it was squeezed to half. */}
-      <div className="min-w-0 grow basis-full space-y-0.5 sm:basis-0">
+      {/* Where the buttons do not fit beside 280px of text, they wrap below it: by the card's width, as the home's column is narrow on a desktop too. */}
+      <div className="min-w-0 grow basis-[280px] space-y-0.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="text-white font-semibold text-[14px]">{label}</p>
+          {/* The name fills toward the size Jupiter looks for (poolList.ts); with no dollars read it stands whole. */}
+          <p className="text-white font-semibold text-[20px] leading-[1.2]" style={{ fontFamily: 'var(--font-family-heading)' }}>
+            <FillWord text={label} level={worth === null ? null : worth / JUPITER_SIZE_USD} className="fillw-name" />
+          </p>
           {worth !== null && (
             <span data-testid="lp-all-pools-worth" className="ml-auto text-white/85 text-[13px] font-semibold tabular-nums" title="In the pool, at Jupiter’s listed prices">
               {usdText(worth)}
+            </span>
+          )}
+          {/* The prices were read, and one of its coins has none: hatched, never a zero and never nothing. */}
+          {usd && worth === null && (
+            <span data-testid="lp-all-pools-no-worth" className="ml-auto text-white/70 text-[12px]">
+              <NotRead>no dollar price</NotRead>
             </span>
           )}
         </div>

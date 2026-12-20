@@ -24,16 +24,19 @@ import {
 import { useIrysUpload } from '../../hooks/useIrysUpload';
 import { CardArt } from '../ui/CardArt';
 import { FinePrint } from '../ui/FinePrint';
+import { Tell } from '../ui/Tell';
 import { assertMayLaunch } from '../../lib/heat/launchGate';
 import { getTxUrl } from '../../lib/explorer';
 import {
   readReceiptOutcome,
   STILL_PENDING_ADVICE,
   surfaceReplacedTx,
+  surfaceTxError,
   surfaceUnconfirmedTx,
   waitForReceiptOutcome,
   type DirectReceiptOutcome,
 } from '../../lib/txErrors';
+import { useSendOnChain } from '../../hooks/useSendOnChain';
 
 const cardStyle = { border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(6,12,26,0.6)' } as const;
 const inputCls = 'w-full px-3 py-2 rounded-lg bg-black/55 text-white text-[13px] outline-none';
@@ -171,11 +174,11 @@ export function CurveCreateView({
       >
         <CardArt pageId="eth-curve" idx={4} />
         <p className="text-white/90 text-sm font-semibold">We couldn’t confirm your launch</p>
-        <p className="text-amber-300/90 text-[11px] leading-relaxed">
+        <Tell tone="warn" short="Sent, result not read: check before launching again">
           The create transaction was sent, but we couldn’t read its result, so we can’t tell whether your
           coin exists yet. Check it before you launch again: a second launch creates a second coin, with its
           own opening buy. {STILL_PENDING_ADVICE}
-        </p>
+        </Tell>
         {unconfirmedTx && (
           <a
             href={unconfirmedTx.url}
@@ -430,6 +433,7 @@ export interface CurveCreatePanelProps {
 export function CurveCreatePanel({ launcher, chainId, onCreated, onTrade }: CurveCreatePanelProps) {
   const { address } = useAccount();
   const { writeContractAsync } = useWriteContract();
+  const onChain = useSendOnChain(chainId);
   // Pinned to the curve's chain — reads must never follow the wallet's chain.
   const publicClient = usePublicClient({ chainId });
 
@@ -493,6 +497,14 @@ export function CurveCreatePanel({ launcher, chainId, onCreated, onTrade }: Curv
       if (!address) throw new Error('Connect a wallet to launch.');
       await assertMayLaunch(address);
 
+      // The create names the curve's chain. A wallet on another network is asked to switch now,
+      // before the image upload asks for a signature: refused, nothing is uploaded or sent.
+      setStage('awaiting-wallet');
+      if (!(await onChain.arrive())) {
+        setStage('idle');
+        return;
+      }
+
       setStage('uploading-image');
       const imageTxId = await uploadFile(fields.image);
 
@@ -514,7 +526,7 @@ export function CurveCreatePanel({ launcher, chainId, onCreated, onTrade }: Curv
       await settleLaunch(await waitForReceiptOutcome(publicClient, hash), { hash, imageTxId, fields });
     } catch (e) {
       setStage('idle');
-      toast.error(e instanceof Error ? e.message : 'The wallet rejected the launch.');
+      surfaceTxError(e, toast, { component: 'CurveCreatePanel', cancelledMessage: 'Cancelled: nothing was launched.' });
     }
   };
 

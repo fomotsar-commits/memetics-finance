@@ -18,7 +18,6 @@ import { toast } from 'sonner';
 import { formatEther, isAddress, type Address } from 'viem';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useReceiptOutcome } from '../hooks/useReceiptOutcome';
-import { trackPageView } from '../lib/analytics';
 import { PageArtBackdrop } from '../components/PageArtBackdrop';
 import { CardArt } from '../components/ui/CardArt';
 import { WrongChainBanner } from '../components/ui/WrongChainGuard';
@@ -34,10 +33,12 @@ import { CurveTradePanel } from '../components/launcher/CurveTradePanel';
 import { EvmCurveChart } from '../components/launcher/EvmCurveChart';
 import { CurveMakerCreateBuy } from '../components/launcher/EvmMakerPlates';
 import { CopyButton } from '../components/ui/CopyButton';
+import { Tell } from '../components/ui/Tell';
 import { getTokenUrl } from '../lib/explorer';
 import { ERC20_ABI } from '../lib/contracts';
 import { shortenAddress } from '../lib/formatting';
-import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS } from '../lib/txErrors';
+import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, surfaceTxError } from '../lib/txErrors';
+import { useSendOnChain } from '../hooks/useSendOnChain';
 
 const PAGE_ID = 'eth-curve';
 const cardStyle = { border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(6,12,26,0.6)' } as const;
@@ -84,10 +85,10 @@ export function CurveCreatorClaimView({ claimableWei, pending, mining = false, o
           {pending ? (mining ? 'Confirming on-chain…' : 'Confirm in wallet…') : 'Claim'}
         </button>
       </div>
-      <p className="text-white/40 text-[11px] mt-2 leading-relaxed">
+      <Tell short="The creator earns 40% of every trade's fee" className="mt-2">
         40% of every trade's fee accrues here while the curve runs — on-chain, claimable only by
         the creator address, never pausable.
-      </p>
+      </Tell>
     </div>
   );
 }
@@ -95,6 +96,8 @@ export function CurveCreatorClaimView({ claimableWei, pending, mining = false, o
 export function CurveCreatorClaim({ launcher, chainId, token, creator }: { launcher: Address; chainId: number; token: Address; creator: Address }) {
   const { address: account } = useAccount();
   const { writeContract, isPending } = useWriteContract();
+  // The claim names the curve's chain; a wallet on another network is asked to switch there first.
+  const onChain = useSendOnChain(chainId);
   const { data: claimableRaw, refetch } = useReadContract({
     address: launcher,
     abi: CURVE_LAUNCHER_ABI,
@@ -144,22 +147,22 @@ export function CurveCreatorClaim({ launcher, chainId, token, creator }: { launc
   const claimableWei = typeof claimableRaw === 'bigint' ? claimableRaw : 0n;
 
   const onClaim = () => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: launcher, abi: CURVE_LAUNCHER_ABI, functionName: 'claimCreatorFees', args: [token], chainId },
       {
         onSuccess: (hash) => {
           toast.success('Claim submitted — waiting for confirmation…');
           setTxHash(hash);
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the claim.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveCreatorClaim' }),
       },
-    );
+    ));
   };
 
   return (
     <CurveCreatorClaimView
       claimableWei={claimableWei}
-      pending={isPending || txHash !== null}
+      pending={isPending || onChain.switching || txHash !== null}
       mining={txHash !== null}
       onClaim={onClaim}
     />
@@ -186,9 +189,6 @@ function safeSymbol(raw: unknown): string | null {
 }
 
 export default function CurveTokenPage() {
-  useEffect(() => {
-    trackPageView('/eth-curve/:token');
-  }, []);
 
   const { token: tokenParam } = useParams();
   const [searchParams] = useSearchParams();
@@ -365,8 +365,7 @@ export default function CurveTokenPage() {
                 <CardArt pageId="eth-curve" idx={11} />
                 <p className="text-white/85 text-sm font-semibold mb-1">Graduated — it lives on the venue now</p>
                 <p className="text-white/55 text-[12px] leading-relaxed mb-3">
-                  The curve closed and its liquidity is live in our own pool with the LP burned.
-                  This is the aftermarket the island runs on:
+                  Its liquidity is live in our own pool, LP burned. Trade it here:
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Link to="/swap" className="btn-primary px-4 py-2 text-[12px]">Trade it on the venue swap</Link>

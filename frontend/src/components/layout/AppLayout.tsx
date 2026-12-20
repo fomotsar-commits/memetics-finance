@@ -1,8 +1,9 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { ToweliRoomStrip } from './ToweliRoomStrip';
 import { isToweliRoomPage } from '../../lib/routeVoice';
-import { useAccount, useSwitchChain } from 'wagmi';
-import { trackWalletConnect } from '../../lib/analytics';
+import { useAccount, useConnectionEffect, useSwitchChain } from 'wagmi';
+import { evmWalletConnected } from '../../lib/walletConnectCount';
+import { usePageViews } from '../../hooks/usePageViews';
 import { mainnet } from 'wagmi/chains';
 import { TopNav } from './TopNav';
 import { BottomNav } from './BottomNav';
@@ -45,6 +46,7 @@ import { OnboardingModal } from '../ui/OnboardingModal';
 import { BungalowPicker } from '../BungalowPicker';
 import { BungalowOnboarding } from '../bungalow/BungalowOnboarding';
 import { BUNGALOWS, getBungalowIdentity, OPEN_BUNGALOWS_EVENT, OPEN_BUNGALOW_ABOUT_EVENT } from '../../lib/bungalows';
+import { readsVaultEarly } from '../../lib/solana/vaultQueueEarly';
 import { WalletConnectWatchdog } from '../ui/WalletConnectWatchdog';
 import { isToweliVoice, OPEN_VENUE_WELCOME_EVENT } from '../../lib/arrival';
 import { useActiveBungalowId } from '../../hooks/useActiveBungalowId';
@@ -61,13 +63,15 @@ export function AppLayout() {
   // (2026-10-14), so a short link or a `/swap?ref=` link was credited only to a
   // visitor who later opened that page.
   useReferralAttribution();
+  // Every page view is sent from here, the home page and the island rooms included.
+  usePageViews();
 
   // True when the current path IS a settled (not-live) resident's door — the
   // landing page speaks for that token, so every other voice stays outside.
   const onSettledDoorstep = BUNGALOWS.some(
     (b) => !b.live && location.pathname === `/${b.id}`,
   );
-  const { chainId: walletChainId, isConnected, connector } = useAccount();
+  const { chainId: walletChainId, isConnected } = useAccount();
   const { switchChain } = useSwitchChain();
   const { isDark } = useTheme();
   // MULTICHAIN (2026-08-20): the GLOBAL banner fires only for chains the venue
@@ -101,9 +105,15 @@ export function AppLayout() {
     };
   }, [wrongNetwork]);
 
+  // A wallet the visitor connected, not one this page load restored (lib/walletConnectCount.ts).
+  useConnectionEffect({ onConnect: evmWalletConnected });
+
+  // The team's vault is read as a room, the pools or the sheet loads, before the Add sheet's line
+  // asks for it (readsVaultEarly). The reader is its own chunk.
+  const readsVault = readsVaultEarly(location.pathname, location.search);
   useEffect(() => {
-    if (isConnected && connector?.name) trackWalletConnect(connector.name);
-  }, [isConnected, connector?.name]);
+    if (readsVault) void import('../../lib/solana/vaultQueue').then((m) => m.startVaultQueueRead()).catch(() => { /* the line's own read tries again */ });
+  }, [readsVault]);
 
   // ANSWER TEN, RULING 1: THE VENUE OPENS STRAIGHT TO THE PAGE. The layout used to
   // wrap everything in the arrival curtain, and three things rode on it: a

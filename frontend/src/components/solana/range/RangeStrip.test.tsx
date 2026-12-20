@@ -8,6 +8,7 @@ import { render, screen } from '@testing-library/react';
 import { RangeStrip } from './RangeStrip';
 import { monoWidth } from '../../../lib/markLabels';
 import { stripLayout } from '../../../lib/solana/clmm/rangeStrip';
+import type { PriceStays } from '../../../lib/solana/lp/priceStains';
 
 function boxesAre(width: number) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width, height: 0, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 0, toJSON: () => ({}) } as DOMRect);
@@ -101,5 +102,37 @@ describe('the range strip’s labels stay whole on the strip', () => {
       unmount();
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('the range as lock gates', () => {
+  const words = { now: '1', market: null, lo: '0.5', hi: '2', unit: 'SOL per BAYLA' };
+  const draw = (now: number, o: { held?: 'inside' | 'below' | 'above'; stays?: PriceStays } = {}) =>
+    render(<RangeStrip now={now} market={null} lo={0.5} hi={2} nowName="The price now" nowMark="price now" words={words} held={o.held && { where: o.held }} stays={o.stays} />);
+
+  it('they stand open while the price is between them and shut when it leaves, above or below', () => {
+    for (const [now, shut] of [[1, false], [0.4, true], [2.5, true]] as const) {
+      const { unmount } = draw(now);
+      expect(screen.getByTestId('range-strip-band').hasAttribute('data-shut'), String(now)).toBe(shut);
+      unmount();
+    }
+  });
+
+  it('for a position the chain’s word decides, not the rounded price: a price on the edge the chain calls out shuts them', () => {
+    draw(2, { held: 'above' });
+    expect(screen.getByTestId('range-strip-band')).toHaveAttribute('data-shut');
+    expect(screen.getByRole('img')).toHaveAttribute('aria-label', 'The price now, 1, is above your range, 0.5 to 2.');
+    // Its card says whether it earns, right under the drawing: the strip does not say it twice.
+    expect(screen.getByTestId('range-strip').textContent).not.toMatch(/earn/);
+  });
+
+  it('with the pool’s record read, the wall is stained and says since when; without it there is no claim', () => {
+    const { unmount } = draw(1, { stays: { since: 1_766_000_000, stays: [{ price: 1, secs: 60 }] } });
+    expect(screen.getByTestId('price-stains')).toBeInTheDocument();
+    expect(screen.getByTestId('range-strip-stains')).toHaveTextContent('Stains: where the price has been since 17 Dec. The darker, the longer.');
+    unmount();
+    draw(1);
+    expect(screen.queryByTestId('price-stains')).toBeNull();
+    expect(screen.queryByTestId('range-strip-stains')).toBeNull();
   });
 });

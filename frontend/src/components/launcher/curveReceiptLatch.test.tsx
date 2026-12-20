@@ -34,6 +34,9 @@ vi.mock('wagmi', async () => {
   const { vi: v } = await import('vitest');
   return {
     useAccount: () => ({ address: USER }),
+    // On the panel's chain (1): each send goes straight to the wallet, with no switch first.
+    useChainId: () => 1,
+    useSwitchChain: () => ({ switchChainAsync: v.fn(async () => undefined), isPending: false }),
     useWriteContract: () => ({
       // The wallet signs at once: onSuccess(hash) is "submitted", not "confirmed".
       writeContract: (_cfg: unknown, opts?: { onSuccess?: (h: string) => void }) => opts?.onSuccess?.(HASH),
