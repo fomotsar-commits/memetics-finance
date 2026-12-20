@@ -14,13 +14,13 @@
 // read, never as paying nothing.
 
 import { useEffect, useMemo, useState } from 'react';
-import { BUNGALOWS, type Bungalow } from '../lib/bungalows';
+import { BUNGALOWS, VENUE_LADDERS, type Bungalow, type VenueLadder } from '../lib/bungalows';
 import type { GeckoNetwork, MarketRow } from '../lib/geckoTerminal/pools';
 import type { MarketFeedState } from '../lib/terminal/feedBanner';
 import { TOWELI_POOL, islandPoolsOn } from '../lib/terminal/islandPools';
 import type { HarvestPlan } from '../lib/harvest/types';
 import { useSolanaSurface } from '../lib/solanaSurface';
-import type { PoolRead, Room } from '../lib/city/plan';
+import type { Pen, PoolRead, Room } from '../lib/city/plan';
 import { useEvmHarvest } from './useEvmHarvest';
 import { useMarketFeed } from './useMarketFeed';
 
@@ -33,6 +33,18 @@ export function cityRooms(bungalows: readonly Bungalow[] = BUNGALOWS): Room[] {
   return bungalows
     .filter((b) => b.live && b.chain !== 'tbd')
     .map((b) => ({ id: b.id, name: b.name, symbol: b.symbol, chain: b.chain, address: b.address, accent: b.accent ?? '#22c55e' }));
+}
+
+/**
+ * The Call to Arms pools as the plan wants them: the registry's own facts. A coin's picture is
+ * laid on its pen's grass only when the site keeps a file of it (lib/bungalows.ts thumb starting
+ * with "/"): owner, 2026-12-19, BIG BRAIN's is a link to DEX Screener, so its pen is "Plain grass".
+ */
+export function cityPens(venues: readonly VenueLadder[] = VENUE_LADDERS): Pen[] {
+  return venues.map((v) => ({
+    id: v.id, symbol: v.symbol, chain: v.chain, address: v.address, accent: v.accent ?? '#e0a83a',
+    ...(v.thumb?.startsWith('/') ? { art: v.thumb } : {}),
+  }));
 }
 
 /** The market pool a room's water stands for, or null when the registry records none. */
@@ -111,6 +123,8 @@ function useSolanaPlan(address: string | null): HarvestPlan | null {
 
 export interface CityReads {
   rooms: Room[];
+  /** The Call to Arms pools the registry lists. */
+  pens: Pen[];
   pools: Map<string, PoolRead>;
   /** When the newest pool figures were read (unix seconds), or null before any. */
   poolsReadAt: number | null;
@@ -125,6 +139,7 @@ export type WalletChain = 'Ethereum' | 'Solana';
 
 export function useCityReads(): CityReads {
   const rooms = useMemo(() => cityRooms(), []);
+  const pens = useMemo(() => cityPens(), []);
 
   // One network at a time: the next is asked once the one before has answered, either way.
   const settled = (s: MarketFeedState): boolean => s.status === 'ready' || s.status === 'unreachable';
@@ -145,5 +160,5 @@ export function useCityReads(): CityReads {
   const pay = useMemo(() => walletPayOf([evmPlan, solPlan]), [evmPlan, solPlan]);
   const chains = useMemo<WalletChain[]>(() => [...(evm.address ? ['Ethereum' as const] : []), ...(solAddress ? ['Solana' as const] : [])], [evm.address, solAddress]);
 
-  return { rooms, pools, poolsReadAt, wallet, chains, pay };
+  return { rooms, pens, pools, poolsReadAt, wallet, chains, pay };
 }
