@@ -210,7 +210,7 @@ def open_ground(scene, P, ZP, PW, PD, inner, steps=(26, 22), n=3):
     dg = bpy.context.evaluated_depsgraph_get()
     x0, y0 = P['x0'], P['y0']
     import owners
-    FCX, FCY = owners.centre(P) if P['piece'] in owners.PIECES else (P['X'] + 1.6, P['Y'] + 1.4)
+    FCX, FCY = owners.centre(P) if P['piece'] in owners.PIECES else (P['cx'], P['cy']) if P.get('pens') is not None else (P['X'] + 1.6, P['Y'] + 1.4)
 
     def ground(x, y):
         hit, loc, nrm, idx, ob, mw = scene.ray_cast(dg, kit.V(x, y, 30), Vector((0, 0, -1)))

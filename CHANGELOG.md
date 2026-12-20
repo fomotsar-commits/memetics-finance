@@ -7,6 +7,10 @@ The site's Changelog tab shows both files.
 
 ## [Unreleased]
 
+### 2026-12-20
+
+- City: Call to Arms stands on the island's empty lot at its north tip, as two chicken pens marked "Not a bungalow": btrumpet's, with its coin on the grass, and BIG BRAIN's. Its card names each coin with its whole address and opens its page on Earn, and so does its inside view. A wallet with pay waiting in either pool now sees that pool named, and its people walk from the pen's gate to the wallet. Before, a wallet paid only there read "No staking pay is waiting".
+
 ### 2026-12-19
 
 - Pools on Ethereum, Base and Robinhood Chain, the curve, and the island order on the swap page: when your wallet is on another network than the page, the button now asks your wallet to switch first, then sends. Before, it stopped at “The current chain of the wallet (id: 1) does not match the target chain…”, so a Base pool could not be taken out of from a wallet left on Ethereum. If you refuse the switch, nothing is sent and the page says so.

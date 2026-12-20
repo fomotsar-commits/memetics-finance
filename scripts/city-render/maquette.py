@@ -72,7 +72,8 @@ def pool(p):
 
 x0, y0 = P['x0'], P['y0']
 # the building's middle; the owner's own stand where owners.py fits them
-FCX, FCY = owners.centre(P) if P['piece'] in owners.PIECES else (P['X'] + 1.6, P['Y'] + 1.4)
+# (Call to Arms has no building: its middle is the bugle's mast between its pens, where its plaque hangs)
+FCX, FCY = owners.centre(P) if P['piece'] in owners.PIECES else (P['cx'], P['cy']) if P['pens'] is not None else (P['X'] + 1.6, P['Y'] + 1.4)
 
 
 def front(x, y, margin=0.6):
@@ -81,16 +82,21 @@ def front(x, y, margin=0.6):
 
 
 kit.box('plot', x0, y0, 0.0, PW, PD, ZP, stock.card())
-kit.box('plot inner', x0 + 0.3, y0 + 0.3, ZP, PW - 0.6, PD - 0.6, 0.004, stock.cork() if P['kind'] == 'room' else stock.scored())
+kit.box('plot inner', x0 + 0.3, y0 + 0.3, ZP, PW - 0.6, PD - 0.6, 0.004, stock.cork() if P['kind'] == 'room' or P['pens'] is not None else stock.scored())
 if P['pool'] and P['piece'] not in owners.OWN_POOLS:
     pool(P)
 if P['garden']:
     kit.stones(P['garden'])
+for q in P['pens'] or []:
+    kit.stones(q['garden'])
 if P['kind'] == 'room' and not front(x0 + 2.5, y0 + 4.75):
     kit.patio(x0 + 2.5, y0 + 4.75, P['pool']['water'] if P['pool'] else P['acc'], P['id'])
 A = None
 if P['mural']:
     A = stock.mosaic(P['mural'], plan['art'][P['mural']], TILE.get(PID, 0))
+if P['pens'] is not None:
+    # Call to Arms: each pen's picture on its grass, by its pool's id (BIG BRAIN's none: plain grass)
+    A = {q['id']: stock.mosaic(q['id'], plan['art'][q['id']], 0, tiles=96) for q in P['pens'] if q['art']}
 _before = set(bpy.data.objects)
 top = buildings.BUILDERS[P['piece']](P, A)
 bpy.context.view_layer.update()
@@ -188,11 +194,15 @@ lens = 50
 hh, vh = math.atan(18 * 0.8 / lens), math.atan(18 / lens)
 # a low, wide piece (Range's pool club) is seen from higher up, so its pools show rather than their edges;
 # the frame then holds what it sees of the piece's height and depth together
-low = top < 2.0
-elev = math.radians(30 if low else 9)
-seen = top * math.cos(elev) + d_b * math.sin(elev) if low else top
-dist = max((w_b / 2) * 1.16 / math.tan(hh), (seen / 2) * 1.14 / math.tan(vh), 6.0) + d_b / 2
-tz = top * 0.5
+# so are Call to Arms' pens, though their bugle's mast stands tall: the pictures lie on the grass
+PENS = P['pens'] is not None
+low = top < 2.0 or PENS
+# the pens are seen from higher still, framed on the pens with the bugle standing over them
+elev = math.radians(40 if PENS else 30 if low else 9)
+frame_top = 1.4 if PENS else top
+seen = frame_top * math.cos(elev) + d_b * math.sin(elev) if low else top
+dist = max((w_b / 2) * 1.1 / math.tan(hh), (seen / 2) * 1.14 / math.tan(vh), 6.0) + d_b / 2
+tz = 0.9 if PENS else top * 0.5
 _c = V(FCX, FCY, 0)
 _c = _c + across * ((max(_r) + min(_r)) / 2 - _c.dot(across)) + toward * ((max(_d) + min(_d)) / 2 - _c.dot(toward))
 target = V(_c.x, -_c.y, tz)

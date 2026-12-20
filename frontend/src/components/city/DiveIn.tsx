@@ -18,6 +18,8 @@ interface Door {
 
 /** A building's doors: only ones that open. A Solana coin's Buy and Add rise over the island itself. */
 function doorsOf(plot: Plot, room: Bungalow | null): Door[] {
+  // Call to Arms: a door to each pen's page on Earn, named by its coin as Earn's own buttons are
+  if (plot.pens) return plot.pens.map((p) => ({ label: `Open ${p.tick}`, to: p.href }));
   if (!room) {
     const href = plot.civic === 'range' && !rangePoolsVisible() ? undefined : plot.href;
     return href ? [{ label: 'Go in', to: href }] : [];
