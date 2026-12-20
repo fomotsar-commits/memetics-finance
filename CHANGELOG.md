@@ -9,6 +9,7 @@ The site's Changelog tab shows both files.
 
 ### 2026-12-20
 
+- A swap through one of our Solana pools, range pools included, now pays 0.5% of the trade instead of 1%: the team's vault executed the change. Of each fee, 84% stays with the liquidity providers (0.42% of the trade), 10.4% goes to memetics.finance (0.052%) and 5.6% to Jungle Bay Island (0.028%). The site, its assistant and the docs say so.
 - City: Call to Arms stands on the island's empty lot at its north tip, as two chicken pens marked "Not a bungalow": btrumpet's, with its coin on the grass, and BIG BRAIN's. Its card names each coin with its whole address and opens its page on Earn, and so does its inside view. A wallet with pay waiting in either pool now sees that pool named, and its people walk from the pen's gate to the wallet. Before, a wallet paid only there read "No staking pay is waiting".
 
 ### 2026-12-19
