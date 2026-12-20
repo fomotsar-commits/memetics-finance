@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { PublicKey } from '@solana/web3.js';
@@ -285,8 +285,12 @@ export function PoolFinder({
   doorAsked = false,
   pair = null,
   onPair,
+  underTasks,
+  deep = false,
   ref,
 }: {
+  /** Draw each pool under its card, as deep as its money (PoolDeep.tsx): the Pools page, where All pools reads the dollars. */
+  deep?: boolean;
   /** For the section: a position's "Add more liquidity" starts its lookup here. */
   ref?: Ref<PoolFinderHandle>;
   readers: LpReaders;
@@ -322,6 +326,12 @@ export function PoolFinder({
   pair?: string | null;
   /** The Open a pool form's Another coin: the coin to pair with, written to the address. */
   onPair?: (m: string | null) => void;
+  /**
+   * Drawn under the three actions, above the tokens and the form they open: on /pools, the vault's
+   * one line (QueuedVaultWarning). Above the actions it pushed them off a phone's first screen
+   * (e2e/tab-target-size.spec.ts, 2026-12-17).
+   */
+  underTasks?: ReactNode;
 }) {
   const [input, setInput] = useState(mint ?? linkError?.raw ?? '');
   const [error, setError] = useState<string | null>(linkError?.reason ?? null);
@@ -606,6 +616,7 @@ export function PoolFinder({
             </p>
           </div>
         )}
+        {underTasks}
         {tokens.length > 0 && (
           <div data-testid="lp-site-tokens" className="space-y-1.5">
             <p className="text-white/75 text-[12px]">{canAdd ? 'Then pick a token' : 'Tokens on this site'}</p>
@@ -700,6 +711,7 @@ export function PoolFinder({
           only={only}
           onRetry={reread}
           onPair={onPair}
+          deep={deep}
         />
       )}
     </>
@@ -771,7 +783,10 @@ function SearchResults({
   only,
   onRetry,
   onPair,
+  deep,
 }: {
+  /** Draw each pool under its card (PoolFinder `deep`). */
+  deep: boolean;
   /** The Open a pool form's Another coin (PoolFinder `onPair`). */
   onPair?: (m: string | null) => void;
   /** The home card's one pool (PoolFinder `only`). */
@@ -929,6 +944,7 @@ function SearchResults({
                     showNow={named === p.view.address ? showNamed : 0}
                     fromDoor={named === p.view.address && wish?.door === true}
                     atTop={wish?.top === true && (addTo === p.view.address || named === p.view.address)}
+                    deep={deep}
                     onActed={onActed}
                   />
                 ) : (

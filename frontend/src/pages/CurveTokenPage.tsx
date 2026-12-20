@@ -37,7 +37,8 @@ import { Tell } from '../components/ui/Tell';
 import { getTokenUrl } from '../lib/explorer';
 import { ERC20_ABI } from '../lib/contracts';
 import { shortenAddress } from '../lib/formatting';
-import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS } from '../lib/txErrors';
+import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, surfaceTxError } from '../lib/txErrors';
+import { useSendOnChain } from '../hooks/useSendOnChain';
 
 const PAGE_ID = 'eth-curve';
 const cardStyle = { border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(6,12,26,0.6)' } as const;
@@ -95,6 +96,8 @@ export function CurveCreatorClaimView({ claimableWei, pending, mining = false, o
 export function CurveCreatorClaim({ launcher, chainId, token, creator }: { launcher: Address; chainId: number; token: Address; creator: Address }) {
   const { address: account } = useAccount();
   const { writeContract, isPending } = useWriteContract();
+  // The claim names the curve's chain; a wallet on another network is asked to switch there first.
+  const onChain = useSendOnChain(chainId);
   const { data: claimableRaw, refetch } = useReadContract({
     address: launcher,
     abi: CURVE_LAUNCHER_ABI,
@@ -144,22 +147,22 @@ export function CurveCreatorClaim({ launcher, chainId, token, creator }: { launc
   const claimableWei = typeof claimableRaw === 'bigint' ? claimableRaw : 0n;
 
   const onClaim = () => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: launcher, abi: CURVE_LAUNCHER_ABI, functionName: 'claimCreatorFees', args: [token], chainId },
       {
         onSuccess: (hash) => {
           toast.success('Claim submitted — waiting for confirmation…');
           setTxHash(hash);
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the claim.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveCreatorClaim' }),
       },
-    );
+    ));
   };
 
   return (
     <CurveCreatorClaimView
       claimableWei={claimableWei}
-      pending={isPending || txHash !== null}
+      pending={isPending || onChain.switching || txHash !== null}
       mining={txHash !== null}
       onClaim={onClaim}
     />

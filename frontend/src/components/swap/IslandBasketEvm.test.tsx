@@ -4,9 +4,13 @@ import { renderWithProviders } from '../../test-utils/render';
 import { type EvmLegQuote } from '../../lib/evm/islandBasketEvm';
 import { universalRouterOn } from '../../lib/evm/universalRouter';
 import { swapVenueOn } from '../../lib/chains/swapVenue';
+import { UserRejectedRequestError } from 'viem';
 
 const h = vi.hoisted(() => ({
   account: { address: undefined as `0x${string}` | undefined, isConnected: false },
+  /** The wallet's network (its connection's, and wagmi's). */
+  walletChain: 8453,
+  switchChain: vi.fn(),
   balance: 10n ** 18n,
   send: vi.fn(),
   quotes: vi.fn(),
@@ -20,7 +24,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('wagmi', () => ({
-  useAccount: () => h.account,
+  useAccount: () => ({ ...h.account, chainId: h.walletChain }),
+  useChainId: () => h.walletChain,
+  useSwitchChain: () => ({ switchChainAsync: h.switchChain, isPending: false }),
   useBalance: () => ({ data: { value: h.balance }, refetch: vi.fn() }),
   usePublicClient: () => h.client,
   useSendTransaction: () => ({ sendTransactionAsync: h.send }),
@@ -52,6 +58,11 @@ beforeEach(() => {
   localStorage.removeItem('tegridy-island-split-v1');
   h.account = { address: ME, isConnected: true };
   h.balance = 10n ** 18n;
+  h.walletChain = 8453;
+  h.switchChain.mockImplementation(async ({ chainId }: { chainId: number }) => {
+    h.walletChain = chainId;
+    return { id: chainId };
+  });
   h.quotes.mockImplementation(quoting(1_000_000n));
   h.send.mockImplementation(async ({ to }: { to: string }) => (to === universalRouterOn(8453) ? '0xbatch' : '0xsingle'));
   h.receipt.mockResolvedValue({ kind: 'success', receipt: {}, replacement: null });
@@ -107,6 +118,38 @@ describe('IslandBasketEvm', () => {
     // One Uniswap batch, and no V2 transaction for the coin left out.
     expect(h.send).toHaveBeenCalledTimes(1);
     expect(h.send.mock.calls[0]![0].to).toBe(universalRouterOn(8453));
+  });
+
+  it('a wallet on Ethereum is told it will be asked to switch, and is asked before prices, the test run or any send', async () => {
+    h.walletChain = 1;
+    renderWithProviders(<IslandBasketEvm chainId={8453} slippagePct={1} />);
+    await open();
+    await waitFor(() => expect(screen.getByTestId('island-basket-buy')).toHaveTextContent('Buy all 6'));
+    expect(screen.getByTestId('island-basket-after')).toHaveTextContent('Your wallet is on Ethereum. It will ask to switch to Base first.');
+    const quotedBefore = h.quotes.mock.calls.length;
+    fireEvent.click(screen.getByTestId('island-basket-buy'));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(2));
+    expect(h.switchChain).toHaveBeenCalledWith({ chainId: 8453 });
+    const switched = h.switchChain.mock.invocationCallOrder[0]!;
+    expect(switched).toBeLessThan(h.quotes.mock.invocationCallOrder[quotedBefore]!);
+    expect(switched).toBeLessThan(h.client.estimateGas.mock.invocationCallOrder[0]!);
+    expect(h.send.mock.calls.every(([tx]) => tx.chainId === 8453)).toBe(true);
+  });
+
+  it('a wallet that stays on Ethereum is sent nothing, and the order says so', async () => {
+    h.walletChain = 1;
+    h.switchChain.mockRejectedValue(new UserRejectedRequestError(new Error('User rejected the request.')));
+    renderWithProviders(<IslandBasketEvm chainId={8453} slippagePct={1} />);
+    await open();
+    await waitFor(() => expect(screen.getByTestId('island-basket-buy')).toHaveTextContent('Buy all 6'));
+    const quotedBefore = h.quotes.mock.calls.length;
+    fireEvent.click(screen.getByTestId('island-basket-buy'));
+    await waitFor(() => expect(screen.getByTestId('island-basket-notice')).toHaveTextContent('Wallet not switched: nothing sent'));
+    expect(h.quotes.mock.calls.length).toBe(quotedBefore);
+    expect(h.client.estimateGas).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+    // The button is back, to press again once the wallet is moved.
+    expect(screen.getByTestId('island-basket-buy')).toHaveTextContent('Buy all 6');
   });
 
   it('sends nothing when prices moved past slippage since they were shown', async () => {

@@ -13,6 +13,7 @@ import { ClmmMathError, calculateLatestTokenFees, getDeltaAmountsSigned, getFeeG
 import {
   decodeAmmConfig,
   decodeBitmapExtension,
+  decodeObservationState,
   decodePersonalPosition,
   decodePoolState,
   decodeTickArray,
@@ -24,6 +25,7 @@ import {
   sortMints,
   type AmmConfigView,
   type BitmapExtensionView,
+  type ObservationStateView,
   type PersonalPositionView,
   type PoolStateView,
   type TickArrayView,
@@ -156,6 +158,20 @@ export async function readBandsNear(
   return out;
 }
 
+/** A pool's price record as read, or null: a drawing of the past, so one that did not read stops nothing. */
+function recordOf(pool: PoolStateView, a: RawAccount | null, programId: PublicKey): ObservationStateView | null {
+  const record = owned(a, programId) ? decodeObservationState(pool.observationKey, a!.data) : null;
+  return record && record.poolId === pool.address ? record : null;
+}
+
+/** Where a pool's price has been, with the chain's clock beside it: the one read behind the stains where a range is picked. */
+export function readPriceRecord(rpc: SolanaRpc, programId: PublicKey, pool: PoolStateView): Promise<Read<{ record: ObservationStateView | null; chainTime: bigint | null }>> {
+  return guard(async () => {
+    const [record, clock] = await getMultipleAccounts(rpc, [pool.observationKey, CLOCK_SYSVAR]);
+    return { record: recordOf(pool, record ?? null, programId), chainTime: chainTimeOf(clock ?? null) };
+  });
+}
+
 /** Where the price is against a position's range. */
 export type RangeStatus = 'in-range' | 'below' | 'above';
 
@@ -196,6 +212,8 @@ export interface WalletPosition {
    * Left out for a pool with a listed coin. `rangeMath.pairOf(pool, coin)` reads the pair by it.
    */
   coin?: QuoteCoin | null;
+  /** The pool's own price record, from the same call: where its price has been (rangeStays.ts). Null when it did not read. */
+  priceRecord?: ObservationStateView | null;
 }
 
 export interface WalletPositionsRead {
@@ -275,7 +293,7 @@ async function positionsOf(rpc: SolanaRpc, programId: PublicKey, held: HeldOne[]
       continue;
     }
     const mints = pool.rewardInfos.filter((r) => r.initialized).map((r) => r.tokenMint);
-    const keys = [pool.address, pool.ammConfig, ...mints, f.position.address, bandOf(pool, f.position.tickLowerIndex), bandOf(pool, f.position.tickUpperIndex), ...outsideKeys(pool)];
+    const keys = [pool.address, pool.ammConfig, pool.observationKey, ...mints, f.position.address, bandOf(pool, f.position.tickLowerIndex), bandOf(pool, f.position.tickUpperIndex), ...outsideKeys(pool)];
     let call = calls[calls.length - 1];
     const adds = (c: { keys: string[] }) => [...new Set(keys)].filter((k) => !c.keys.includes(k));
     if (!call || call.keys.length + adds(call).length > MAX_ACCOUNTS_PER_CALL) calls.push((call = { keys: [CLOCK_SYSVAR], members: [] }));
@@ -353,6 +371,7 @@ async function positionsOf(rpc: SolanaRpc, programId: PublicKey, held: HeldOne[]
       fees,
       rewards: positionRewardsAt(pool, position, lower, upper, chainTime)?.map((r) => ({ ...r, ...mintFacts(r.mint) })) ?? null,
       chainTime,
+      priceRecord: recordOf(pool, at(pool.observationKey), programId),
       ...(readPair(pool.tokenMint0, pool.tokenMint1) ? {} : { coin: outsideCoinOf(pool, at) }),
     });
   }

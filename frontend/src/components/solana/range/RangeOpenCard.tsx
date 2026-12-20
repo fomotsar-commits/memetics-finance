@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { depositFrom, planFromCeiling, priceAtSqrt, type Pair, type TickRange } from '../../../lib/solana/clmm/rangeMath';
 import type { RangePool } from '../../../lib/solana/clmm/read';
+import { rangeStays } from '../../../lib/solana/clmm/rangeStays';
+import type { RangeReaders } from './RangeSection';
 import { CardArt } from '../../ui/CardArt';
 import { Card, Notice, Row, SlippagePicker } from '../curve/ui';
 import { DEFAULT_SLIPPAGE_BPS } from '../curve/uiFormat';
@@ -19,7 +21,7 @@ import { RangeReviewDisclosure, RangeRisks } from './RangeRisks';
 import { RangePickFields } from './RangePickFields';
 import { pickProblem, useRangePick } from './rangePick';
 import { bothAmounts, coinAmount, priceNumberText, priceText, tokenAmount, withTokenLabel } from './rangeText';
-import { useFlowReports } from './useRangeData';
+import { useChainRead, useFlowReports } from './useRangeData';
 
 const TOLERANCE_HINT =
   'Your deposit takes at most this much more of either coin than shown. If the price moves enough to need more before it runs, it is refused and only the network fee is spent.';
@@ -41,6 +43,8 @@ export function RangeOpenCard(p: {
   rpc: WriteRpc;
   programId: PublicKey;
   reads: RangeOpenReads;
+  /** Where the pool's price has been, for the stains on the strip; one that does not read leaves the wall bare. */
+  priceRecord?: RangeReaders['priceRecord'];
   signerState: CurveSignerState;
   pending: PendingTradesState;
   held: boolean;
@@ -80,6 +84,9 @@ export function RangeOpenCard(p: {
       live = false;
     };
   }, [reads, base, v.address, v.sqrtPriceX64]);
+  const { priceRecord } = p;
+  const past = useChainRead(priceRecord ? `${v.address}:${v.sqrtPriceX64}` : null, 0, () => priceRecord!(v)).read;
+  const stays = useMemo(() => (past?.kind === 'ok' ? rangeStays(past.value.record, base, v.tickCurrent, past.value.chainTime) : null), [past, base, v.tickCurrent]);
   const marketText =
     gap === null
       ? 'reading…'
@@ -111,7 +118,7 @@ export function RangeOpenCard(p: {
         busy={busy}
         at="this pool’s price"
         liquidity={plan?.liquidity ?? null}
-        strip={{ now, nowName: 'This pool’s price', nowMark: 'this pool', market: gap && (gap.state === 'agrees' || gap.state === 'disagrees') ? gap.reference : null }}
+        strip={{ now, nowName: 'This pool’s price', nowMark: 'this pool', market: gap && (gap.state === 'agrees' || gap.state === 'disagrees') ? gap.reference : null, stays }}
       />
       {plan && (
         <div className="space-y-1.5" data-testid="range-plan">

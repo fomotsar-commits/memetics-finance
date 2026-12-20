@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PublicKey } from '@solana/web3.js';
-import { pairOf, rangePrices, type Pair } from '../../../lib/solana/clmm/rangeMath';
+import { pairOf, priceAtSqrt, rangePrices, type Pair } from '../../../lib/solana/clmm/rangeMath';
+import { rangeStays } from '../../../lib/solana/clmm/rangeStays';
 import type { Read, WalletPosition, WalletPositionsRead } from '../../../lib/solana/clmm/read';
 import { feeSplit, poolFeeCeiling } from '../../../lib/solana/clmm/feeText';
 import { formatSolPrice } from '../../../lib/solana/lp/format';
@@ -8,6 +9,8 @@ import { priceNumber } from '../../../lib/solana/clmm/rangeMath';
 import { POOL_STATUS_BIT, poolAllows } from '../../../lib/solana/clmm/program';
 import { RANGE_POSITIONS_SECTION } from '../../../lib/solana/clmm/programId';
 import { CardArt } from '../../ui/CardArt';
+import { NotRead } from '../../ui/NotRead';
+import { RangeStrip } from './RangeStrip';
 import { Card, Notice, Row, SlippagePicker } from '../curve/ui';
 import { DEFAULT_SLIPPAGE_BPS } from '../curve/uiFormat';
 import { TxFlowView } from '../curve/TxFlowView';
@@ -121,13 +124,16 @@ function PositionRow(p: {
   const pair = base ? withTokenLabel(base, p.nameOf(base.tokenMint)) : null;
   const split = feeSplit(w.config, poolFeeCeiling(w.pool, w.config.tradeFeeRate));
   const id = w.position.address;
+  // The program counts ticks in its own order of the two coins; a price here is coin per token, so with the token second, below is above.
+  const where = w.status === 'in-range' ? 'inside' : (w.status === 'below') === (pair?.tokenIsToken0 ?? true) ? 'below' : 'above';
   const status =
     w.status === 'in-range'
       ? { tone: 'good' as const, text: 'In range: earning fees now.' }
-      : { tone: 'warn' as const, text: `Out of range (the price is ${w.status === 'below' ? 'below' : 'above'} it): earning nothing until the price comes back into it.` };
+      : { tone: 'warn' as const, text: `Out of range (the price is ${where} it): earning nothing until the price comes back into it.` };
   const both = (a0: bigint, a1: bigint) => (pair ? bothAmounts(pair, a0, a1) : `${a0} and ${a1} (in each coin’s smallest units)`);
   const prices = pair ? rangePrices(pair, { tickLower: w.position.tickLowerIndex, tickUpper: w.position.tickUpperIndex }) : null;
   const empty = w.position.liquidity === 0n;
+  const now = pair ? priceAtSqrt(pair, w.pool.sqrtPriceX64) : null;
   // What a Collect pays now: brought up to date only while removal is on, else the record's own
   // figures (decrease_liquidity.rs), and nothing a paused collection holds back.
   const removalOn = poolAllows(w.pool, POOL_STATUS_BIT.decreaseLiquidity);
@@ -151,11 +157,24 @@ function PositionRow(p: {
       <Row label="Pool" value={pair ? `${tokenWord(pair) === 'tokens' ? 'The token' : tokenWord(pair)} with ${pair.quote.symbol}, ${split.fee} fee per swap` : 'a pair this site does not read'} mono={false} />
       {pair?.quote.outside && <Row label={`${pair.quote.symbol} address`} value={pair.quote.mint} />}
       {prices && pair && <Row label="Range" value={`${priceText(pair, prices.min)} to ${formatSolPrice(priceNumber(prices.max))}`} mono={false} />}
+      {prices && pair && now && !empty && (
+        <RangeStrip
+          now={priceNumber(now)}
+          market={null}
+          lo={priceNumber(prices.min)}
+          hi={priceNumber(prices.max)}
+          nowName="The price now"
+          nowMark="price now"
+          words={{ now: priceText(pair, now), market: null, lo: priceText(pair, prices.min), hi: priceText(pair, prices.max), unit: pair.quote.symbol }}
+          stays={rangeStays(w.priceRecord, pair, w.pool.tickCurrent, w.chainTime)}
+          held={{ where }}
+        />
+      )}
       <Notice tone={status.tone}>{status.text}</Notice>
-      <Row label="Holds now" value={w.amounts ? both(w.amounts.amount0, w.amounts.amount1) : 'could not be worked out just now'} mono={false} />
-      <Row label="Fees earned" value={w.fees ? both(w.fees.fee0, w.fees.fee1) : `could not be worked out just now${inFull(paused)}`} mono={false} />
+      <Row label="Holds now" value={w.amounts ? both(w.amounts.amount0, w.amounts.amount1) : <NotRead>could not be worked out just now</NotRead>} mono={false} />
+      <Row label="Fees earned" value={w.fees ? both(w.fees.fee0, w.fees.fee1) : <NotRead>{`could not be worked out just now${inFull(paused)}`}</NotRead>} mono={false} />
       {/* A coin off the site's list carries its whole address: set in mono, it wraps whole onto its own line. */}
-      <Row label="Rewards earned" value={rewardsText(w, hasRewards, inFull(paused), p.nameOf)} mono={(w.rewards ?? []).some((r) => !siteCoin(r.mint))} words />
+      <Row label="Rewards earned" value={hasRewards && w.rewards === null ? <NotRead>{rewardsText(w, hasRewards, inFull(paused), p.nameOf)}</NotRead> : rewardsText(w, hasRewards, inFull(paused), p.nameOf)} mono={(w.rewards ?? []).some((r) => !siteCoin(r.mint))} words />
       {w.chainTime !== null && (
         <p className="text-white/45 text-[10px]" data-testid="range-position-read-at">
           {`As of ${utcClock(w.chainTime)}, the chain’s clock. Review reads them again.`}

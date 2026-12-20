@@ -2,7 +2,7 @@
 // payment confirms, after a reload or leaving the page, or beside a tab that already paid it.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   CallExecutionError,
@@ -34,6 +34,8 @@ const h = vi.hoisted(() => ({
   /** What the wallet is asked to send; resolves with the hash. */
   send: vi.fn(),
   waits: [] as { hash?: string; chainId?: number }[],
+  /** The balance read asked for again. */
+  refetch: vi.fn(),
 }));
 
 const publicClient = {
@@ -47,7 +49,7 @@ vi.mock('wagmi', async () => {
     useAccount: () => ({ address: h.account, isConnected: !!h.account, chain: { id: 1 } }),
     useChainId: () => 1,
     usePublicClient: () => publicClient,
-    useReadContract: () => ({ data: h.balance, isLoading: false, isError: false, refetch: vi.fn() }),
+    useReadContract: () => ({ data: h.balance, isLoading: false, isError: false, refetch: h.refetch }),
     useBlock: ({ blockNumber }: { blockNumber?: bigint }) => ({ data: blockNumber ? { timestamp: BigInt(NOW) } : undefined }),
     // As wagmi: the hash is this mount's own state, gone with the component.
     useWriteContract: () => {
@@ -83,6 +85,8 @@ vi.mock('wagmi', async () => {
 import type { Invoice } from '../../lib/commerce/invoice';
 import type { PaymentLinkState } from '../../hooks/usePaymentLink';
 import { CheckoutWidget } from './CheckoutWidget';
+import { NO_FUNDS, REFUSED, REQUEST_EXPIRED, walletError } from '../../test-utils/walletErrors';
+import { recordSentPayment, sentPaymentKey } from '../../lib/commerce/sentPayments';
 
 function invoice(over: Partial<Invoice> = {}): Invoice {
   return {
@@ -136,6 +140,36 @@ async function press() {
   });
 }
 
+/**
+ * The browser's Web Locks, shared by every page of the test as by every tab of a browser. `leave`
+ * is a tab closing or reloading: its locks go, though its requests were never answered.
+ */
+function browserLocks() {
+  type Cb = (lock: { name: string } | null) => unknown;
+  // No queue: a lock is asked for once per invoice, and only held or checked.
+  const held = new Map<string, object>();
+  const api = {
+    /** Runs when a page asks whether a lock is free, before the answer. */
+    beforeCheck: undefined as (() => void) | undefined,
+    leave: () => held.clear(),
+    remove: () => void Reflect.deleteProperty(navigator, 'locks'),
+  };
+  const request = (name: string, a: { ifAvailable?: boolean } | Cb, b?: Cb) => {
+    const opts = typeof a === 'function' ? {} : a;
+    const cb = typeof a === 'function' ? a : (b as Cb);
+    if (opts.ifAvailable) api.beforeCheck?.();
+    if (opts.ifAvailable && held.has(name)) return Promise.resolve(cb(null));
+    const mine = {};
+    held.set(name, mine);
+    return Promise.resolve(cb({ name })).finally(() => {
+      if (held.get(name) === mine) held.delete(name);
+    });
+  };
+  const query = () => Promise.resolve({ held: [...held.keys()].map((name) => ({ name })), pending: [] });
+  Object.defineProperty(navigator, 'locks', { value: { request, query }, configurable: true });
+  return api;
+}
+
 /** Sent, then the page is left (or reloaded: the same loss of component state). */
 async function payAndLeave(link: PaymentLinkState = verified()) {
   const first = draw(link);
@@ -151,6 +185,7 @@ beforeEach(() => {
   h.balance = 10n ** 18n;
   h.account = BUYER;
   h.send.mockReset();
+  h.refetch.mockReset();
   h.send.mockResolvedValue(HASH);
 });
 afterEach(() => cleanup());
@@ -160,7 +195,7 @@ describe('a paid invoice is not offered again', () => {
     h.answers.set(HASH, paid());
     draw();
     await press();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
     expect(release(), 'a confirmed payment must not be releasable').toBeNull();
@@ -171,7 +206,7 @@ describe('a paid invoice is not offered again', () => {
     h.answers.set(HASH, paid());
     await payAndLeave();
     draw();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     expect(screen.getByText('Proof of payment')).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
@@ -182,7 +217,7 @@ describe('a paid invoice is not offered again', () => {
     await payAndLeave();
     h.balance = 0n;
     draw();
-    expect(await screen.findByText(/the transfer to you was found in it/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid\. This transaction sent/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(screen.queryByText(/step 1 happens on the trade surface/i)).toBeNull();
   });
@@ -254,7 +289,7 @@ describe('a paid invoice is not offered again', () => {
     await press();
     view.rerender(page(verified({ id: 'inv-zzz999yyy888' })));
     expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
-    expect(screen.queryByText(/the transfer to you was found in it/i)).toBeNull();
+    expect(screen.queryByText(/Paid\. This transaction sent/)).toBeNull();
   });
 });
 
@@ -288,6 +323,343 @@ describe('a wallet that is still asking', () => {
     await asking();
     await act(async () => refuse(new Error('User rejected the request.')));
     expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+  });
+});
+
+describe('a wallet that never answered the page', () => {
+  /** A page of its own, as after a reload or in another tab: it shares only the browser's storage. */
+  async function freshPage(link: PaymentLinkState = verified()) {
+    vi.resetModules();
+    const { CheckoutWidget: Fresh } = await import('./CheckoutWidget');
+    return render(
+      <MemoryRouter>
+        <Fresh invoiceId={null} link={link} />
+      </MemoryRouter>,
+    );
+  }
+
+  async function askAndLeave() {
+    const first = await freshPage();
+    await press();
+    first.unmount();
+  }
+
+  /** The next send is answered by hand; any after it are never answered. */
+  function heldAnswer() {
+    const answer = {} as { resolve: (hash: string) => void; reject: (e: Error) => void };
+    h.send.mockImplementation(() => new Promise<string>(() => {}));
+    h.send.mockImplementationOnce(
+      () => new Promise<string>((resolve, reject) => Object.assign(answer, { resolve, reject })),
+    );
+    return answer;
+  }
+
+  const held = () => screen.findByText(/have not seen the answer/i);
+  const unclear = () => screen.findByText(/does not say whether the payment was sent/i);
+  const toldByStorage = () => act(async () => void window.dispatchEvent(new StorageEvent('storage', { key: null })));
+  const clickRelease = async () => {
+    await held();
+    await act(async () => {
+      fireEvent.click(release()!);
+    });
+  };
+
+  it('holds Pay after a reload while the wallet is still asking, until the buyer says they checked', async () => {
+    heldAnswer();
+    await askAndLeave();
+    await freshPage();
+    expect(await held()).toBeInTheDocument();
+    // A buyer who finds it in their wallet has paid, and must not be told to pay again.
+    expect(screen.getByText(/you have paid: do not pay again/i)).toBeInTheDocument();
+    await screen.findByText(/what you will sign/i);
+    expect(payButton()).toBeNull();
+    await clickRelease();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+    expect(screen.queryByText(/have not seen the answer/i)).toBeNull();
+  });
+
+  it('sends nothing from a tab that has not been told another one is asking', async () => {
+    heldAnswer();
+    await askAndLeave();
+    const [key, value] = [localStorage.key(0)!, localStorage.getItem(localStorage.key(0)!)!];
+    localStorage.clear();
+    await freshPage();
+    const button = await screen.findByRole('button', { name: /pay the exact amount/i });
+    localStorage.setItem(key, value);
+    h.send.mockClear();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('offers Pay on the other page once the wallet says no', async () => {
+    const answer = heldAnswer();
+    await askAndLeave();
+    await freshPage();
+    await held();
+    await act(async () => answer.reject(await walletError(REFUSED)));
+    await toldByStorage();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+  });
+
+  it('shows the payment on the other page once the wallet hands back its hash', async () => {
+    const answer = heldAnswer();
+    await askAndLeave();
+    await freshPage();
+    await held();
+    await act(async () => answer.resolve(HASH));
+    await toldByStorage();
+    expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+    expect(screen.queryByText(/have not seen the answer/i)).toBeNull();
+  });
+
+  it('holds Pay when the wallet errs without saying whether it sent, also after a reload', async () => {
+    h.send.mockRejectedValueOnce(await walletError(REQUEST_EXPIRED));
+    const first = await freshPage();
+    await press();
+    expect(await unclear()).toBeInTheDocument();
+    expect(payButton()).toBeNull();
+    first.unmount();
+    await freshPage();
+    expect(await unclear()).toBeInTheDocument();
+    await screen.findByText(/what you will sign/i);
+    expect(payButton()).toBeNull();
+  });
+
+  it.each([
+    ['the wallet said no', REFUSED],
+    ['there is not enough ETH for the fee', NO_FUNDS],
+  ])('offers Pay again, also after a reload, when %s', async (_, wallet) => {
+    h.send.mockRejectedValueOnce(await walletError(wallet));
+    const first = await freshPage();
+    await press();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+    first.unmount();
+    await freshPage();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps the newer ask when an older one is refused late', async () => {
+    const answer = heldAnswer();
+    await askAndLeave();
+    const second = await freshPage();
+    await clickRelease();
+    await press();
+    second.unmount();
+    await act(async () => answer.reject(await walletError(REFUSED)));
+    await freshPage();
+    expect(await held()).toBeInTheDocument();
+  });
+
+  it('does not tell a buyer whose wallet may have paid to go and get more', async () => {
+    heldAnswer();
+    await askAndLeave();
+    h.balance = 0n;
+    await freshPage();
+    await held();
+    await screen.findByText(/what you will sign/i);
+    expect(screen.queryByText(/step 1 happens on the trade surface/i)).toBeNull();
+  });
+
+  it('still says the wallet was asked once the invoice can no longer be signed', async () => {
+    heldAnswer();
+    await askAndLeave();
+    await freshPage(verified({ expiresAt: NOW - 1 }));
+    expect(await held()).toBeInTheDocument();
+  });
+
+  describe('beside another tab that is still waiting on the wallet', () => {
+    let locks: ReturnType<typeof browserLocks>;
+    const waitingElsewhere = () => screen.findByText(/the tab where you pressed pay is still waiting for your wallet/i);
+    beforeEach(() => {
+      locks = browserLocks();
+    });
+    afterEach(() => locks.remove());
+
+    it('does not let this tab say the wallet was checked, so a second request is never asked', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await act(async () => {
+        await held();
+        fireEvent.click(release()!);
+      });
+      expect(await waitingElsewhere()).toBeInTheDocument();
+      expect(payButton()).toBeNull();
+      expect(release()).not.toBeNull();
+      expect(localStorage.length).toBe(1);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets this tab say it checked once the other tab is closed or reloaded', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await clickRelease();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted while this tab was asking the browser', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      locks.beforeCheck = () => localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+    });
+
+    it('lets this same tab say it checked once its own wallet has answered with an error', async () => {
+      h.send.mockRejectedValueOnce(await walletError(REQUEST_EXPIRED));
+      await freshPage();
+      await press();
+      await unclear();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet says no, and drops the line', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.reject(await walletError(REFUSED)));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('follows the other tab when its wallet hands back the hash, and offers no pay again', async () => {
+      const answer = heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(async () => answer.resolve(HASH));
+      await toldByStorage();
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull();
+    });
+
+    it('does not forget a payment the other tab noted just before this tab was told', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await held();
+      // Noted by the other tab, and this page not yet told: the button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the payment the other tab noted when this tab, never told of it, is pressed', async () => {
+      heldAnswer();
+      await askAndLeave();
+      locks.leave();
+      await freshPage();
+      await held();
+      // Every read the page makes on opening has landed: nothing but the press redraws it now.
+      await act(() => new Promise((settled) => setTimeout(settled, 200)));
+      // The other tab's wallet said yes, and no storage event reaches this page: it was in the
+      // browser's page cache, or the event was lost. Its button still draws the old state.
+      localStorage.setItem(sentPaymentKey(invoice()), HASH);
+      localStorage.removeItem(`${sentPaymentKey(invoice())}:asked`);
+      await act(() => new Promise((seen) => setTimeout(seen, 200)));
+      expect(screen.queryByText(/have not seen the answer/i)).not.toBeNull();
+      await act(async () => {
+        fireEvent.click(release()!);
+      });
+      expect(await screen.findByRole('button', { name: /waiting for the chain/i })).toBeDisabled();
+      expect(screen.queryByText(/have not seen the answer/i)).toBeNull();
+      expect(localStorage.getItem(sentPaymentKey(invoice()))).toBe(HASH);
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the tab that waits, and says the way out when the wallet shows no request', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      const said = (await waitingElsewhere()).closest('[data-still-waiting]');
+      expect(said).toHaveTextContent(/approve or refuse the request in your wallet and this page updates by itself/i);
+      // The way out, one press away under what the buyer would say: that tab's wallet may never answer.
+      expect(said?.querySelector('summary')).toHaveTextContent(/^my wallet shows no request$/i);
+      expect(said?.querySelector('details')).toHaveTextContent(
+        /if your wallet shows no payment either, close the tab where you pressed pay, then press the button above again/i,
+      );
+      expect(said?.textContent).not.toMatch(/another tab of this page/i);
+      expect(said?.textContent).not.toContain(String.fromCharCode(0x2014)); // law 1: no em dash
+    });
+
+    it('drops the line once the other tab is closed, though its wallet never answered', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      locks.leave();
+      await waitFor(() => expect(screen.queryByText(/still waiting for your wallet/i)).toBeNull(), { timeout: 4000 });
+      // Nothing was answered, so the page still holds Pay until the buyer says they checked.
+      expect(release()).not.toBeNull();
+      expect(payButton()).toBeNull();
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('brings the line onto the screen at every refused press: a phone\'s bottom bar can cover it', async () => {
+      const brought: Element[] = [];
+      // jsdom has no scrollIntoView. The page's own helper (lib/bringIntoView.ts) calls it.
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element) {
+          brought.push(this);
+        },
+      });
+      try {
+        heldAnswer();
+        await askAndLeave();
+        await freshPage();
+        await clickRelease();
+        const line = await waitingElsewhere();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The buyer scrolled away and pressed again: brought back, though nothing new was drawn.
+        brought.length = 0;
+        await clickRelease();
+        await waitFor(() => expect(brought.some((el) => el.contains(line))).toBe(true));
+        // The way out opens downwards, under that same bar: opening it brings it onto the screen too.
+        const wayOut = line.closest('[data-still-waiting]')!.querySelector('details')!;
+        brought.length = 0;
+        wayOut.open = true;
+        fireEvent(wayOut, new Event('toggle'));
+        expect(brought).toContain(wayOut);
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+    });
+
+    it('keeps the line for as long as the other tab waits', async () => {
+      heldAnswer();
+      await askAndLeave();
+      await freshPage();
+      await clickRelease();
+      await waitingElsewhere();
+      await act(() => new Promise((seen) => setTimeout(seen, 2300)));
+      expect(screen.getByText(/still waiting for your wallet/i)).toBeInTheDocument();
+      expect(payButton()).toBeNull();
+    });
   });
 });
 
@@ -363,9 +735,128 @@ describe('Pay comes back when no money moved, or the buyer says so', () => {
     h.answers.set(HASH, paid(HASH, 10n ** 18n - 1n));
     await payAndLeave();
     draw();
-    expect(await screen.findByText(/does NOT contain the transfer to you/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Not paid\. This transaction did not send/)).toBeInTheDocument();
     await screen.findByText(/what you will sign/i);
     expect(payButton()).toBeNull();
     expect(release()).not.toBeNull();
+  });
+});
+
+describe('an invoice that lapses while the page is open', () => {
+  const clockNow = () => Math.floor(Date.now() / 1000);
+
+  it('takes Pay away at the moment the invoice lapses', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 2 }));
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i })).toBeEnabled();
+    await waitFor(() => expect(payButton()).toBeNull(), { timeout: 5000 });
+    expect(screen.getByText(/this invoice has expired/i)).toBeInTheDocument();
+  }, 10_000);
+
+  it('does not ask the wallet when Pay is pressed after the invoice lapsed', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 600 }));
+    const button = await screen.findByRole('button', { name: /pay the exact amount/i });
+    // The page was asleep: the clock is past the invoice and no timer has run yet.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue((now + 601) * 1000);
+    try {
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(h.send).not.toHaveBeenCalled();
+      expect(await screen.findByText(/this invoice has expired/i)).toBeInTheDocument();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('counts the time left down, not the figure the page opened with', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now - 60, expiresAt: now + 100 }));
+    await screen.findByRole('button', { name: /pay the exact amount/i });
+    const row = () => screen.getByText(/invoice expires in/i).parentElement!.textContent;
+    const first = row();
+    await waitFor(() => expect(row()).not.toBe(first), { timeout: 4000 });
+  }, 10_000);
+});
+
+// A receipt mined before the invoice's own date is refused as older than the invoice, so a
+// payment sent while the merchant's clock is still ahead of the chain's cannot be proved.
+describe('an invoice dated ahead of this device', () => {
+  const clockNow = () => Math.floor(Date.now() / 1000);
+
+  it('does not offer Pay while the invoice is dated ahead', async () => {
+    const now = clockNow();
+    draw(verified({ createdAt: now + 120, expiresAt: now + 900 }));
+    expect(await screen.findByText(/dated ahead of this device/i)).toBeInTheDocument();
+    expect(payButton()).toBeNull();
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('offers Pay by itself once the clocks agree', async () => {
+    const now = clockNow();
+    // Thirteen seconds old: still inside the wait that lets the chain's clock pass the invoice's.
+    draw(verified({ createdAt: now - 13, expiresAt: now + 900 }));
+    expect(await screen.findByText(/dated ahead of this device/i)).toBeInTheDocument();
+    expect(payButton()).toBeNull();
+    expect(await screen.findByRole('button', { name: /pay the exact amount/i }, { timeout: 6000 })).toBeEnabled();
+    expect(screen.queryByText(/dated ahead of this device/i)).toBeNull();
+  }, 12_000);
+});
+
+// The line under a payment is read by the buyer: the merchant's sentence ('the transfer to you',
+// 'Do not release anything against this') says the wrong thing to the one who paid.
+describe('the result is said to the buyer', () => {
+  it('says Paid, and who was paid', async () => {
+    h.answers.set(HASH, paid());
+    draw();
+    await press();
+    expect(await screen.findByText('Paid. This transaction sent 1.000000000000000000 WETH to the merchant.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/transfer to you/i);
+  });
+
+  it('says Not paid when the transaction reverted, without the merchant\'s warning', async () => {
+    h.answers.set(HASH, 'reverted');
+    draw();
+    await press();
+    expect(await screen.findByText('Not paid. This transaction did not send 1.000000000000000000 WETH to the merchant.')).toBeInTheDocument();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/transfer to you|do not release/i);
+    expect(text, 'a revert has no block to date: nothing was left unread').not.toMatch(/block time not read/i);
+  });
+
+  it('does not offer a second payment when the money arrived in a block dated before the invoice', async () => {
+    // The merchant's clock was ahead: the exact transfer is in the receipt, the block is older than the invoice.
+    const link = verified({ createdAt: NOW + 100, expiresAt: NOW + 900 });
+    if (link.status !== 'verified') throw new Error('fixture');
+    recordSentPayment(sentPaymentKey(link.invoice), HASH);
+    h.answers.set(HASH, paid());
+    draw(link);
+    expect(await screen.findByText(/sent 1\.0+ WETH to the merchant, in a block dated before this invoice/i)).toBeInTheDocument();
+    expect(screen.getByText(/do not pay again/i)).toBeInTheDocument();
+    expect(release(), 'the merchant has the money: paying again pays twice').toBeNull();
+    expect(payButton()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/spent twice|transfer to you/i);
+  });
+});
+
+// 'You hold the WETH' is said from a balance read. A payment that lands or reverts changes it.
+describe('what the wallet holds is read again after a payment is answered', () => {
+  it('reads the balance again when the payment reverts', async () => {
+    h.answers.set(HASH, 'reverted');
+    draw();
+    await screen.findByRole('button', { name: /pay the exact amount/i });
+    expect(h.refetch).not.toHaveBeenCalled();
+    await press();
+    await screen.findByText(/reverted on chain/i);
+    expect(h.refetch).toHaveBeenCalled();
+  });
+
+  it('reads the balance again when the payment lands', async () => {
+    h.answers.set(HASH, paid());
+    draw();
+    await press();
+    await screen.findByText(/^Paid\. This transaction sent/);
+    expect(h.refetch).toHaveBeenCalled();
   });
 });

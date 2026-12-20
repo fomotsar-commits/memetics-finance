@@ -18,18 +18,29 @@ import { useCheckoutQuote } from '../../hooks/useCheckoutQuote';
 import { useSettleTokenCheck } from '../../hooks/useSettleTokenCheck';
 import type { PaymentLinkState } from '../../hooks/usePaymentLink';
 import { recordSettlement } from '../../lib/commerce/store';
-import { canSign, settlementStandingText, type SettlementAttestation } from '../../lib/commerce/settlement';
+import { canSign, type SettlementAttestation } from '../../lib/commerce/settlement';
+import { invoiceLifecycle } from '../../lib/commerce/invoice';
 import { judgeReceipt } from '../../lib/commerce/receiptProof';
 import { paymentLinkUrl } from '../../lib/commerce/paymentLink';
 import {
+  anotherTabIsAsking,
+  askLockIsHeld,
+  clearAsk,
   forgetSentPayment,
+  holdAskLock,
   isAsking,
+  markAsked,
+  markAskUnclear,
+  readAsk,
   readSentPayment,
   recordSentPayment,
+  rereadSentPayments,
   sentPaymentKey,
   setAsking,
   subscribeSentPayments,
 } from '../../lib/commerce/sentPayments';
+import { bringIntoView } from '../../lib/bringIntoView';
+import { nothingWasSent } from '../../lib/evm/nothingSent';
 import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, receiptOutcome, shortHash, STILL_PENDING_ADVICE } from '../../lib/txErrors';
 import { getTxUrl } from '../../lib/explorer';
 import { SettlementDisclosure } from './SettlementDisclosure';
@@ -185,7 +196,32 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   const sentKey = invoice ? sentPaymentKey(invoice) : null;
   const noted = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? readSentPayment(sentKey) : null), () => null);
   const asked = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? isAsking(sentKey) : false), () => false);
+  const askMark = useSyncExternalStore(subscribeSentPayments, () => (sentKey ? readAsk(sentKey) : null), () => null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
+  // The ask whose release was refused because another tab still waits on it (its mark, or '').
+  const [stillAskingFor, setStillAskingFor] = useState<string | null>(null);
+  const waitsElsewhere = stillAskingFor !== null && stillAskingFor === (askMark ?? '');
+  // That tab writes nothing when it is closed or reloaded: only its lock goes, so the lock is watched.
+  useEffect(() => {
+    if (!sentKey || !waitsElsewhere) return;
+    let shown = true;
+    const watch = setInterval(() => {
+      void askLockIsHeld(sentKey).then((held) => {
+        if (shown && !held) setStillAskingFor(null);
+      });
+    }, 1000);
+    return () => {
+      shown = false;
+      clearInterval(watch);
+    };
+  }, [sentKey, waitsElsewhere]);
+  // The refusal is drawn under the button that was pressed, where a phone's bottom bar can cover
+  // it and the press would look dead. Each refused press brings it onto the screen.
+  const [refused, setRefused] = useState<{ button: HTMLElement } | null>(null);
+  useEffect(() => {
+    const line = refused?.button.nextElementSibling;
+    if (line?.hasAttribute('data-still-waiting')) bringIntoView(line, { block: 'nearest' });
+  }, [refused]);
 
   const { writeContractAsync, data: txHash, isPending, reset } = useWriteContract();
   // wagmi's own hash belongs to the invoice it was pressed on, never to another one drawn here.
@@ -222,6 +258,10 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   useEffect(() => {
     if (sentKey && replacementReason === 'repriced' && replacementHash) recordSentPayment(sentKey, replacementHash);
   }, [sentKey, replacementReason, replacementHash]);
+  // 'You hold the token' is said from a balance read, and a payment that lands or reverts changes it.
+  useEffect(() => {
+    if (isReceiptFetched || isReverted) void refetchBalance();
+  }, [isReceiptFetched, isReverted, refetchBalance]);
   // No money moved on a revert or a cancel. Anything else sent may have paid, so Pay stays off.
   const noMoneyMoved = isReverted || replacementReason === 'cancelled';
   const spent = hash !== undefined && !noMoneyMoved;
@@ -247,6 +287,14 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
           : null,
     [invoice, receipt, block, isReverted, isReplaced],
   );
+  // The exact transfer is in the receipt and only its block is older than the invoice: the
+  // merchant has the money and the proof is what is refused. Never an offer to pay again.
+  const paidBeforeDate =
+    invoice !== null &&
+    !!receipt &&
+    !isReplaced &&
+    verdict?.verification === 'chain-refuted' &&
+    judgeReceipt(invoice, { status: receipt.status, logs: receipt.logs }, null).verification === 'chain-confirmed';
 
   // Three states, not two. `undefined` from a read that has not answered is not
   // a balance and must never be compared against the invoice.
@@ -265,15 +313,18 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   const knownShort = invoice !== null && balance.kind === 'read' && balance.value < invoice.settleAmount;
 
   function payNow() {
-    if (!invoice || !address || !sentKey || isAsking(sentKey)) return;
+    if (!invoice || !address || !sentKey || isAsking(sentKey) || readAsk(sentKey) !== null) return;
+    // The plan's clock is from when it was built: a page that slept can be pressed after the invoice lapsed.
+    if (invoiceLifecycle(invoice, Math.floor(Date.now() / 1000)) !== 'open') return quote.refresh();
     // Asked again right here: another tab may have paid since this button was drawn.
     const out = readSentPayment(sentKey);
     if (out !== null && !(out === hash && noMoneyMoved)) return;
     letGo();
     setPressedKey(sentKey);
-    // Noted from the promise, which still answers when the page has been left. A refusal sends nothing.
+    // Noted from the promise, which still answers when the page has been left.
     setAsking(sentKey, true);
-    writeContractAsync({
+    const ask = markAsked(sentKey);
+    const answered = writeContractAsync({
       address: invoice.settleToken,
       abi: ERC20_ABI,
       functionName: 'transfer',
@@ -281,8 +332,16 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
       args: [invoice.merchant, invoice.settleAmount],
       chainId: invoice.chainId,
     })
-      .then((sentHash) => recordSentPayment(sentKey, sentHash), () => {})
+      .then(
+        (sentHash) => {
+          recordSentPayment(sentKey, sentHash);
+          clearAsk(sentKey, ask);
+        },
+        (e) => (nothingWasSent(e) ? clearAsk(sentKey, ask) : markAskUnclear(sentKey, ask)),
+      )
       .finally(() => setAsking(sentKey, false));
+    // Other tabs can tell this one is still waiting for as long as it is open.
+    holdAskLock(sentKey, answered);
   }
 
   /** Stop judging the payment that was out. */
@@ -290,6 +349,22 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
     if (sentKey) forgetSentPayment(sentKey);
     reset();
     setPosted({ kind: 'idle' });
+  }
+
+  /** The buyer pressed "I checked my wallet": not while a tab of this page still waits on the wallet. */
+  async function checkedWallet(button: HTMLElement) {
+    if (!sentKey) return;
+    // Another tab may have answered before this page was told: it shows what is gone, so it lets
+    // nothing go and draws what storage holds now. A page may never be told (the browser's page cache).
+    const stale = () => readSentPayment(sentKey) !== noted || readAsk(sentKey) !== askMark;
+    const waitingTab = await anotherTabIsAsking(sentKey);
+    if (stale()) return rereadSentPayments();
+    if (waitingTab) {
+      setRefused({ button });
+      return setStillAskingFor(readAsk(sentKey) ?? '');
+    }
+    setStillAskingFor(null);
+    letGo();
   }
 
   async function reportPayment() {
@@ -444,12 +519,39 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
   // A proof link carries a payment's hash: it is for checking, and offers nothing to pay.
   const proofLink = link.status === 'verified' && link.tx !== null;
   const canPay = tokenCheck.verdict === 'matches' && !!quote.plan && canSign(quote.plan) && !proofLink;
+  // The wallet was asked and no page is waiting for it now: held until the buyer says they checked.
+  const unanswered = askMark !== null && !asked && !spent && !proofLink;
   // The button stays, disabled, while a payment is being answered, and goes once one is out.
-  const offerPay = canPay && (waiting || !spent);
+  const offerPay = canPay && !unanswered && (waiting || !spent);
   const release = (label: string) => (
-    <button type="button" onClick={letGo} className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]">
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(e) => void checkedWallet(e.currentTarget)}
+        className="btn-secondary mt-2 min-h-11 px-4 py-1.5 text-[12px]"
+      >
+        {label}
+      </button>
+      {waitsElsewhere ? (
+        <div role="status" data-still-waiting className="mt-2">
+          <p className="text-[12px] leading-relaxed text-amber-200/90">
+            The tab where you pressed Pay is still waiting for your wallet. Approve or refuse the request in your wallet
+            and this page updates by itself.
+          </p>
+          <FinePrint
+            summary="My wallet shows no request"
+            onToggle={(e) => {
+              if (e.currentTarget.open) bringIntoView(e.currentTarget, { block: 'nearest' });
+            }}
+          >
+            <p>
+              If your wallet shows no payment either, close the tab where you pressed Pay, then press the button above
+              again.
+            </p>
+          </FinePrint>
+        </div>
+      ) : null}
+    </>
   );
 
   return (
@@ -599,7 +701,7 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
 
       {/* ── Pay, and what became of the payment ────────────────────────── */}
 
-      {canPay || hash !== undefined ? (
+      {canPay || hash !== undefined || unanswered ? (
         <section className={`relative isolate ${CARD}`}>
           <CardArt pageId="checkout" idx={7} />
           {offerPay && balance.kind === 'reading' ? (
@@ -646,7 +748,7 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
             </>
           ) : null}
 
-          {canPay && !spent && knownShort ? (
+          {canPay && !spent && !unanswered && knownShort ? (
             <>
               <p className="text-[13px] font-medium text-white">Step 1 happens on the trade surface</p>
               <p className="mt-2 text-[13px] leading-relaxed text-white/75">
@@ -663,6 +765,22 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
                 </p>
               </FinePrint>
             </>
+          ) : null}
+
+          {unanswered ? (
+            <div className="rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-3">
+              <p role="status" className="text-[13px] leading-relaxed text-white/85">
+                {askMark.endsWith('!')
+                  ? 'Your wallet answered with an error that does not say whether the payment was sent, so it may still go through.'
+                  : 'We asked your wallet to confirm this payment and have not seen the answer, so we cannot tell whether it was sent.'}
+              </p>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/75">
+                Paying again could send {due} a second time. If your wallet is still asking, answer it there first. If
+                it shows the payment went through, you have paid: do not pay again, and send your merchant the
+                transaction from your wallet.
+              </p>
+              {release(PAY_AGAIN)}
+            </div>
           ) : null}
 
           {hash !== undefined && isConfirming && hash !== txHash ? (
@@ -690,20 +808,28 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
               className={`mt-4 rounded-lg border p-3 ${
                 verdict.verification === 'chain-confirmed'
                   ? 'border-emerald-400/25 bg-emerald-400/[0.06]'
-                  : 'border-rose-400/30 bg-rose-400/[0.06]'
+                  : paidBeforeDate
+                    ? 'border-amber-400/30 bg-amber-400/[0.06]'
+                    : 'border-rose-400/30 bg-rose-400/[0.06]'
               }`}
             >
               <p className="text-[13px] leading-relaxed text-white/85">
-                {settlementStandingText(verdict.verification)}
+                {verdict.verification === 'chain-confirmed'
+                  ? `Paid. This transaction sent ${due} to the merchant.`
+                  : paidBeforeDate
+                    ? `This transaction sent ${due} to the merchant, in a block dated before this invoice, so its proof link would not verify. Do not pay again: send the merchant the hash below.`
+                    : `Not paid. This transaction did not send ${due} to the merchant.`}
               </p>
-              {verdict.verification === 'chain-refuted' ? (
+              {verdict.verification === 'chain-refuted' && !paidBeforeDate ? (
                 <p className="mt-2 text-[13px] leading-relaxed text-white/75">{verdict.detail}</p>
               ) : null}
               <p className="mt-2 text-[12px] leading-relaxed text-white/60">
                 {receipt?.blockNumber !== undefined ? `As of block ${receipt.blockNumber.toString()}` : 'As of the receipt'}
-                {verdict.verification === 'chain-confirmed' && verdict.minedAt !== null
-                  ? ` (chain time ${new Date(verdict.minedAt * 1000).toISOString()})`
-                  : ' — block time not read'}
+                {verdict.verification !== 'chain-confirmed'
+                  ? ''
+                  : verdict.minedAt !== null
+                    ? ` (chain time ${new Date(verdict.minedAt * 1000).toISOString()})`
+                    : ', block time not read'}
                 .
               </p>
               <p className="mt-2 break-all font-mono text-[11px] text-white/60">{paidHash}</p>
@@ -751,8 +877,10 @@ export function CheckoutWidget({ invoiceId, link, fetchImpl }: CheckoutWidgetPro
                 )
               ) : null}
 
-              {/* A confirmed payment has no way back: this invoice is paid. */}
-              {verdict.verification === 'chain-confirmed' ? null : <div>{release(noMoneyMoved ? 'Done' : PAY_AGAIN)}</div>}
+              {/* A payment the merchant has is not let go: this invoice is paid. */}
+              {verdict.verification === 'chain-confirmed' || paidBeforeDate ? null : (
+                <div>{release(noMoneyMoved ? 'Done' : PAY_AGAIN)}</div>
+              )}
             </div>
           ) : null}
 

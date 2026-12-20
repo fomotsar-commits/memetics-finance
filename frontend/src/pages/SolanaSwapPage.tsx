@@ -16,6 +16,7 @@ import { FeatureNotDeployed } from '../components/ui/FeatureNotDeployed';
 import { FinePrint } from '../components/ui/FinePrint';
 import { Tell } from '../components/ui/Tell';
 import { CoinName } from '../components/ui/CoinName';
+import { FiatOnrampPanel } from '../components/onboarding/FiatOnrampPanel';
 import { tick } from '../lib/tick';
 import { SolanaProviders } from '../components/solana/SolanaProviders';
 import { SheetBodyOutlet } from '../components/sheet/SheetOutlet';
@@ -145,12 +146,19 @@ import { fractionToBps, impactWarning } from '../components/solana/curve/uiForma
 import { SiteFeeRow } from '../components/swap/SiteFeeRow';
 import { TokenDetail } from '../components/solana/TokenDetail';
 import { PairChart } from '../components/solana/PairChart';
+import { DcaDrip, LimitFloat } from '../components/swap/OrderMachines';
+import { SayIt, type SayFill } from '../components/swap/SayIt';
+import { floatPlan, formDrip, orderDrip, orderRate, otherFloats } from '../lib/swapTank/machines';
 import { PairAverageLine, type PairAverageTrade } from '../components/solana/PairAverageLine';
 import { VwapOrderTab } from '../components/solana/vwap/VwapOrderTab';
 import { useVwapRunner } from '../components/solana/vwap/useVwapRunner';
 import { ClockLine } from '../components/ClockLine';
 import { bungalowByAddress, getActiveBungalow } from '../lib/bungalows';
 import { markLanded } from '../lib/landed';
+import type { TankEnd } from '../lib/swapTank/tankMath';
+import { useMatches } from '../components/layout/tabStripScroll';
+import { PHONE_MAX_WIDTH } from '../lib/artSrcSet';
+import { LOOSE_SOL, tankEndOf, tankFigures } from '../lib/swapTank/tankTrade';
 import { openingBuyMint } from '../lib/solanaOpeningPair';
 import { setLastBuy } from '../lib/heat/lastBuy';
 import { recordActivity, getActivity, timeAgo } from '../lib/solanaActivity';
@@ -160,6 +168,11 @@ import { surfaceUnconfirmedTx } from '../lib/txErrors';
 // chunk, asked for only when one of them is on screen.
 const loadVenueSwapFlow = () => import('../components/swap/VenueSwapFlow');
 const VenueSwapFlow = lazy(loadVenueSwapFlow);
+// The swap drawn as water: a picture of the form, so a chunk that does not load leaves the form as it was.
+const SwapTank = lazy(() => import('../components/swap/SwapTank').catch(() => ({ default: () => null })));
+
+/** The edge of a figure that is planned and has not landed: dashed, as the tank draws it. */
+const PLANNED_EDGE = '1px dashed rgba(90,209,230,0.75)';
 
 /** How long Buy waits for our pools to be read again before it goes on with the route on screen. */
 const OWN_CHECK_MS = 4_000;
@@ -1160,6 +1173,8 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
         </div>
       </div>
 
+      {/* DCA drips (owner's pick 18): one drop a buy, still in the tap until Jupiter spends it. */}
+      {perBuyHuman && <DcaDrip plan={formDrip(numBuys)} each={`${prettyAmount(perBuyHuman)} ${payToken.symbol}`} />}
       <div className="mb-3 text-[11px] space-y-1">
         {perBuyHuman && (
           <div className="flex items-center justify-between text-white/70">
@@ -1234,7 +1249,8 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
                 const keyShort = key ? `${key.slice(0, 4)}…${key.slice(-4)}` : 'order';
                 return (
                   <div key={key ?? i} className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg" style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.10)' }}>
-                    <div className="min-w-0">
+                    <DcaDrip plan={orderDrip(o)} compact running />
+                    <div className="min-w-0 flex-1">
                       <div className="text-white/80 text-[11px] truncate">
                         {perCycle ? `Buy with ${perCycle} ${inTok?.symbol ?? '?'} ${Number.isFinite(freq) ? intervalLabel(freq) : ''} → ${outTok?.symbol ?? '?'}` : keyShort}
                       </div>
@@ -1257,8 +1273,10 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
 // Limit orders — Jupiter Trigger: real ON-CHAIN orders, filled by keepers (no tab
 // to keep open, unlike the EVM browser-only Alerts). Shares the pair with swap.
 // v1 ships fee-off (integrator fees need a referral-account setup).
-function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, onPickPay, onPickBuy }: {
+function LimitTab({ payToken, buyToken, market, shieldWarnings, needsAck, ack, setAck, onPickPay, onPickBuy }: {
   payToken: SolToken; buyToken: SolToken;
+  /** The market now, coin bought per coin sold, from the page's USD prices of both. Null: not read. */
+  market: number | null;
   shieldWarnings: MintedShieldWarning[]; needsAck: boolean; ack: boolean; setAck: (v: boolean) => void;
   onPickPay: () => void; onPickBuy: () => void;
 }) {
@@ -1363,6 +1381,12 @@ function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, o
   }
 
   const canPlace = !!publicKey && !!makingAmount && !!takingAmount && !sameToken && !placing && !insufficient && !(needsAck && !ack);
+  // A limit floats (owner's pick 18): your price over the market's water, and your open orders on this pair beside it.
+  const limitRate = Number(price) > 0 && Number.isFinite(Number(price)) ? Number(price) : null;
+  const openRates = sameToken ? [] : (orders ?? [])
+    .filter((o) => o.inputMint === payToken.mint && o.outputMint === buyToken.mint)
+    .map((o) => orderRate(o.makingAmount, o.takingAmount, payToken.decimals, buyToken.decimals))
+    .filter((r): r is number => r !== null);
 
   return (
     <>
@@ -1391,6 +1415,17 @@ function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, o
           <input type="text" inputMode="decimal" autoComplete="off" placeholder="0.0" aria-label={`Target price in ${buyToken.symbol}`} value={price} onChange={(e) => acceptAmountInput(e.target.value, setPrice)} className="flex-1 bg-transparent text-right text-white text-[20px] font-mono outline-none min-w-0" />
         </div>
       </div>
+
+      {!sameToken && (
+        <LimitFloat
+          plan={floatPlan(market, limitRate, openRates)}
+          others={otherFloats(market, limitRate, openRates)}
+          pay={payToken.symbol}
+          buy={buyToken.symbol}
+          market={market}
+          limit={limitRate}
+        />
+      )}
 
       <div className="mb-3 text-[11px] space-y-1">
         {takingAmount && (
@@ -1626,6 +1661,9 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
   const retryPayBalance = payBalance.retry;
 
   const payPrice = prices[payToken.mint];
+  // The market, coin bought per coin paid, from the same two USD prices: the limit order's water.
+  const buyPrice = prices[buyToken.mint];
+  const marketRate = payPrice && buyPrice && Number.isFinite(payPrice / buyPrice) ? payPrice / buyPrice : null;
   // In USD mode the input holds dollars; derive the token amount through the
   // live price. toFixed keeps the float out of base-unit math — toBaseUnits
   // parses the resulting plain decimal string, exactly like typed input.
@@ -1829,8 +1867,15 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
     const t = ownTrade.current;
     if (t) keepReceiptAsk(signature, ownReceiptAsk(t), Date.now(), prepared.lastValidBlockHeight);
   }, []);
+  // The tank over the form (components/swap/SwapTank.tsx): one object for its water, and how the last press ended.
+  const [tankKeep] = useState(() => ({}));
+  // On a phone the quick card has no room over its green button: the tank stands under it, and Buy stays where it was.
+  const tankUnder = useMatches(`(max-width: ${PHONE_MAX_WIDTH}px)`);
+  const [tankEnd, setTankEnd] = useState<{ n: number; kind: TankEnd; at: number } | null>(null);
+  const endTank = useCallback((kind: TankEnd) => setTankEnd((e) => ({ n: (e?.n ?? 0) + 1, kind, at: Date.now() })), []);
   const onOwnSettled = useCallback<OnSettled>(
     (outcome, prepared, sentSignature) => {
+      endTank(tankEndOf(outcome.status, sentSignature ?? ''));
       if (liveSent.current) endSwapWaitedOn(liveSent.current);
       liveSent.current = null;
       setLiveEnded((n) => n + 1);
@@ -1863,7 +1908,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
       // Whatever the answer, the numbers under the form are asked for again.
       setQuoteAttempt((n) => n + 1);
     },
-    [forgetPools, retryPayBalance],
+    [forgetPools, retryPayBalance, endTank],
   );
   const requote = useCallback(() => setQuoteAttempt((n) => n + 1), []);
   // The island order was opened: it buys a coin our pool wins in our pool, so it needs the swap code too.
@@ -2685,6 +2730,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
       );
       if (end.kind === 'not-sent') {
         // Nothing reached the network: the form stands, as the person left it.
+        endTank('not-sent');
         if (end.declined) toast.info('Not sent', { description: end.message });
         else toast.error('Not sent', { description: end.message });
         return;
@@ -2692,6 +2738,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
       if (end.kind === 'lost') {
         // Only a wallet that cannot sign alone: it may be out with no signature to look up,
         // and its note holds Buy until it can no longer land (owner, 2026-10-14, D1).
+        endTank('unknown');
         toast.warning(LOST_ANSWER_TITLE, { description: end.message });
         setAmount('');
         setQuote(null);
@@ -2705,6 +2752,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
       // Whatever the chain said, the wallet spent something: Balance, MAX and the
       // insufficient guard are read again, not left on the pre-trade figure.
       retryPayBalance();
+      endTank(outcome === 'reverted' ? 'refused' : outcome === 'unknown' ? 'unknown' : 'landed');
       if (outcome === 'reverted') {
         toast.error('Swap refused on chain', { description: `${shortSig(sig)}. Only the network fee was spent.`, action: view });
         return;
@@ -2757,6 +2805,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
       // The wallet's own answers never land here: sendWalletSwap says each one and never throws.
       if (signed) {
         // After the signature: its note stands until the chain answers.
+        endTank('unknown');
         surfaceUnconfirmedTx(toast, { hash: signed, explorerUrl: `https://solscan.io/tx/${signed}`, repeatCost: 'swapping again buys a second time.' });
       } else {
         // Stopped on a read before the wallet: nothing was sent, nothing failed, the form stands.
@@ -2839,6 +2888,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
     )}
     {amount.trim() !== '' && !baseAmount && !sameToken && <p className="text-amber-300">Enter a valid amount.</p>}
     {insufficient && <p className="text-amber-300">Insufficient {payToken.symbol} balance.</p>}
+    {insufficient && publicKey && payToken.mint === SOL_MINT && <FiatOnrampPanel chain="solana" walletAddress={publicKey.toBase58()} />}
     {publicKey && payBalance.unread && (
       <div className="text-amber-300" data-testid="solana-balance-unread">
         <Tell tone="warn" short={`${payToken.symbol} balance not read`}>
@@ -2962,6 +3012,74 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
   );
   // The other way round: what is bought becomes what is paid. A sale is this press, then an amount.
   const flip = () => { setPayToken(buyToken); setBuyToken(payToken); setAmount(''); };
+  // The coins a line in words may name: the site's own list, by mint, never a coin pasted in.
+  const sayCoins = [...listedTokens(), ...BUY_TOKENS, ...LST_TOKENS];
+  /** A line in words, put on the form: its coins, and its amount when it named what is paid. */
+  const applySay = (r: SayFill<SolToken>): string => {
+    let pay = r.pay ?? payToken;
+    let buy = r.buy ?? buyToken;
+    // One coin named: the other side is the form's, unless that is the same coin.
+    if (!r.buy && pay.mint === buy.mint) buy = pay.mint === SOL.mint ? USDC : SOL;
+    if (!r.pay && pay.mint === buy.mint) pay = buy.mint === SOL.mint ? USDC : SOL;
+    setMode('swap');
+    setPayToken(pay);
+    setBuyToken(buy);
+    setUnpicked(false);
+    if (r.amount !== null) {
+      setUsdMode(r.usd);
+      setAmount(r.amount);
+    } else if (r.all) {
+      // "All": MAX is pressed in the coin itself, not in dollars, and nothing typed before stands.
+      setUsdMode(false);
+      setAmount('');
+    } else if (pay.mint !== payToken.mint) {
+      // An amount of the coin that was paid before is not an amount of this one.
+      setAmount('');
+    }
+    const amt = r.amount === null ? '' : r.usd ? `$${r.amount} of ` : `${r.amount} `;
+    return `Filled: ${amt}${pay.symbol} → ${buy.symbol}. Your wallet still asks before anything is sent.`;
+  };
+
+  // THE TANK (components/swap/SwapTank.tsx): the route above, drawn. It is handed what the page already worked out, and
+  // its tap fills the pay box, as a chip does. Held still while a trade is on its way.
+  const coinText = (raw: bigint | string, t: SolToken) => `${prettyAmount(fromBaseUnits(raw.toString(), t.decimals))} ${t.symbol}`;
+  const tankNow = tankFigures({
+    amountIn: amountInRaw,
+    own: route.own,
+    candidates: route.candidates,
+    ownBest,
+    split: splitOn,
+    jupiter: quoteIsForm || (swapping && quote !== null),
+    loading: quoteLoading || route.asking,
+    busy: flowState.step === 'sent' || (swapping && pendingNote) ? 'sent' : swapping || ownBusy !== null || flowState.step === 'review' ? 'asking' : null,
+  });
+  const tankSpare = payToken.mint === SOL_MINT ? 10_000_000n : 0n;
+  const tankMost = payBalance.raw !== null && payBalance.raw > tankSpare ? payBalance.raw - tankSpare : payToken.mint === SOL_MINT ? LOOSE_SOL : 0n;
+  const tank = (
+    <Suspense fallback={<div className="stank" aria-hidden="true" />}>
+      <SwapTank
+        keep={tankKeep}
+        pay={{ symbol: payToken.symbol, mint: payToken.mint, logo: payToken.logoURI }}
+        buy={{ symbol: buyToken.symbol, mint: buyToken.mint }}
+        trade={{
+          ...tankNow,
+          slippageBps,
+          ownText: tankNow.ownIn === null ? null : coinText(tankNow.ownIn, payToken),
+          seaText: tankNow.seaIn === null ? null : coinText(tankNow.seaIn, payToken),
+          getText: shownOut === null ? null : coinText(shownOut, buyToken),
+        }}
+        end={tankEnd}
+        pour={held || ownFlowOpen || tankMost <= 0n ? null : {
+          most: tankMost,
+          amount: amountInRaw,
+          onPour: (raw) => {
+            setUsdMode(false);
+            setAmount(raw > 0n ? fromBaseUnits(raw.toString(), payToken.decimals) : '');
+          },
+        }}
+      />
+    </Suspense>
+  );
 
   // The sheet's Buy (island answer twenty-five, screen 1, Buy state): the amount is what you pay,
   // the second row is what you get with the route line under it, one green button. The review
@@ -3080,10 +3198,14 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
     const form = (
       <div data-testid="sheet-buy" className="space-y-3 text-white/75 text-[12px]">
         {ownFlowOpen ? (
+          <>
+          {!home && !tankUnder && tank}
           <Suspense fallback={<p role="status" className="text-white/55 text-[11px]">One moment…</p>}>
             {/* The own pool's review opens the wallet, so its Sign is the held press (the owner's ruling 11-29). */}
             <VenueSwapFlow swap={venueSwap} extraReview={reviewAverage} hold={{ label: holdLabel }} />
           </Suspense>
+          {!home && tankUnder && tank}
+          </>
         ) : (
           <fieldset ref={holdLines} disabled={held} className="border-0 p-0 m-0 min-w-0 space-y-3">
             {/* The row's last item, where "Any coin" stood (owner, 2026-11-07): the home card's network drop-down, its list opening leftward. */}
@@ -3166,6 +3288,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
               })}
             </div>
             )}
+            {!home && !unpicked && !tankUnder && tank}
             {/* Two rows, 24 px each: the pool's price, and what you get (its coin a press that picks it) with the route line under it.
                 Before a pick (no room) the row above is the only picker: no coin is named here until one is chosen. */}
             <div className="!mt-4" data-testid="sheet-buy-rows">
@@ -3173,7 +3296,8 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
               {!unpicked && (
                 <div
                   className="flex items-center gap-3 min-h-[64px] pl-4 pr-2.5 mb-2 rounded-2xl"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}
+                  // Planned is dashed, here and in the tank: solid is for what landed.
+                  style={{ background: 'rgba(255,255,255,0.03)', border: quoted ? PLANNED_EDGE : '1px solid var(--color-border)' }}
                   data-testid="sheet-you-get"
                   data-hold-line=""
                 >
@@ -3252,6 +3376,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
               {buyLabel}
             </button>
             )}
+            {!home && !unpicked && tankUnder && tank}
           </fieldset>
         )}
         {pickers}
@@ -3356,11 +3481,16 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           {mode === 'swap' && ownFlowOpen ? (
             // A review that has to be read, or an ending with something to say, takes
             // the form's place until it is closed. Everything else leaves the form up.
+            <>
+            {!home && tank}
             <Suspense fallback={<p role="status" className="text-white/55 text-[11px]">One moment…</p>}>
               <VenueSwapFlow swap={venueSwap} extraReview={reviewAverage} />
             </Suspense>
+            </>
           ) : mode === 'swap' ? (
             <>
+            {/* Say it, it fills (owner's pick 40): words set the form's coins and amount, and nothing more. */}
+            {!home && <SayIt coins={sayCoins} onFill={applySay} disabled={held} />}
             {/* One amount split across every island coin on Solana (owner, 2026-10-18). */}
             <div className="flex justify-end mb-2">
               <IslandBasketSolana
@@ -3468,6 +3598,8 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
             )}
           </div>
 
+          {!home && tank}
+
           {/* Flip pay/receive */}
           <div className="flex justify-center -my-1 relative z-10">
             <button
@@ -3505,7 +3637,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
                 </button>
               </span>
             </div>
-            <div className="flex items-center gap-3 rounded-xl p-3" style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.18)' }}>
+            <div className="flex items-center gap-3 rounded-xl p-3" style={{ background: 'rgba(0,0,0,0.55)', border: shownOut !== null && !quoteLoading ? PLANNED_EDGE : '1px solid rgba(255,255,255,0.18)' }}>
               <button
                 type="button"
                 onClick={() => setPicker('buy')}
@@ -3700,7 +3832,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           ) : mode === 'vwap' ? (
             vwapTab
           ) : mode === 'limit' ? (
-            <LimitTab payToken={payToken} buyToken={buyToken} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
+            <LimitTab payToken={payToken} buyToken={buyToken} market={marketRate} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
           ) : (
             <DcaTab payToken={payToken} buyToken={buyToken} payUsd={prices[payToken.mint] ?? null} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
           )}
@@ -3712,7 +3844,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           {/* Skip the chart for stablecoin buys — a $1.00 flatline is noise. */}
           {buyToken.mint !== USDC.mint && buyToken.mint !== USDT.mint && (
             <div className="mt-6">
-              <PairChart key={buyToken.mint} mint={buyToken.mint} symbol={buyToken.symbol} />
+              <PairChart key={buyToken.mint} mint={buyToken.mint} symbol={buyToken.symbol} wallet={publicKey?.toBase58() ?? null} />
             </div>
           )}
           <EarnRail onPick={(t) => { if (!held) { setPayToken(SOL); setBuyToken(t); } }} />
