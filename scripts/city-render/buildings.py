@@ -514,8 +514,151 @@ def bloom(p, A):
     return z1 + 2.5
 
 
+def _grass():
+    """A model maker's static grass: a pale sage flock, so a pen reads as grass beside the cork lawns."""
+    import kit as _kit
+    return _kit._ramp_mat('pen grass', 70.0, 3.0, (0.075, 0.1, 0.055), (0.15, 0.19, 0.11), 0.95, bump=0.25)
+
+
+def _ground_art(name, x0, y0, x1, y1, z, A):
+    """The coin's picture laid flat on a pen's grass, cropped like object-fit: cover, never squeezed;
+    its top edge along the pen's back fence, as the site's pen lays it (components/dwg/IsoPen.tsx)."""
+    m, img = A
+    iw, ih = img.size
+    w, d = x1 - x0, y1 - y0
+    u0, u1, v0, v1 = 0.0, 1.0, 0.0, 1.0
+    if iw / ih > w / d:
+        uw = (w / d) / (iw / ih)
+        u0, u1 = (1 - uw) / 2, (1 + uw) / 2
+    else:
+        vh = (iw / ih) / (w / d)
+        v0, v1 = (1 - vh) / 2, (1 + vh) / 2
+    verts = [V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z)]
+    uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
+    o = mesh(name, verts, [(0, 3, 2, 1)], m)
+    uv = o.data.uv_layers.new()
+    for poly in o.data.polygons:
+        for li in poly.loop_indices:
+            uv.data[li].uv = uvs[o.data.loops[li].vertex_index]
+    return o
+
+
+def _chicken(x, y, face, z, k=1.0):
+    """A hen, a little over life size so she reads beside the scale figures: white card, a red comb."""
+    w = cream()
+    fx, fy = math.cos(face), math.sin(face)
+    sx, sy = -fy, fx
+    P = lambda a, s, h: (x + (fx * a + sx * s) * k, y + (fy * a + sy * s) * k, z + h * k)
+    for s in (-0.025, 0.025):
+        tube('hen leg', [P(0, s, 0.06), P(0.01, s, 0.0)], 0.007 * k, mat('hen leg', (0.6, 0.38, 0.08), rough=0.5))
+    body = sphere('hen', *P(0, 0, 0.11), 0.075 * k, w, scale=(1.35, 0.95, 0.85), seg=16)
+    body.rotation_euler = (0, 0, -face)      # Blender's y is the site's turned over
+    sphere('hen tail', *P(-0.09, 0, 0.16), 0.04 * k, w, scale=(0.7, 0.9, 1.3), seg=10)
+    sphere('hen head', *P(0.08, 0, 0.2), 0.036 * k, w, seg=12)
+    sphere('hen comb', *P(0.075, 0, 0.24), 0.018 * k, mat('hen comb', (0.6, 0.05, 0.03), rough=0.45), scale=(1.4, 0.6, 1.0), seg=8)
+    _cone('hen beak', *P(0.105, 0, 0.19), 0.011 * k, 0.0, mat('hen beak', (0.85, 0.55, 0.12), rough=0.4), verts=8, tip=P(0.15, 0, 0.19))
+
+
+def _bugle(cx, cy, z, k=1.0):
+    """A brass bugle seen side on, its bell to the sheet's right: the call to arms. `k` scales it."""
+    dx, dy = 1 / math.sqrt(2), -1 / math.sqrt(2)         # across the eye's view (site +x -y), so its coil reads
+    px, py = -dy, dx
+    P = lambda s, h, a=0.0: (cx + (dx * s + px * a) * k, cy + (dy * s + py * a) * k, z + h * k)
+    b = brass()
+    r = 0.022 * k
+    def arc(s0, h0, h1, out, n=10):
+        # a U-turn in the bugle's own plane, from (s0, h0) round to (s0, h1), bulging toward `out`
+        hm, rr = (h0 + h1) / 2, abs(h1 - h0) / 2
+        return [P(s0 + out * rr * math.sin(math.pi * i / n), hm - rr * math.cos(math.pi * i / n) * (1 if h1 > h0 else -1)) for i in range(n + 1)]
+    path = [P(-0.34, 0.0), P(0.26, 0.0)] + arc(0.26, 0.0, 0.14, 1)[1:] + [P(-0.26, 0.14)] + arc(-0.26, 0.14, 0.28, -1)[1:] + [P(0.06, 0.28)]
+    tube('bugle', path, r, b)
+    sphere('bugle mouthpiece', *P(-0.35, 0.0), 0.03, b, scale=(1.0, 1.0, 1.0), seg=12)
+    # the bell: a flared horn along the bugle's line
+    rings, n = 9, 24
+    verts, faces = [], []
+    for i in range(rings):
+        t = i / (rings - 1)
+        s = 0.06 + 0.3 * t
+        rad = r + 0.1 * k * t ** 2.6
+        for j in range(n):
+            a = 2 * math.pi * j / n
+            verts.append(V(*P(s, 0.28 + rad / k * math.sin(a), rad / k * math.cos(a))))
+    for i in range(rings - 1):
+        for j in range(n):
+            a0, a1 = i * n + j, i * n + (j + 1) % n
+            faces.append((a0, a1, a1 + n, a0 + n))
+    bell = mesh('bugle bell', verts, faces, b, smooth=True)
+    bell.modifiers.new('solid', 'SOLIDIFY').thickness = 0.008 * k
+    # its cord, hung in a loop under it
+    tube('bugle cord', [P(-0.2, -0.01), P(-0.12, -0.12), P(0.0, -0.15), P(0.12, -0.12), P(0.2, -0.01)], 0.008 * k, mat('bugle cord', (0.45, 0.05, 0.04), rough=0.6))
+    return z + (0.28 + 0.13) * k
+
+
+def pens(p, A):
+    """
+    Call to Arms. The Chicken Pens: no building and no pool (owner, 2026-12-17: "give it a chicken pen
+    with its art on the grass ... i just dont want to confuse bungalows with call to arms"). A fenced
+    pen for each of its pools, the coin's picture laid on the grass (owner, 2026-12-19: BIG BRAIN's on
+    plain grass), a roost the lock ladder leans on, hens; between them a brass bugle on a mast sounds the
+    call. `A` is each pen's picture by its pool's id. Every number of a pen's fence is the site's
+    (frontend/src/lib/city/plan.ts PEN_BOXES, through plan.json), so its people leave by its own gate.
+    """
+    x0, y0 = p['x0'], p['y0']
+    A = A or {}
+    post_m, rail_m = wood(), wood()
+    POST, RAILS = 0.6, (0.22, 0.44)
+    rnd = random.Random(19)
+    for q in p['pens'] or []:
+        a0, b0, a1, b1, g = x0 + q['x0'], y0 + q['y0'], x0 + q['x1'], y0 + q['y1'], x0 + q['gate']
+        box('pen grass', a0, b0, ZP, a1 - a0, b1 - b0, 0.012, _grass())
+        if q['art'] and A.get(q['id']):
+            _ground_art('pen art', a0 + 0.16, b0 + 0.16, a1 - 0.16, b1 - 0.16, ZP + 0.014, A[q['id']])
+        # the fence: posts all round, two rails, open at the gate
+        gw = 0.36
+        runs = [((a0, b0), (a1, b0)), ((a1, b0), (a1, b1)), ((a0, b1), (a0, b0)), ((a0, b1), (g - gw, b1)), ((g + gw, b1), (a1, b1))]
+        for (pa, pb) in runs:
+            L = math.hypot(pb[0] - pa[0], pb[1] - pa[1])
+            n = max(1, round(L / POST))
+            for i in range(n + 1):
+                t = i / n
+                cyl('pen post', pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t, ZP, 0.032, 0.55, post_m, verts=8)
+            for zr in RAILS:
+                tube('pen rail', [(pa[0], pa[1], ZP + zr), (pb[0], pb[1], ZP + zr)], 0.014, rail_m)
+        # the gate, swung open into the pen
+        hinge = (g + gw, b1)
+        ang = math.radians(-120)
+        tip = (hinge[0] + 2 * gw * math.cos(math.pi + ang), hinge[1] + 2 * gw * math.sin(math.pi + ang))
+        for zr in RAILS:
+            tube('pen gate', [(hinge[0], hinge[1], ZP + zr), (tip[0], tip[1], ZP + zr)], 0.013, rail_m)
+        tube('pen gate brace', [(hinge[0], hinge[1], ZP + RAILS[0]), (tip[0], tip[1], ZP + RAILS[1])], 0.011, rail_m)
+        cyl('pen gate post', tip[0], tip[1], ZP + 0.12, 0.022, 0.4, post_m, verts=8)
+        # a lantern on the gate post, so the pen reads at night
+        sphere('pen lantern', g - gw, b1, ZP + 0.62, 0.045, glow(AMBER, 14.0, 'pen lantern glow'), seg=10)
+        light('POINT', 'pen lantern', (g - gw, b1 + 0.05, ZP + 0.7), 14, WARM, shadow=False, soft=0.08)
+        # the roost against the back fence, the lock ladder leaning on it
+        rx0, rx1, ry = a0 + 0.25, a0 + 1.25, b0 + 0.3
+        for rx in (rx0, rx1):
+            cyl('roost post', rx, ry, ZP, 0.03, 0.95, post_m, verts=8)
+        for zr in (0.5, 0.9):
+            tube('roost perch', [(rx0, ry, ZP + zr), (rx1, ry, ZP + zr)], 0.02, post_m)
+        ladder(rx0 + 0.3, ry, 0.9)
+        # hens: on the grass, on the perch
+        spots = [(a1 - 0.55, b0 + 0.9, 2.4), (a0 + 0.75, b1 - 0.75, -0.6), (a1 - 0.8, b1 - 0.95, 3.6), (a0 + 1.55, b0 + 1.55, 0.9)]
+        for (hx, hy, f) in spots:
+            _chicken(hx, hy, f + rnd.uniform(-0.3, 0.3), ZP + 0.012)
+        _chicken(rx0 + 0.7, ry, 0.785, ZP + 0.92, k=0.9)
+    # the bugle's mast, between the two pens
+    mx, my = x0 + 3.5, y0 + 2.2
+    zt = ZP + 2.1
+    cyl('bugle mast', mx, my, ZP, 0.05, zt - ZP, basalt(), r2=0.035, verts=16)
+    box('bugle mast foot', mx - 0.16, my - 0.16, ZP, 0.32, 0.32, 0.08, stone())
+    top = _bugle(mx, my, zt + 0.02, k=2.2)
+    light('SPOT', 'pens wash', (mx + 3.2, my + 3.2, ZP + 2.6), 240, WARM, spot=70, blend=0.9, aim=(mx, my, ZP + 0.2))
+    return top
+
+
 BUILDERS = {
     'wing': wing, 'pads': pads, 'balance': balance, 'ghost': ghost, 'slouch': slouch, 'monolith': monolith,
-    'gridshell': gridshell, 'wave': wave, 'lighthouse': lighthouse,
+    'gridshell': gridshell, 'wave': wave, 'lighthouse': lighthouse, 'pens': pens,
     'lift': lift, 'halo': halo, 'stack': stack, 'villa': villa, 'bloom': bloom,
 }

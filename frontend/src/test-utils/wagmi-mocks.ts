@@ -113,6 +113,8 @@ interface WagmiMockState {
   writeSends: ((hash: Address) => void) | null;
   /** When set, refetch() answers that its read did not come back. */
   refetchFails: boolean;
+  /** useSwitchChain().switchChainAsync: by default the wallet agrees and is then on that chain. */
+  switchChainMock: ReturnType<typeof vi.fn>;
 }
 
 function defaultWriteStatus(): WriteStatus {
@@ -140,10 +142,20 @@ function defaultState(): WagmiMockState {
     writeHold: null,
     writeSends: null,
     refetchFails: false,
+    switchChainMock: vi.fn(),
   };
 }
 
+/** A wallet that agrees to every switch: afterwards it is on the chain it was asked for. */
+function agreeToSwitch(mock: ReturnType<typeof vi.fn>) {
+  mock.mockImplementation(async ({ chainId }: { chainId: number }) => {
+    state.chainId = chainId;
+    return { id: chainId };
+  });
+}
+
 const state: WagmiMockState = defaultState();
+agreeToSwitch(state.switchChainMock);
 
 export const wagmiMock = {
   reset() {
@@ -167,6 +179,8 @@ export const wagmiMock = {
     state.writeHold = next.writeHold;
     state.writeSends = next.writeSends;
     state.refetchFails = next.refetchFails;
+    state.switchChainMock.mockReset();
+    agreeToSwitch(state.switchChainMock);
   },
   /** Receipts are found on `chainId` alone. A wait that names no chain asks the wallet's, as in wagmi. */
   onlyReceiptsOn(chainId: number) {
@@ -262,6 +276,8 @@ export const wagmiMock = {
   signTypedData: () => state.signTypedDataMock,
   /** Get the Vitest mock for the `writeContract` callback — assert args against it. */
   writeContract: () => state.writeContractMock,
+  /** The Vitest mock behind useSwitchChain().switchChainAsync: agrees by default (agreeToSwitch). */
+  switchChain: () => state.switchChainMock,
 };
 
 function findRead(spec: { functionName?: string; address?: string; args?: readonly unknown[] }): ReadStub | undefined {
@@ -282,6 +298,7 @@ vi.mock('wagmi', () => {
     isConnected: state.account.isConnected,
     isConnecting: false,
     isDisconnected: !state.account.isConnected,
+    chainId: state.chainId,
     chain: { id: state.chainId },
   });
 
@@ -431,6 +448,8 @@ vi.mock('wagmi', () => {
 
   const useSignTypedData = () => ({ signTypedDataAsync: state.signTypedDataMock, isPending: false });
 
+  const useSwitchChain = () => ({ switchChainAsync: state.switchChainMock, isPending: false });
+
   return {
     useAccount,
     useChainId,
@@ -442,6 +461,7 @@ vi.mock('wagmi', () => {
     useWatchContractEvent,
     useBalance,
     useSignTypedData,
+    useSwitchChain,
   };
 });
 

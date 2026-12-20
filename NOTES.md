@@ -15,6 +15,58 @@ Rules for entries, so this stays worth reading:
 
 ---
 
+## 2026-12-19: a size cap that every pull request passed can still fail on trunk
+
+**Believed:** a test that keeps a file under a cap (here `CHANGELOG.md` under 96 KiB, 98,304 bytes)
+protects trunk, because nothing merges while that test is red.
+
+**Measured** (`git cat-file -s <commit>:CHANGELOG.md`): two pull requests last ran their checks on
+12-18, each against trunk as it was then; their heads held 96,446 and 97,322 bytes, both green.
+Three other pull requests merged after those runs and took trunk to 97,453. The pair, merged 46
+seconds apart, left trunk at 98,749: the test went red on trunk and on every branch that took trunk
+in within the hour. Each run measured one pull request on an old trunk. Nothing ever measured the
+sum before it was trunk.
+
+**Do:** before merging, measure the file in the tree that will exist: merge the pull request into
+current trunk with `git merge-tree --write-tree` and read the size from that tree; for a set, merge
+each onto the last result. If it lands near the cap, make room in the first pull request of the set
+(here: days older than thirty moved word for word to `docs/CHANGELOG_EARLIER.md`, with the number of
+entries counted before and after so none is lost). Give each pull request's new lines a different
+place under the day's heading, with an unchanged line between, and the set merges clean in any order.
+
+---
+
+## 2026-12-17: "I checked my wallet" cannot tell a tab that is gone from a tab that is still waiting
+
+**Believed:** a second tab that finds an open wallet request in storage is a page that was left, so it
+may offer the buyer a way out ("I checked my wallet, let me pay again"). A reload and a second tab
+look the same from storage: a mark with no answer.
+
+**Measured** (Fable read of #1475, production build at 390 px): Pay in tab 1, open tab 2 (held, as
+designed), press its button while tab 1's request is still open, pay in tab 2, approve both: the
+merchant got 2. Storage cannot say the first page is alive; only the browser knows.
+
+**Do:** have the page that asks the wallet hold a Web Lock for that invoice until the wallet answers
+(`holdAskLock` in `lib/commerce/sentPayments.ts`). The browser lets the lock go when the tab closes or
+reloads, so a held lock means a live page is waiting. The button asks `ifAvailable` and does nothing
+but say so while it is held. Judge the page's own picture too: a release pressed when storage has
+already changed (another tab noted its hash) acts on a state that is gone, so it does nothing. A
+browser without Web Locks (no secure context, old Safari) keeps the old behaviour, so say what each
+guard needs before trusting it. A test that fakes the lock must release it when the fake tab
+"closes", or every reload test goes red for the wrong reason.
+
+**Measured again** (Fable read of #1511, same build, Chromium and WebKit): what the lock puts on the
+screen, the lock must take off. The line saying another tab waits was only removed by a storage
+change, and a tab that is closed or reloaded writes nothing: the line outlived the tab and promised
+the page would follow it. Watch the lock while the line shows (`locks.query()` takes no lock). A
+line drawn under the pressed button lands under a phone's bottom bar (58 of 59 px): bring it into
+view, and measure "on screen" against the bar's top edge, not the screen's. A page that redraws
+only when told is never told by the browser's page cache: on a press that finds storage ahead of
+the page, read again. In a unit test let the page's opening reads land first, or their redraw hides
+the stale page. WebKit can show a tab the lock gone before that tab's copy of storage has the payment.
+
+---
+
 ## 2026-12-17: a cron here is a request, and every cron in the repository shares about 20 runs a day
 
 **Believed:** a workflow with `cron: "*/30 * * * *"` runs about every 30 minutes, late now and
@@ -249,6 +301,28 @@ the page that pressed is gone, as long as the JS context lives. When it does not
 clear the mark but the person ("I checked my wallet"), and that is the design: the page cannot
 know whether the wallet sent anything. A hold that waits for the hash is a hold for the
 visits that did not reload.
+
+## 2026-12-07: on a local validator, a send can check its blockhash or its accounts at a later commitment than it fetched them
+
+**Believed:** an Anchor `.rpc()` or `sendAndConfirm` after a confirmed send just works on
+`solana-test-validator`, since each call confirms before the next begins.
+
+**Measured** (`solana/tegridy-amm/tests/tegridy-launch-opening.test.ts`, Solana 2.3.0, Anchor
+0.32.1, local validator, 2026-12-07; the suite waits out a 60-second window between sends, which
+is when it showed up):
+
+- A send whose blockhash was fetched at `processed` and whose preflight ran at `confirmed` failed
+  `Blockhash not found`: the blockhash was newer than any confirmed slot.
+- An account created by a send confirmed at `processed` (spl-token `createMint`'s default), then
+  used by a send whose preflight simulated at `confirmed`, failed `AccountNotInitialized` (3012):
+  the simulation's bank did not have the account yet.
+- The cure is per pair, not global: in the migration rehearsal, forcing `confirmed` preflight on a
+  buy right after a `processed` token-account creation produced the same 3012 there.
+
+**Do:** confirm a write at least at the commitment the next send's preflight reads. For Anchor
+sends that is `.rpc({ commitment: "confirmed", preflightCommitment: "confirmed" })`; for an
+spl-token helper that creates an account the next send uses, pass
+`{ commitment: "confirmed", preflightCommitment: "processed" }` as its confirm options.
 
 ## 2026-12-07: a Jupiter swap instruction can open an account with the wallet's SOL, so a strict "SOL out" check refuses a good trade
 

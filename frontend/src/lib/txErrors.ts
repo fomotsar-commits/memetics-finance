@@ -20,8 +20,18 @@
  *   catch (err) { surfaceTxError(err, toast, { component: 'StakingCard' }); }
  */
 import { UserRejectedRequestError, type ReplacementReason } from 'viem';
-import { getTxUrl } from './explorer';
+import { getChainLabel, getTxUrl } from './explorer';
 import { shortenAddress } from './formatting';
+
+/** A network as a person names it: "Ethereum", "Base", "Robinhood Chain" ("Chain 12345" for one we do not know). */
+export function networkName(chainId: number): string {
+  return chainId === 1 ? 'Ethereum' : getChainLabel(chainId);
+}
+
+// A send pinned to one network while the wallet sits on another. viem: "The current chain of the wallet
+// (id: 1) does not match the target chain for the transaction (id: 8453 – Base)." wagmi: "The current
+// chain of the connector (id: 1) does not match the connection's chain (id: 8453)."
+const CHAIN_MISMATCH = /current chain of the (?:wallet|connector) \(id: (\d+)\) does not match the (?:target chain for the transaction|connection's chain) \(id: (\d+)/;
 
 // R080: exported so test mocks can be typed against the same shape. Tests
 // pass vitest mocks (a callable + constructor intersection) which match
@@ -90,6 +100,11 @@ export function extractErrorMessage(err: unknown, fallback = 'Transaction failed
     return wallet
       ? `This was for wallet ${shortenAddress(wallet)}, which is no longer connected. Nothing was sent.`
       : 'This was for a wallet that is no longer connected. Nothing was sent.';
+  }
+  const mismatch = CHAIN_MISMATCH.exec(said);
+  if (mismatch) {
+    const to = networkName(Number(mismatch[2]));
+    return `Your wallet is on ${networkName(Number(mismatch[1]))}, and this is on ${to}. Nothing was sent. Switch your wallet to ${to}, then try again.`;
   }
   return said;
 }

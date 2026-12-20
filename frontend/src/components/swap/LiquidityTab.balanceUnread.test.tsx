@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: '0xdddddddddddddddddddddddddddddddddddddddd', isConnected: true }),
   useChainId: () => 1,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
   useWalletClient: () => ({ data: undefined }),
   useBalance: (opts: { query?: { enabled?: boolean } }) =>
     opts?.query?.enabled ? { data: h.native.data, isError: h.native.isError } : { data: undefined, isError: false },

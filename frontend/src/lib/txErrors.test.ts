@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { UserRejectedRequestError } from 'viem';
-import { ConnectorAccountNotFoundError } from '@wagmi/core';
+import { ChainMismatchError, ContractFunctionExecutionError, UserRejectedRequestError, erc20Abi } from 'viem';
+import { base } from 'viem/chains';
+import { ConnectorAccountNotFoundError, ConnectorChainMismatchError } from '@wagmi/core';
 import { isUserRejection, extractErrorMessage, surfaceTxError } from './txErrors';
 
 describe('isUserRejection', () => {
@@ -159,5 +160,29 @@ describe('a request for a wallet no longer connected', () => {
     const err = new ConnectorAccountNotFoundError({ address: '0xAaaA14630000000000000000000000000000a11a', connector: { name: 'Read-only walk' } as never });
     surfaceTxError(err, toast);
     expect(toast.error).toHaveBeenCalledWith('This was for wallet 0xAaaA...a11a, which is no longer connected. Nothing was sent.');
+  });
+});
+
+// A send pinned to one network while the wallet sits on another (2026-12-19: a take-out on Base from a
+// wallet left on Ethereum). viem's words were shown as they came: "The current chain of the wallet
+// (id: 1) does not match the target chain for the transaction (id: 8453 – Base)."
+describe('a wallet on another network than the send', () => {
+  it("viem's refusal, as a contract write wraps it, is said in networks' names, with that nothing was sent", () => {
+    const toast = { error: vi.fn(), info: vi.fn() };
+    const cause = new ChainMismatchError({ chain: base, currentChainId: 1 });
+    const err = new ContractFunctionExecutionError(cause, { abi: erc20Abi, functionName: 'approve', args: [] });
+    // The words a person saw.
+    expect(err.shortMessage).toContain('The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 8453 – Base).');
+    surfaceTxError(err, toast);
+    expect(toast.error).toHaveBeenCalledWith('Your wallet is on Ethereum, and this is on Base. Nothing was sent. Switch your wallet to Base, then try again.');
+  });
+
+  it("wagmi's own refusal reads the same way", () => {
+    const err = new ConnectorChainMismatchError({ connectionChainId: 8453, connectorChainId: 1 });
+    expect(extractErrorMessage(err)).toBe('Your wallet is on Ethereum, and this is on Base. Nothing was sent. Switch your wallet to Base, then try again.');
+  });
+
+  it('a refusal for any other reason keeps its own words', () => {
+    expect(extractErrorMessage({ shortMessage: 'Insufficient funds for gas' })).toBe('Insufficient funds for gas');
   });
 });

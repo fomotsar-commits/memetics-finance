@@ -23,7 +23,7 @@ import { PwaRuntime } from './components/pwa/PwaRuntime';
 import { BUNGALOWS, getActiveBungalow } from './lib/bungalows';
 import { useSectionLink } from './hooks/useSectionLink';
 import { BungalowDoor, VENUE_ID } from './components/bungalow/BungalowDoor';
-import { EARN_PATH, isEarnPoolId, legacyFarmTarget } from './lib/earnRoutes';
+import { EARN_PATH, isEarnPoolId, isVenuePoolId, legacyFarmTarget } from './lib/earnRoutes';
 import { lazyLoadFailed } from './lib/staleBuild';
 import { holdReloadWhileWalletWorks } from './lib/reloadHold';
 import { StaleBuildFallback } from './components/StaleBuildFallback';
@@ -80,6 +80,9 @@ const CurveLaunchDetailPage = lazy(() => import('./pages/CurveLaunchDetailPage')
 const LaunchTokenPage = lazy(() => import('./pages/LaunchTokenPage'));
 // Wallet-free first-run flow; its steps come from the same gates the pages read.
 const OnboardingFlow = lazy(() => import('./components/onboarding/OnboardingFlow'));
+// The X wallet's way out (lib/xWalletExport.ts). Behind the literal so a build without an
+// App ID carries no Privy code at all (scripts/check-dist-graph.mjs H).
+const XWalletPage = import.meta.env.VITE_PRIVY_APP_ID ? lazy(() => import('./pages/XWalletPage')) : null;
 
 // Error boundary catches render errors in lazy-loaded pages and prevents white-screen crashes
 class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, { hasError: boolean; error?: unknown }> {
@@ -229,8 +232,10 @@ function BungalowStudioDoor() {
 function EarnPoolRoute() {
   const { poolId = '' } = useParams();
   if (!isEarnPoolId(poolId)) return <Navigate to={EARN_PATH} replace />;
+  // A venue pool (Call to Arms) is no island room: its page opens in the venue's own skin, as `/` does,
+  // so no resident's art or name stands behind a coin that is not theirs.
   return (
-    <BungalowDoor key={poolId} id={poolId} page={earnRoomCode}>
+    <BungalowDoor key={poolId} id={isVenuePoolId(poolId) ? VENUE_ID : poolId} page={earnRoomCode}>
       <PageSuspense fallback={<FarmSkeleton />}><EarnPage /></PageSuspense>
     </BungalowDoor>
   );
@@ -293,6 +298,10 @@ function AnimatedRoutes() {
         path="door-studio"
         element={<Suspense fallback={<PageSkeleton />}><DoorArtStudioPage /></Suspense>}
       />
+      {/* Outside AppLayout: its top bar would restore the X sign-in with Privy's other SDK. */}
+      {XWalletPage && (
+        <Route path="x-wallet" element={<Suspense fallback={<PageSkeleton />}><XWalletPage /></Suspense>} />
+      )}
       <Route element={<AppLayout />}>
         {/* `/` is the venue's own door: arriving clears a stored skin the way
             walking into /bayla sets one. The stored skin still dresses /swap

@@ -6,6 +6,7 @@ import { CONNECT_ETHEREUM_WALLET } from '../../lib/copy';
 import { CardArt } from '../ui/CardArt';
 import { CoinName } from '../ui/CoinName';
 import { FinePrint } from '../ui/FinePrint';
+import { NotRead } from '../ui/NotRead';
 import { SheetCard } from '../ui/SheetCard';
 import { Stat, StatGrid, Tell } from '../ui/Tell';
 import { waterLevel } from '../dwg/tankFarm';
@@ -173,7 +174,7 @@ function PoolRow({ chainId, pool, onPick }: { chainId: number; pool: EvmPool; on
         <p className="text-white/75 text-[12.5px] [overflow-wrap:anywhere]">
           Holds {holds(base)} {base.label} and {holds(quote)} {quote.label}
         </p>
-        <p className="text-white/75 text-[12.5px] [overflow-wrap:anywhere]">{price ?? (base.amount === null || quote.amount === null ? 'Price not read' : 'No price: one side is empty')}</p>
+        <p className="text-white/75 text-[12.5px] [overflow-wrap:anywhere]">{price ?? (base.amount === null || quote.amount === null ? <NotRead>Price not read</NotRead> : 'No price: one side is empty')}</p>
         {cut === 'off' && (
           <Tell testId="lp-pool-cut" tone="warn" short="New: the venue has not switched it on">
             <p>
@@ -297,7 +298,7 @@ export function EvmPositions({
         <ul className="space-y-4">
           {rows.map(({ pool, lp, supply }) => {
             const part = supply > 0n ? Number((lp * 1_000_000_000n) / supply) / 1e9 : 0;
-            const of = (s: PairSide) => (s.amount === null ? 'not read' : plainNumber(s.amount * part));
+            const of = (s: PairSide) => (s.amount === null ? <NotRead /> : plainNumber(s.amount * part));
             return (
               <li key={pool.pair.address} data-testid="lp-position" className="space-y-2">
                 <p className="text-white font-semibold text-[15px]">{pool.label}</p>
@@ -308,7 +309,7 @@ export function EvmPositions({
                       of your own: no lock, and it can be taken out at any time.
                     </p>
                   </Stat>
-                  <Stat label="Worth about" value={pool.worth === null ? 'not read' : dollars(pool.worth * part)} />
+                  <Stat label="Worth about" value={pool.worth === null ? <NotRead /> : dollars(pool.worth * part)} />
                   <Stat label={pool.base.label} value={of(pool.base)} />
                   <Stat label={pool.quote.label} value={of(pool.quote)} />
                 </StatGrid>

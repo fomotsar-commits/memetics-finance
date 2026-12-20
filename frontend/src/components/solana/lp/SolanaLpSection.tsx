@@ -30,6 +30,7 @@ import type { LpDoorAnchor } from './lpDoor';
 import { useSheet } from '../../sheet/sheetContext';
 import { SHEET_PRESS, sheetHref, sheetRoom } from '../../../lib/sheet';
 import { bringIntoView } from '../../../lib/bringIntoView';
+import { QueuedVaultChanges, QueuedVaultWarning } from '../vaultQueue/QueuedVaultChanges';
 
 /**
  * The Solana LP section on /pools (owner, 2026-10-14:
@@ -269,6 +270,9 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
       doorAsked={doorTask === 'add' && mint !== null}
       pair={pair}
       onPair={homeMint ? undefined : onPair}
+      // /pools: the vault's one line under the three actions, which stay on a phone's first screen.
+      underTasks={homeMint || module ? undefined : <QueuedVaultWarning />}
+      deep={!homeMint && !module && Boolean(readers.listPools)}
     />
   );
   const positions = (
@@ -282,10 +286,16 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
     />
   );
 
+  // The sheet draws no Risks drop-down (LpDisclosure): when the vault has something to say, its one
+  // short line sits above the forms, with the full line and the list in the drop-down under it
+  // (CodeRabbit, 2026-12-10). A calm day adds nothing to the screens the island drew. The line is one
+  // line or two at 390, so the sheet and Add stay on screen with it, whenever it comes (the fourth
+  // independent read, 2026-12-11).
   if (homeMint && sheet) {
     return (
       <div className="flex flex-col gap-3" data-testid="lp-section" data-lp-mode={mode} data-lp-sheet="">
         {writesTop}
+        <QueuedVaultWarning list />
         {finder}
       </div>
     );
@@ -296,6 +306,7 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
     return (
       <div className="flex flex-col gap-4" data-testid="lp-section" data-lp-mode={mode} data-lp-module="">
         {writesTop}
+        <QueuedVaultWarning list />
         {finder}
         {positions}
       </div>
@@ -307,6 +318,8 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
       <div className="flex flex-col gap-3" data-testid="lp-section" data-lp-mode={mode} data-lp-home="">
         <LpEarnLine />
         {writesTop}
+        {/* Above the Add form, where a deposit starts: the vault's one line, when it has one (as the sheet's). */}
+        <QueuedVaultWarning />
         {finder}
         {/* No Your positions card: each Add form carries its own Connect, and a wallet's
             shares are on the Pools page (/pools). The full notice is one drop-down. */}
@@ -322,6 +335,9 @@ function LpBody({ readers, mode, reloadKey, home, door, module }: { readers: LpR
     <div className="flex flex-col gap-4" data-testid="lp-section" data-lp-mode={mode}>
       <LpEarnLine />
       {writesTop}
+      {/* The vault's one line, when it has one, is in the finder: under the three actions and above the
+          form a deposit starts in (`underTasks`). Above the actions it pushed them off a phone's first
+          screen. The Risks at the end hold the list (the independent read, 2026-12-10: it was 2,896 px down). */}
       {finder}
       {positions}
       {allPools}
@@ -411,6 +427,8 @@ export function LpDisclosure({ programId, mode = 'off', programBelow = true, bar
 }) {
   // "The program" (VenueProgramCard) is the last section of every page that mounts this one.
   const risks = (
+      <>
+        {/* The vault's one line outside the drop-down is the section's, above its Add form (LpInner). */}
         <FinePrint summary="Risks">
           {/* The vault risk in one sentence, once on screen and now here (owner, 2026-10-17: "remove this warning from everywhere").
               It says the changes below have no outside audit and to add only what you can afford to lose, so they are not said twice. */}
@@ -443,6 +461,8 @@ export function LpDisclosure({ programId, mode = 'off', programBelow = true, bar
             lock of 172,800 seconds) before it can run. Only those 2 keys, together, can change its rules, and such a change waits 48
             hours too.
           </p>
+          {/* What that wait is holding right now, read from chain (roadmap item 20, api/vault-queue.js). */}
+          <QueuedVaultChanges />
           <p>
             The vault can switch off deposits, withdrawals or swaps on any pool. It can change any fee tier’s fees and who collects the
             venue’s share, and that applies to pools already open. The program holds those fees inside limits: a fee tier charges a
@@ -466,6 +486,7 @@ export function LpDisclosure({ programId, mode = 'off', programBelow = true, bar
           </p>
           <p>{DISCLOSURE_NOTICE[mode]}</p>
         </FinePrint>
+      </>
   );
   // The program's address is in the drop-down's second paragraph, so the bare form loses nothing.
   if (bare) return <section data-testid="lp-disclosure" aria-label="Before you provide liquidity">{risks}</section>;

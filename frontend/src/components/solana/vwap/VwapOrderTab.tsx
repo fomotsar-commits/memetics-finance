@@ -29,6 +29,8 @@ import {
   type VwapSlice,
 } from '../../../lib/solana/swap/vwapOrder';
 import { needsRunner } from '../../../lib/solana/swap/vwapRun';
+import { formWheel, wheelOf } from '../../../lib/swapTank/machines';
+import { VwapWheel } from '../../swap/OrderMachines';
 import { forgetOrder, saveOrder, useVwapOrder, type RunnerWhere } from './useVwapRunner';
 
 /** Kept back from a SOL total for each slice's network fee and a first token account. */
@@ -188,6 +190,8 @@ function OrderForm(p: VwapOrderTabProps & { wallet: string | null }) {
         </div>
       </div>
 
+      {/* VWAP turns a wheel (owner's pick 18): one paddle a slice. */}
+      <VwapWheel plan={formWheel(slices)} />
       <div className="mb-3 text-[11px] space-y-1">
         <div className="flex items-center justify-between gap-2 text-white/70">
           <label htmlFor="vwap-limit">Price limit</label>
@@ -309,6 +313,7 @@ function OrderView({ o, where, feePct, feeMintSymbol, inCard }: { o: VwapOrder; 
           VWAP order: {amountText(BigInt(o.total), o.pay.decimals)} {o.pay.symbol} → {o.buy.symbol}
         </span>
       </div>
+      <VwapWheel plan={wheelOf(o.slices)} turning={live && o.stoppedAt === undefined && where === 'here'} />
       <div className="mb-3 text-[11px] space-y-1">
         <div className="flex items-center justify-between text-white/70">
           <span>Spent</span>

@@ -331,7 +331,8 @@
      3.6,
      8.24
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "pepe",
@@ -608,7 +609,8 @@
      13,
      8.24
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "loans",
@@ -633,7 +635,8 @@
     "rot": -1.9199
    },
    "pool": null,
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
    "id": "keeper",
@@ -658,59 +661,77 @@
     "rot": -1.4835
    },
    "pool": null,
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
-   "id": "lot",
+   "id": "arms",
    "kind": "civic",
-   "civic": "lot",
-   "piece": "ghost",
-   "name": "Open lot",
-   "tick": "OPEN LOT",
-   "acc": "#f5e4b8",
+   "civic": "arms",
+   "piece": "pens",
+   "name": "Call to Arms",
+   "tick": "CALL TO ARMS",
+   "acc": "#e0a83a",
    "c": 4,
    "r": 0,
    "x0": 40,
    "y0": 2.4,
    "X": 40.6,
    "Y": 2.9,
-   "cx": 42.2,
-   "cy": 4.3,
+   "cx": 43.5,
+   "cy": 4.6,
    "mural": null,
    "site": {
     "x": -1.5,
     "y": 4.7,
     "rot": -0.2443
    },
-   "pool": {
-    "pts": [
-     [
-      44.2,
-      3.25
-     ],
-     [
-      46.55,
-      3.25
-     ],
-     [
-      46.55,
-      7.7
-     ],
-     [
-      44.2,
-      7.7
+   "pool": null,
+   "garden": null,
+   "pens": [
+    {
+     "id": "call-to-arms",
+     "tick": "btrumpet",
+     "acc": "#e0a83a",
+     "art": true,
+     "x0": 0.45,
+     "y0": 0.45,
+     "x1": 3.2,
+     "y1": 4,
+     "gate": 1.85,
+     "garden": [
+      [
+       41.85,
+       6.4
+      ],
+      [
+       41.85,
+       8.24
+      ]
      ]
-    ],
-    "cx": 45.375,
-    "cy": 5.475,
-    "rw": 2.35,
-    "rd": 4.45,
-    "water": "#5ad1e6",
-    "lanes": false,
-    "jet": false,
-    "lilies": false
-   },
-   "garden": null
+    },
+    {
+     "id": "big-brain",
+     "tick": "BIG BRAIN",
+     "acc": "#e98bb0",
+     "art": false,
+     "x0": 3.8,
+     "y0": 0.45,
+     "x1": 6.55,
+     "y1": 4,
+     "gate": 5.15,
+     "garden": [
+      [
+       45.15,
+       6.4
+      ],
+      [
+       45.15,
+       8.24
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "mfer",
@@ -779,7 +800,8 @@
      3.6,
      16.64
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "bnkr",
@@ -864,7 +886,8 @@
      13,
      16.64
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "drb",
@@ -1077,7 +1100,8 @@
      22.4,
      16.64
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "jbm",
@@ -1154,7 +1178,8 @@
      31.8,
      16.64
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "lot-4-1",
@@ -1206,7 +1231,8 @@
     "jet": false,
     "lilies": false
    },
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
    "id": "bayla",
@@ -1499,7 +1525,8 @@
      3.6,
      25.04
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "station",
@@ -1524,7 +1551,8 @@
     "rot": -0.9425
    },
    "pool": null,
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
    "id": "treasury",
@@ -1720,7 +1748,8 @@
     "jet": true,
     "lilies": false
    },
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
    "id": "range",
@@ -1772,7 +1801,8 @@
     "jet": false,
     "lilies": false
    },
-   "garden": null
+   "garden": null,
+   "pens": null
   },
   {
    "id": "bobo",
@@ -2081,7 +2111,8 @@
      41.2,
      25.04
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "soy",
@@ -2150,7 +2181,8 @@
      3.6,
      33.44
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "brainlet",
@@ -2443,7 +2475,8 @@
      13,
      33.44
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "wallet",
@@ -2477,7 +2510,8 @@
      23.4,
      31.55
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "rizz",
@@ -2554,7 +2588,8 @@
      31.8,
      33.44
     ]
-   ]
+   ],
+   "pens": null
   },
   {
    "id": "launch",
@@ -2579,7 +2614,8 @@
     "rot": -0.4887
    },
    "pool": null,
-   "garden": null
+   "garden": null,
+   "pens": null
   }
  ],
  "palms": [
@@ -2656,22 +2692,22 @@
    "plot": "keeper"
   },
   {
-   "x": 40.55,
-   "y": 7.8,
+   "x": 40.45,
+   "y": 7.85,
    "h": 2.1893,
    "lean": 0.0688,
    "r": 1.1311,
    "ph": 0.1656,
-   "plot": "lot"
+   "plot": "arms"
   },
   {
-   "x": 43.7,
-   "y": 3.1,
-   "h": 2.0151,
-   "lean": 0.3259,
-   "r": 0.8818,
-   "ph": 1.7086,
-   "plot": "lot"
+   "x": 46.6,
+   "y": 7.85,
+   "h": 1.802,
+   "lean": -0.1548,
+   "r": 1.1004,
+   "ph": 4.8184,
+   "plot": "arms"
   },
   {
    "x": 2.9,
@@ -9699,6 +9735,7 @@
   "jbm": "/art/jbm/335FCE30-99E1-446C-AF41-832BD3903524.jpg",
   "soy": "/art/soy/F8B216D6-EA7F-4BA1-9F19-06E33770EAFB.jpg",
   "brainlet": "/art/brainlet/B5D288A5-2281-4654-A9E0-E197E5AE4246.jpg",
-  "rizz": "/art/rizz/B40345D2-9FCF-4110-979A-572B2CE7FE38.jpg"
+  "rizz": "/art/rizz/B40345D2-9FCF-4110-979A-572B2CE7FE38.jpg",
+  "call-to-arms": "/tokens/coins/btrumpet.webp"
  }
 }
