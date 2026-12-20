@@ -82,12 +82,12 @@ code is Raydium's; the admin keys and names are ours, with a short list of revie
 - **Limits written into the program:** a swap pays at most 4%, and at most a fifth of that fee
   can go to the venue and the island together. Only the island's Workshop can collect the
   island's share.
-- **The swap guard is on.** A pool takes a swap only when a wallet sends it directly. It
-  refuses a swap another program makes, such as a router or a smart wallet. Swaps from this
-  site are sent directly; adding and removing liquidity is not guarded.
-- **The price robot trades free.** The venue's own keeper wallet pays no pool fee on its own
-  swaps, which keep our pools near the outside price. Those swaps earn liquidity providers,
-  the venue and the island nothing. Everyone else pays as above.
+- **The swap guard is off** (vault proposal #41, 2026-12-20). A pool takes a swap from any
+  wallet or program, routers and smart wallets included. The vault can switch it back on for a
+  fee tier; then a pool refuses a swap another program makes.
+- **Everyone pays the fee, the price robot too** (vault proposal #42, 2026-12-20). No fee tier
+  names a keeper, so the venue's own robot pays on the swaps that keep our pools near the
+  outside price, and those swaps pay liquidity providers, the venue and the island as above.
 - **An emptied pool can be restarted** at Jupiter's price by anyone, in one transaction that
   fails if someone changed the pool first.
 - **Launch pools** (where a launched token graduates) use a separate tier: a 0.25% trade fee,

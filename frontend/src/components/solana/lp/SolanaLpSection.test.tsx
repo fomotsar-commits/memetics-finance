@@ -569,7 +569,7 @@ describe('the order of the section', () => {
       // Since the keeper-fee upgrade: the vault can name a tier's keeper, who swaps there free.
       'name a fee tier’s keeper',
       'A fee tier’s named keeper pays no trade fee and no creator fee on its own swaps, so those swaps earn liquidity providers nothing.',
-      'On both fee tiers open today the vault names the venue’s own price robot, wallet 9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz. Everyone else pays as before.',
+      'Read on chain 2026-12-20: neither fee tier open today names one, so every swap pays, the venue’s own price robot’s too.',
       'replace the program',
       'Every pool’s coins sit in accounts that program controls, so a replacement could move them.',
       'you could not take your money out of that pool until it switched them back on',
@@ -589,7 +589,7 @@ describe('the order of the section', () => {
       'Jupiter does not send trades to these pools yet, so a pool earns fees only from trades sent to it by this site’s own swap, or by someone using the pool program directly.',
     );
     // The swap guard, said as a route that is closed while it is on, with no trader named.
-    expect(full).toHaveTextContent('While the swap guard is on, directly means sent by the wallet itself: the pool refuses a trade that another program makes.');
+    expect(full).toHaveTextContent('While the swap guard is on (it is off since 2026-12-20), the pool refuses a trade that another program makes.');
     expect(full).toHaveTextContent('When the price moves, liquidity providers can end up with less than if they had just held both tokens.');
     expect(full).not.toHaveTextContent(/\bbots?\b|arbitrage|most trades|mostly/i);
   });

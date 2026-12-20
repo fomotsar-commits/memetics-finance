@@ -450,7 +450,8 @@ export function LpDisclosure({ programId, mode = 'off', programBelow = true, bar
               2026-11-10), update_amm_config hands a tier's fund fee over only once (both tiers are handed over), a
               tier's fees are held inside the program's ceilings (states/config.rs), and update_amm_config's
               setting 8 switches a tier's swap guard. Setting 9 names a tier's keeper, who since the keeper-fee
-              upgrade swaps there free of the fees (proposal #34: the price robot, on both tiers). The ceiling is
+              upgrade swaps there free of the fees (proposal #34 named the price robot on both tiers; #42 named no one and
+              #41 switched the guard off on both, executed 2026-12-20). The ceiling is
               said in words: this page prints no fee figure that was not read from the chain (PoolsPage.test.tsx). */}
           <p>
             Read on chain 2026-11-14: one key is both the admin of pool program{' '}
@@ -475,13 +476,13 @@ export function LpDisclosure({ programId, mode = 'off', programBelow = true, bar
           </p>
           <p>
             A fee tier’s named keeper pays no trade fee and no creator fee on its own swaps, so those swaps earn liquidity providers
-            nothing. On both fee tiers open today the vault names the venue’s own price robot, wallet{' '}
-            <span className="font-mono [overflow-wrap:anywhere]">9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz</span>. Everyone else pays as before.
+            nothing. Read on chain 2026-12-20: neither fee tier open today names one, so every swap pays, the venue’s own price
+            robot’s too.
           </p>
           <p>
             Anyone can open a pool for any token, at any price. Jupiter does not send trades to these pools yet, so a pool earns fees
             only from trades sent to it by this site’s own swap, or by someone using the pool program directly. While the swap guard
-            is on, directly means sent by the wallet itself: the pool refuses a trade that another program makes. When the price
+            is on (it is off since 2026-12-20), the pool refuses a trade that another program makes. When the price
             moves, liquidity providers can end up with less than if they had just held both tokens.
           </p>
           <p>{DISCLOSURE_NOTICE[mode]}</p>

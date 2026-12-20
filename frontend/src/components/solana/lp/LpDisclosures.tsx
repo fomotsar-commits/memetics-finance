@@ -23,25 +23,18 @@ import { LOCKED_SHARES_TEXT, solAbout, solExact } from './panelKit';
 // follows RISK_SHORT wherever it is drawn, so the no-outside-audit line and the
 // afford-to-lose clause are said there, once.
 const FORK_LINE =
-  "Our pool program is Raydium's, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier's keeper. While the vault has the guard switched on, a pool takes a swap only when a wallet sends it directly, and refuses one that another program makes.";
+  "Our pool program is Raydium's, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier's keeper. The team's vault has had the guard off since 2026-12-20; while it is on, a pool takes a swap only when a wallet sends it directly, and refuses one that another program makes.";
 /**
- * Who pays no fee (states/config.rs swap_fee_rates): a tier's keeper, on the swaps it signs.
- * The vault names it (proposal #34: the price robot, on both tiers). Said beside what LPs keep.
- * The creator fee is named only where the pool charges one, as lpShareLine does.
+ * Who pays the fee (states/config.rs swap_fee_rates): everyone. A tier's keeper would pay none
+ * on the swaps it signs, but the vault names no keeper on either tier: proposal #34 named the
+ * price robot on both, and #42 (executed 2026-12-20T01:53:10Z) named no one. Said beside what
+ * LPs keep. The creator fee is named only where the pool charges one, as lpShareLine does.
  */
-const KEEPER_PAYS = {
-  both: 'pays no trade fee and no creator fee on its own swaps',
-  trade: 'pays no trade fee on its own swaps',
-} as const;
 function KeeperLine({ creatorFee }: { creatorFee: boolean }) {
-  // The wallet comes last, on a line of its own, never mid-sentence. At 10px, tight, its 44
-  // characters fit a Risks list at 390 (260px) in a 0.6em mono like an iPhone's (about 253px);
-  // a narrower screen breaks it there, at its end.
   return (
     <>
-      A fee tier&apos;s named keeper, the venue&apos;s own price robot, {creatorFee ? KEEPER_PAYS.both : KEEPER_PAYS.trade}, so those swaps
-      earn liquidity providers nothing. Everyone else pays as before. The robot&apos;s wallet:
-      <span className="block font-mono text-[10px] tracking-tight [overflow-wrap:anywhere]">9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz</span>
+      No fee tier names a keeper today (read on chain 2026-12-20), so every swap pays the trade fee
+      {creatorFee ? ' and the creator fee' : ''}, the venue&apos;s own price robot&apos;s too.
     </>
   );
 }

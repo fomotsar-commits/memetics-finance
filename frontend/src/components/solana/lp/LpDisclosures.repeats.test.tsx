@@ -98,19 +98,17 @@ describe('each Risks list: the vault line follows the risk line it adds to', () 
       expect(at(RISK_SHORT)).toBeGreaterThanOrEqual(0);
       expect(at("The team's vault is a Squads multisig. It can also")).toBe(at(RISK_SHORT) + 1);
       expect(at("Our pool program is Raydium's")).toBe(at(RISK_SHORT) + 2);
-      expect(view.container.textContent).toContain('While the vault has the guard switched on');
+      expect(view.container.textContent).toContain("The team's vault has had the guard off since 2026-12-20");
       view.unmount();
     });
   }
 
-  it("the keeper's wallet ends its line, on a line of its own", () => {
+  it("the keeper's line says no tier names one, so the robot pays too (vault #42, 2026-12-20)", () => {
     for (const draw of [LISTS['the Add liquidity form'], LISTS['the Open a pool form']]) {
       const view = render(draw());
-      const li = [...view.container.querySelectorAll('li')].find((e) => e.textContent?.startsWith("A fee tier's named keeper"))!;
-      expect(li.textContent).toMatch(/Everyone else pays as before\. The robot's wallet:9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz$/);
-      const wallet = li.querySelector('span.font-mono')!;
-      expect(wallet.className).toMatch(/\bblock\b/);
-      expect(wallet.className).toContain('[overflow-wrap:anywhere]');
+      const li = [...view.container.querySelectorAll('li')].find((e) => e.textContent?.startsWith('No fee tier names a keeper'))!;
+      expect(li.textContent).toMatch(/so every swap pays the trade fee( and the creator fee)?, the venue's own price robot's too\.$/);
+      expect(li.querySelector('span.font-mono')).toBeNull();
       view.unmount();
     }
   });

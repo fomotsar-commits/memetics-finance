@@ -12,6 +12,7 @@ The site's Changelog tab shows both files.
 - A swap through one of our Solana pools, range pools included, now pays 0.5% of the trade instead of 1%: the team's vault executed the change. Of each fee, 84% stays with the liquidity providers (0.42% of the trade), 10.4% goes to memetics.finance (0.052%) and 5.6% to Jungle Bay Island (0.028%). The site, its assistant and the docs say so.
 - City: Call to Arms stands on the island's empty lot at its north tip, as two chicken pens marked "Not a bungalow": btrumpet's, with its coin on the grass, and BIG BRAIN's. Its card names each coin with its whole address and opens its page on Earn, and so does its inside view. A wallet with pay waiting in either pool now sees that pool named, and its people walk from the pen's gate to the wallet. Before, a wallet paid only there read "No staking pay is waiting".
 - Range pools on Solana: a token can be paired with any coin too. Under Paired with, pick Another coin and paste its address. Such a range pool is opened, added to, taken out of and swapped through like the others, and its pricing coin is named by its own ticker with its whole address. When the pair is priced in the token you are on, the form links to the other coin's page, where that pool is opened.
+- Pools on Solana: the small print now says what the team's vault set on 2026-12-20. The swap guard is off, and no fee tier names a keeper, so every swap pays the fee, the venue's own price robot's too. It used to say the robot swapped free and the guard was on.
 
 ### 2026-12-19
 
