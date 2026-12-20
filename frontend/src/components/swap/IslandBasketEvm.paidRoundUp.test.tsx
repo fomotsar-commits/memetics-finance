@@ -26,6 +26,8 @@ vi.mock('wagmi', () => ({
   useBalance: () => ({ data: { value: h.balance }, refetch: vi.fn() }),
   usePublicClient: () => h.client,
   useSendTransaction: () => ({ sendTransactionAsync: h.send }),
+  useChainId: () => 8453,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(), isPending: false }),
 }));
 const price = vi.hoisted(() => ({ ethUsd: 0, ethUsdForDisplay: 2401 }));
 vi.mock('../../contexts/PriceContext', () => ({ useTOWELIPriceOptional: () => price }));

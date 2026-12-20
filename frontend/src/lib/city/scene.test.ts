@@ -208,6 +208,28 @@ describe('the city scene', () => {
     expect(scene.people()).toEqual([]);
   });
 
+  // Owner, 2026-12-19: Call to Arms in the city, a chicken pen for each of its pools on the empty lot.
+  it('walks a Call to Arms pool’s people from its own pen’s gate, by the id Harvest gives its pay', () => {
+    const canvas = fakeCanvas();
+    const pens = [
+      { id: 'call-to-arms', symbol: 'btrumpet', chain: 'solana', address: 'btrumpet-mint', accent: '#e0a83a' },
+      { id: 'big-brain', symbol: 'BIG BRAIN', chain: 'solana', address: 'big-brain-mint', accent: '#e98bb0' },
+    ];
+    const plan = buildPlan(rooms, pens);
+    const scene = createScene({ ctx: canvas.ctx, plan, monoFont: 'monospace' });
+    scene.resize(1200, 700, 1);
+    scene.setData({ ...NONE, walletLit: true, paying: [{ roomId: 'big-brain' }] });
+    const people = scene.people();
+    expect(people.length).toBeGreaterThan(3);
+    expect(new Set(people.map((p) => p.roomId))).toEqual(new Set(['big-brain']));
+    const total = walkLength(plan.ways.get('big-brain')!.walk);
+    expect(people.every((p) => p.d >= 0 && p.d < total)).toBe(true);
+    for (let i = 0; i < 400; i++) scene.advance(0.1);
+    expect(scene.people().every((p) => p.roomId === 'big-brain' && p.d < total)).toBe(true);
+    scene.setData({ ...NONE, walletLit: true, paying: [] });
+    expect(scene.people()).toEqual([]);
+  });
+
   it('ignores a paying room it has no plot for, rather than inventing a walk', () => {
     const { scene } = stage();
     scene.setData({ ...NONE, walletLit: true, paying: [{ roomId: 'no-such-room' }] });

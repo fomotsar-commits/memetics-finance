@@ -32,7 +32,8 @@ import {
 } from '../../lib/launcher/curveIdentity';
 import { useCurveIdentity } from '../../hooks/useCurveIdentity';
 import { useReceiptOutcome } from '../../hooks/useReceiptOutcome';
-import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS } from '../../lib/txErrors';
+import { noteReplacement, RECEIPT_WAIT_TIMEOUT_MS, surfaceTxError } from '../../lib/txErrors';
+import { useSendOnChain } from '../../hooks/useSendOnChain';
 import { CardArt } from '../ui/CardArt';
 import { Tell } from '../ui/Tell';
 
@@ -448,6 +449,8 @@ function toCurveLaunch(raw: unknown): CurveLaunch | null {
 export function CurveTradePanel({ launcher, token, chainId, tokenSymbol = 'TOKEN' }: CurveTradePanelProps) {
   const { address: account } = useAccount();
   const { writeContract, isPending } = useWriteContract();
+  // Every send names the curve's chain; a wallet on another network is asked to switch there first.
+  const onChain = useSendOnChain(chainId);
 
   const { data: launchRaw, isError: launchReadFailed, refetch: refetchLaunch } = useReadContract({
     address: launcher,
@@ -562,40 +565,40 @@ export function CurveTradePanel({ launcher, token, chainId, tokenSymbol = 'TOKEN
   const currentAllowance = typeof allowance === 'bigint' ? allowance : 0n;
 
   const onBuy = (ethGross: bigint, minTokensOut: bigint) => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: launcher, abi: CURVE_LAUNCHER_ABI, functionName: 'buy', args: [token, minTokensOut], value: ethGross, chainId },
       {
         onSuccess: (hash) => {
           toast.success('Buy submitted — waiting for confirmation…');
           setTx({ hash, label: 'Buy' });
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the buy.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveTradePanel' }),
       },
-    );
+    ));
   };
   const onApprove = () => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: token, abi: ERC20_MIN_ABI, functionName: 'approve', args: [launcher, maxUint256], chainId },
       {
         onSuccess: (hash) => {
           toast.success('Approval submitted — waiting for confirmation…');
           setTx({ hash, label: 'Approval' });
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the approval.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveTradePanel' }),
       },
-    );
+    ));
   };
   const onSell = (tokensIn: bigint, minEthOut: bigint) => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: launcher, abi: CURVE_LAUNCHER_ABI, functionName: 'sell', args: [token, tokensIn, minEthOut], chainId },
       {
         onSuccess: (hash) => {
           toast.success('Sell submitted — waiting for confirmation…');
           setTx({ hash, label: 'Sell' });
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the sell.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveTradePanel' }),
       },
-    );
+    ));
   };
 
   // A sell needs approval when the allowance can't cover the whole balance
@@ -605,16 +608,16 @@ export function CurveTradePanel({ launcher, token, chainId, tokenSymbol = 'TOKEN
   // Permissionless recovery for the deferred-graduation window — first UI
   // caller of finalizeGraduation (audit find: it had none anywhere).
   const onFinalizeGraduation = () => {
-    writeContract(
+    onChain.send(() => writeContract(
       { address: launcher, abi: CURVE_LAUNCHER_ABI, functionName: 'finalizeGraduation', args: [token], chainId },
       {
         onSuccess: (hash) => {
           toast.success('Finalize submitted — waiting for confirmation…');
           setTx({ hash, label: 'Finalize graduation' });
         },
-        onError: (e) => toast.error(e instanceof Error ? e.message : 'The wallet rejected the finalize call.'),
+        onError: (e) => surfaceTxError(e, toast, { component: 'CurveTradePanel' }),
       },
-    );
+    ));
   };
 
   return (
@@ -629,7 +632,7 @@ export function CurveTradePanel({ launcher, token, chainId, tokenSymbol = 'TOKEN
       identity={identity}
       tokenBalance={tokenBalance}
       needsApproval={needsApproval}
-      pending={isPending || tx !== null}
+      pending={isPending || onChain.switching || tx !== null}
       mining={tx !== null}
       deferredGraduation={!launch.graduated && launch.ethReserve >= launch.graduationEth}
       onFinalizeGraduation={onFinalizeGraduation}

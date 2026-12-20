@@ -49,6 +49,8 @@
 .c01-medium { margin: -4px 0 2px; font-size: 13px; font-style: italic; line-height: 1.35; color: var(--dwg-soft); }
 .c01-addr { margin: 0; max-width: 100%; font: 500 11px/1.4 var(--font-family-mono); color: var(--dwg-soft); overflow-wrap: anywhere; }
 .c01-go { margin-top: 4px; }
+/* Call to Arms: each pen's coin under the card's line, set off by a rule, as one of its rows on Earn. */
+.c01-pen { display: grid; justify-items: start; gap: 6px; width: 100%; min-width: 0; padding-top: 8px; border-top: 1px solid var(--dwg-line-2); }
 .c01-sq { flex: none; width: 10px; height: 10px; }
 
 /* ── Dive in (components/city/DiveIn.tsx): the close-up opens over the drawing as the camera arrives (scene.ts DIVE_MS). ── */

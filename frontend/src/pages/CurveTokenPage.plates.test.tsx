@@ -44,6 +44,9 @@ const chain = vi.hoisted(() => {
 const LAUNCH = { creator: CREATOR, virtualEth: 10n ** 17n, ethReserve: 0n, tokenReserve: 10n ** 26n, graduationEth: 4n * 10n ** 18n, graduated: false };
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: undefined }),
+  // The creator's claim asks for the wallet's network before its gate (hooks/useSendOnChain).
+  useChainId: () => 1,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
   useReadContract: () => ({ data: 'FIX' }),
   useReadContracts: () => ({
     data: [1, 8453, 4663].map((id) => (id === chain.resolvesOn ? { status: 'success', result: LAUNCH } : { status: 'failure' })),

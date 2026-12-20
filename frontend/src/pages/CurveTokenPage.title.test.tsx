@@ -32,6 +32,9 @@ const LAUNCH = {
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: undefined }),
+  // The creator's claim asks for the wallet's network before its gate (hooks/useSendOnChain).
+  useChainId: () => 1,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
   useReadContract: () => ({ data: chain.symbol }),
   useReadContracts: () => ({ data: chain.probes, isLoading: false }),
   useWriteContract: () => ({ writeContract: () => {}, isPending: false }),

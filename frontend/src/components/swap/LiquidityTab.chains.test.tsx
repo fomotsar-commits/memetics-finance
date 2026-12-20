@@ -12,6 +12,7 @@ import { TOWELI_ADDRESS } from '../../lib/constants';
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: '0xdddddddddddddddddddddddddddddddddddddddd', isConnected: true }),
   useChainId: () => 1,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
   useWalletClient: () => ({ data: undefined }),
   useBalance: () => ({ data: undefined, isError: false }),
   useReadContract: () => ({ data: undefined, refetch: vi.fn() }),

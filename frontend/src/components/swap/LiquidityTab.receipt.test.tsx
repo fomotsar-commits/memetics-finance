@@ -50,6 +50,7 @@ vi.mock('wagmi', async () => {
   return {
     useAccount: () => ({ address: '0x1111111111111111111111111111111111111111', isConnected: true }),
     useChainId: () => CHAIN_ID,
+    useSwitchChain: () => ({ switchChainAsync: vi.fn(async () => undefined), isPending: false }),
     useWalletClient: () => ({ data: undefined }),
     useBalance: () => ({ data: { value: 10n ** 20n, decimals: 18 } }),
     useReadContract: () => ({ data: w.pair, refetch: vi.fn() }),

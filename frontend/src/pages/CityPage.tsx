@@ -46,6 +46,7 @@ const CIVIC_LINE: Record<CivicId, string> = {
   range: 'Pools that work inside a price band.',
   wallet: 'Your staking pay walks here.',
   launch: 'Launching is switched off for now.',
+  arms: 'Not a bungalow: the venue’s own staking pools, a pen each.',
 };
 
 /** A read's time, in UTC as the island lobby gives its board's. */
@@ -106,6 +107,14 @@ function PlotCard({ plot, read, readAt }: { plot: Plot; read: PoolRead | undefin
       ) : (
         <p className="dwg-fact">{CIVIC_LINE[plot.civic!]}</p>
       )}
+      {/* Call to Arms: each pen's coin, its whole address (a ticker alone can be copied), and its page on Earn */}
+      {plot.pens?.map((pen) => (
+        <div key={pen.id} className="c01-pen" data-pen={pen.id}>
+          <p className="dwg-fact"><b>{pen.tick}</b>{pen.chain in HARVEST_CHAIN_LABEL ? ` on ${HARVEST_CHAIN_LABEL[pen.chain as HarvestChain]}` : ''}</p>
+          <p className="c01-addr">{pen.addr}</p>
+          <Link className="dwg-link c01-go" to={pen.href}>Open {pen.tick}</Link>
+        </div>
+      ))}
       {href && <Link className="dwg-link c01-go" to={href}>Open {plot.kind === 'room' ? plot.name : plot.name.toLowerCase()}</Link>}
     </article>
   );
@@ -135,7 +144,7 @@ function listNames(plots: readonly Plot[]): Map<string, string> {
 export default function CityPage() {
   usePageTitle('The city', 'Jungle Bay Island drawn as a city: every bungalow a building, every pool its water.');
   const reads = useCityReads();
-  const plan = useMemo(() => buildPlan(reads.rooms), [reads.rooms]);
+  const plan = useMemo(() => buildPlan(reads.rooms, reads.pens), [reads.rooms, reads.pens]);
   const names = useMemo(() => listNames(plan.plots), [plan]);
   const canvas = useRef<CityHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -146,7 +155,8 @@ export default function CityPage() {
   const [paused, setPaused] = useState(false);
   const hint = useMemo(() => (touched ? null : `${clicks() ? 'Click' : 'Tap'} a building to go in`), [touched]);
 
-  const paying = useMemo(() => reads.pay.rooms.filter((id) => plan.byId.get(id)?.walk), [reads.pay.rooms, plan]);
+  // a room's pay walks from its door, a Call to Arms pool's from its pen's gate (plan.ways)
+  const paying = useMemo(() => reads.pay.rooms.filter((id) => plan.ways.has(id)), [reads.pay.rooms, plan]);
   const data = useMemo<SceneData>(
     () => ({ paying: paying.map((roomId) => ({ roomId })), walletLit: reads.wallet !== 'none' }),
     [paying, reads.wallet],
@@ -213,7 +223,7 @@ export default function CityPage() {
               </div>
               <FinePrint summary="How to read it" className="c01-fine">
                 <p>Each bungalow’s building wears its own art. Its card gives its pool’s dollars, read from GeckoTerminal, or says they were not read.</p>
-                <p>People carrying baskets are staking pay. They walk from each bungalow holding some for the connected wallet to that wallet’s door, along a dotted path in its pool’s colour. How much each one carries is not drawn.</p>
+                <p>People carrying baskets are staking pay. They walk from each bungalow, or Call to Arms pen, holding some for the connected wallet to that wallet’s door, along a dotted path in its pool’s colour. How much each one carries is not drawn.</p>
                 <p>Trades, pool fees and the venue’s cut are not drawn yet.</p>
               </FinePrint>
             </div>
@@ -233,11 +243,11 @@ export default function CityPage() {
                 <>
                   <ul className="c01-plots" aria-label="Pools holding pay for you">
                     {paying.map((id) => {
-                      const p = plan.byId.get(id)!;
+                      const w = plan.ways.get(id)!;
                       return (
                         <li key={id}>
-                          <button type="button" className="dwg-chip" onClick={() => show(id)}>
-                            <i className="c01-sq" style={{ background: p.pool?.water ?? p.acc }} aria-hidden="true" />{p.tick}
+                          <button type="button" className="dwg-chip" onClick={() => show(w.plot.id)}>
+                            <i className="c01-sq" style={{ background: w.colour }} aria-hidden="true" />{w.tick}
                           </button>
                         </li>
                       );

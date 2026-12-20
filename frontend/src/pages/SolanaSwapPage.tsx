@@ -16,6 +16,7 @@ import { FeatureNotDeployed } from '../components/ui/FeatureNotDeployed';
 import { FinePrint } from '../components/ui/FinePrint';
 import { Tell } from '../components/ui/Tell';
 import { CoinName } from '../components/ui/CoinName';
+import { FiatOnrampPanel } from '../components/onboarding/FiatOnrampPanel';
 import { tick } from '../lib/tick';
 import { SolanaProviders } from '../components/solana/SolanaProviders';
 import { SheetBodyOutlet } from '../components/sheet/SheetOutlet';
@@ -145,6 +146,9 @@ import { fractionToBps, impactWarning } from '../components/solana/curve/uiForma
 import { SiteFeeRow } from '../components/swap/SiteFeeRow';
 import { TokenDetail } from '../components/solana/TokenDetail';
 import { PairChart } from '../components/solana/PairChart';
+import { DcaDrip, LimitFloat } from '../components/swap/OrderMachines';
+import { SayIt, type SayFill } from '../components/swap/SayIt';
+import { floatPlan, formDrip, orderDrip, orderRate, otherFloats } from '../lib/swapTank/machines';
 import { PairAverageLine, type PairAverageTrade } from '../components/solana/PairAverageLine';
 import { VwapOrderTab } from '../components/solana/vwap/VwapOrderTab';
 import { useVwapRunner } from '../components/solana/vwap/useVwapRunner';
@@ -1169,6 +1173,8 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
         </div>
       </div>
 
+      {/* DCA drips (owner's pick 18): one drop a buy, still in the tap until Jupiter spends it. */}
+      {perBuyHuman && <DcaDrip plan={formDrip(numBuys)} each={`${prettyAmount(perBuyHuman)} ${payToken.symbol}`} />}
       <div className="mb-3 text-[11px] space-y-1">
         {perBuyHuman && (
           <div className="flex items-center justify-between text-white/70">
@@ -1243,7 +1249,8 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
                 const keyShort = key ? `${key.slice(0, 4)}…${key.slice(-4)}` : 'order';
                 return (
                   <div key={key ?? i} className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg" style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.10)' }}>
-                    <div className="min-w-0">
+                    <DcaDrip plan={orderDrip(o)} compact running />
+                    <div className="min-w-0 flex-1">
                       <div className="text-white/80 text-[11px] truncate">
                         {perCycle ? `Buy with ${perCycle} ${inTok?.symbol ?? '?'} ${Number.isFinite(freq) ? intervalLabel(freq) : ''} → ${outTok?.symbol ?? '?'}` : keyShort}
                       </div>
@@ -1266,8 +1273,10 @@ function DcaTab({ payToken, buyToken, payUsd, shieldWarnings, needsAck, ack, set
 // Limit orders — Jupiter Trigger: real ON-CHAIN orders, filled by keepers (no tab
 // to keep open, unlike the EVM browser-only Alerts). Shares the pair with swap.
 // v1 ships fee-off (integrator fees need a referral-account setup).
-function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, onPickPay, onPickBuy }: {
+function LimitTab({ payToken, buyToken, market, shieldWarnings, needsAck, ack, setAck, onPickPay, onPickBuy }: {
   payToken: SolToken; buyToken: SolToken;
+  /** The market now, coin bought per coin sold, from the page's USD prices of both. Null: not read. */
+  market: number | null;
   shieldWarnings: MintedShieldWarning[]; needsAck: boolean; ack: boolean; setAck: (v: boolean) => void;
   onPickPay: () => void; onPickBuy: () => void;
 }) {
@@ -1372,6 +1381,12 @@ function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, o
   }
 
   const canPlace = !!publicKey && !!makingAmount && !!takingAmount && !sameToken && !placing && !insufficient && !(needsAck && !ack);
+  // A limit floats (owner's pick 18): your price over the market's water, and your open orders on this pair beside it.
+  const limitRate = Number(price) > 0 && Number.isFinite(Number(price)) ? Number(price) : null;
+  const openRates = sameToken ? [] : (orders ?? [])
+    .filter((o) => o.inputMint === payToken.mint && o.outputMint === buyToken.mint)
+    .map((o) => orderRate(o.makingAmount, o.takingAmount, payToken.decimals, buyToken.decimals))
+    .filter((r): r is number => r !== null);
 
   return (
     <>
@@ -1400,6 +1415,17 @@ function LimitTab({ payToken, buyToken, shieldWarnings, needsAck, ack, setAck, o
           <input type="text" inputMode="decimal" autoComplete="off" placeholder="0.0" aria-label={`Target price in ${buyToken.symbol}`} value={price} onChange={(e) => acceptAmountInput(e.target.value, setPrice)} className="flex-1 bg-transparent text-right text-white text-[20px] font-mono outline-none min-w-0" />
         </div>
       </div>
+
+      {!sameToken && (
+        <LimitFloat
+          plan={floatPlan(market, limitRate, openRates)}
+          others={otherFloats(market, limitRate, openRates)}
+          pay={payToken.symbol}
+          buy={buyToken.symbol}
+          market={market}
+          limit={limitRate}
+        />
+      )}
 
       <div className="mb-3 text-[11px] space-y-1">
         {takingAmount && (
@@ -1635,6 +1661,9 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
   const retryPayBalance = payBalance.retry;
 
   const payPrice = prices[payToken.mint];
+  // The market, coin bought per coin paid, from the same two USD prices: the limit order's water.
+  const buyPrice = prices[buyToken.mint];
+  const marketRate = payPrice && buyPrice && Number.isFinite(payPrice / buyPrice) ? payPrice / buyPrice : null;
   // In USD mode the input holds dollars; derive the token amount through the
   // live price. toFixed keeps the float out of base-unit math — toBaseUnits
   // parses the resulting plain decimal string, exactly like typed input.
@@ -2857,6 +2886,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
     )}
     {amount.trim() !== '' && !baseAmount && !sameToken && <p className="text-amber-300">Enter a valid amount.</p>}
     {insufficient && <p className="text-amber-300">Insufficient {payToken.symbol} balance.</p>}
+    {insufficient && publicKey && payToken.mint === SOL_MINT && <FiatOnrampPanel chain="solana" walletAddress={publicKey.toBase58()} />}
     {publicKey && payBalance.unread && (
       <div className="text-amber-300" data-testid="solana-balance-unread">
         <Tell tone="warn" short={`${payToken.symbol} balance not read`}>
@@ -2980,6 +3010,33 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
   );
   // The other way round: what is bought becomes what is paid. A sale is this press, then an amount.
   const flip = () => { setPayToken(buyToken); setBuyToken(payToken); setAmount(''); };
+  // The coins a line in words may name: the site's own list, by mint, never a coin pasted in.
+  const sayCoins = [...listedTokens(), ...BUY_TOKENS, ...LST_TOKENS];
+  /** A line in words, put on the form: its coins, and its amount when it named what is paid. */
+  const applySay = (r: SayFill<SolToken>): string => {
+    let pay = r.pay ?? payToken;
+    let buy = r.buy ?? buyToken;
+    // One coin named: the other side is the form's, unless that is the same coin.
+    if (!r.buy && pay.mint === buy.mint) buy = pay.mint === SOL.mint ? USDC : SOL;
+    if (!r.pay && pay.mint === buy.mint) pay = buy.mint === SOL.mint ? USDC : SOL;
+    setMode('swap');
+    setPayToken(pay);
+    setBuyToken(buy);
+    setUnpicked(false);
+    if (r.amount !== null) {
+      setUsdMode(r.usd);
+      setAmount(r.amount);
+    } else if (r.all) {
+      // "All": MAX is pressed in the coin itself, not in dollars, and nothing typed before stands.
+      setUsdMode(false);
+      setAmount('');
+    } else if (pay.mint !== payToken.mint) {
+      // An amount of the coin that was paid before is not an amount of this one.
+      setAmount('');
+    }
+    const amt = r.amount === null ? '' : r.usd ? `$${r.amount} of ` : `${r.amount} `;
+    return `Filled: ${amt}${pay.symbol} → ${buy.symbol}. Your wallet still asks before anything is sent.`;
+  };
 
   // THE TANK (components/swap/SwapTank.tsx): the route above, drawn. It is handed what the page already worked out, and
   // its tap fills the pay box, as a chip does. Held still while a trade is on its way.
@@ -3430,6 +3487,8 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
             </>
           ) : mode === 'swap' ? (
             <>
+            {/* Say it, it fills (owner's pick 40): words set the form's coins and amount, and nothing more. */}
+            {!home && <SayIt coins={sayCoins} onFill={applySay} disabled={held} />}
             {/* One amount split across every island coin on Solana (owner, 2026-10-18). */}
             <div className="flex justify-end mb-2">
               <IslandBasketSolana
@@ -3771,7 +3830,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           ) : mode === 'vwap' ? (
             vwapTab
           ) : mode === 'limit' ? (
-            <LimitTab payToken={payToken} buyToken={buyToken} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
+            <LimitTab payToken={payToken} buyToken={buyToken} market={marketRate} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
           ) : (
             <DcaTab payToken={payToken} buyToken={buyToken} payUsd={prices[payToken.mint] ?? null} shieldWarnings={shieldWarnings} needsAck={needsAck} ack={ack} setAck={onAck} onPickPay={() => setPicker('pay')} onPickBuy={() => setPicker('buy')} />
           )}
@@ -3783,7 +3842,7 @@ export function SolanaSwapInner({ home = false, sheet = false }: { home?: boolea
           {/* Skip the chart for stablecoin buys — a $1.00 flatline is noise. */}
           {buyToken.mint !== USDC.mint && buyToken.mint !== USDT.mint && (
             <div className="mt-6">
-              <PairChart key={buyToken.mint} mint={buyToken.mint} symbol={buyToken.symbol} />
+              <PairChart key={buyToken.mint} mint={buyToken.mint} symbol={buyToken.symbol} wallet={publicKey?.toBase58() ?? null} />
             </div>
           )}
           <EarnRail onPick={(t) => { if (!held) { setPayToken(SOL); setBuyToken(t); } }} />
