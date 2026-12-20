@@ -23,7 +23,7 @@ import { LOCKED_SHARES_TEXT, solAbout, solExact } from './panelKit';
 // follows RISK_SHORT wherever it is drawn, so the no-outside-audit line and the
 // afford-to-lose clause are said there, once.
 const FORK_LINE =
-  "Our pool program is Raydium's, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier's keeper. The vault has had the guard off since 2026-12-20; while it is on, a pool takes a swap only when a wallet sends it directly, and refuses one that another program makes.";
+  "Our pool program is Raydium's, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier's keeper. The team's vault has had the guard off since 2026-12-20; while it is on, a pool takes a swap only when a wallet sends it directly, and refuses one that another program makes.";
 /**
  * Who pays the fee (states/config.rs swap_fee_rates): everyone. A tier's keeper would pay none
  * on the swaps it signs, but the vault names no keeper on either tier: proposal #34 named the

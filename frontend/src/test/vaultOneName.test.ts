@@ -19,10 +19,8 @@ const TEAMS_VAULT_SAYS = new RegExp(
     'can switch', // YourPositions, SolanaLpSection
     'cannot collect', // SolanaLpSection
     'switches them back on', // write/range.ts
-    'has the guard switched on', // LpDisclosures
     'changes that tier', // LpDisclosures
     'does\\.', // SolanaLpSection
-    'names the venue', // SolanaLpSection
   ]
     .map((p) => p.replace(/ /g, '\\s+'))
     .join('|')})`,

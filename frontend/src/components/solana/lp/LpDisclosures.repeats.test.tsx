@@ -98,7 +98,7 @@ describe('each Risks list: the vault line follows the risk line it adds to', () 
       expect(at(RISK_SHORT)).toBeGreaterThanOrEqual(0);
       expect(at("The team's vault is a Squads multisig. It can also")).toBe(at(RISK_SHORT) + 1);
       expect(at("Our pool program is Raydium's")).toBe(at(RISK_SHORT) + 2);
-      expect(view.container.textContent).toContain('The vault has had the guard off since 2026-12-20');
+      expect(view.container.textContent).toContain("The team's vault has had the guard off since 2026-12-20");
       view.unmount();
     });
   }
