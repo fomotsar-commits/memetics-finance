@@ -104,12 +104,11 @@ export function Rates({ read, jupiterFee = BUILD_JUPITER_FEE }: { read: FeeTierR
           </ul>
           {!venue.elsewhere && venue.where && <p>{venue.where}</p>}
           {!venue.elsewhere && wallets}
-          {/* True of the pool program since its keeper-fee upgrade (states/config.rs swap_fee_rates);
-              proposal #34 names the price robot keeper of both tiers. poolProgramCopy.test.ts ties it to the pin. */}
+          {/* A setting, not the build (states/config.rs swap_fee_rates): proposal #34 named the price robot keeper of
+              both tiers, and #42 (executed 2026-12-20T01:53:10Z) named no one. poolProgramCopy.test.ts keeps every page to that. */}
           <p data-testid="lp-keeper-fee">
-            A fee tier&rsquo;s named keeper, the venue&rsquo;s own price robot (wallet{' '}
-            <span className="font-mono [overflow-wrap:anywhere]">9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz</span>), pays no trade fee and no creator fee
-            on its own swaps, so those swaps pay nothing to LPs, the venue or the island. Everyone else pays as before.
+            Every swap pays the pool&rsquo;s fees, the venue&rsquo;s own price robot&rsquo;s too: no fee tier names a keeper
+            today (read on chain 2026-12-20).
           </p>
           {read?.kind === 'ok' &&
             tiers.map((t) =>

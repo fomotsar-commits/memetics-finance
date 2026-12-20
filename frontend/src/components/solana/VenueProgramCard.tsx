@@ -38,14 +38,12 @@ export function VenueProgramCard() {
           The swap guard is a switch our vault holds for each fee tier. While it is on, a
           pool there takes a swap only when a wallet sends it directly. A swap that another
           program makes is refused: a router, a trading app or a smart wallet that trades
-          through a program of its own. Swaps from this site are sent directly. Adding and
-          removing liquidity are not guarded.
+          through a program of its own. Adding and removing liquidity are not guarded.
           The keeper is one wallet our vault names for a fee tier. It pays no trade fee and no
           creator fee on its own swaps, so those swaps pay nothing to the pool&rsquo;s
-          liquidity providers, the venue or the island, and the guard lets them through.
-          Everyone else pays as before. On both fee tiers open today the keeper is the
-          venue&rsquo;s own price robot, wallet{' '}
-          <span className="font-mono [overflow-wrap:anywhere]">9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz</span>.
+          liquidity providers, the venue or the island.
+          Read on chain 2026-12-20: on both fee tiers open today the guard is off and no keeper
+          is named, so every swap pays the fees, the venue&rsquo;s own price robot&rsquo;s too.
           The curve, the swap maths, the deposit and withdraw paths and the fee maths are
           Raydium&rsquo;s, not ours, and the quotes on the swap page run that same maths
           client-side.

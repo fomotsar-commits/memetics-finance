@@ -10,6 +10,7 @@ The site's Changelog tab shows both files.
 ### 2026-12-20
 
 - City: Call to Arms stands on the island's empty lot at its north tip, as two chicken pens marked "Not a bungalow": btrumpet's, with its coin on the grass, and BIG BRAIN's. Its card names each coin with its whole address and opens its page on Earn, and so does its inside view. A wallet with pay waiting in either pool now sees that pool named, and its people walk from the pen's gate to the wallet. Before, a wallet paid only there read "No staking pay is waiting".
+- Pools on Solana: the small print now says what the team's vault set on 2026-12-20. The swap guard is off, and no fee tier names a keeper, so every swap pays the fee, the venue's own price robot's too. It used to say the robot swapped free and the guard was on.
 
 ### 2026-12-19
 

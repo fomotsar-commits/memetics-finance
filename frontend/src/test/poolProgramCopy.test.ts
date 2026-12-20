@@ -11,8 +11,12 @@
 // guard, and it may not stand under either build from before it (a roll-back too).
 //
 // The upgrade after it added the keeper's fee: a fee tier's named keeper swaps free of the
-// trade and creator fees. The three places, and the Rates card's small print, say so, name
-// the keeper's wallet and say that everyone else pays as before. Tied the same way again.
+// trade and creator fees. The three places say the build can do that. Tied the same way again.
+//
+// Whether the guard is on and who the keeper is are SETTINGS the vault holds, not the build.
+// Proposal #34 named the price robot keeper of both tiers; #41 and #42 (executed 2026-12-20)
+// switched the guard off and named no one. The last block keeps every page, and the README,
+// from saying the robot still swaps free or that the guard is on.
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -70,27 +74,23 @@ const guardMustNotSay = (file: string, phrase: string) => `${file}: mainnet runs
 /** The swap-guard upgrade's build (proposal #32): the fee limits and the guard, and no keeper's fee. */
 const BINARY_BEFORE_THE_KEEPER_FEE = '01fe923bd9ba3435212d015c2b0d7549592a601ab5707c6222bd0252166e9938';
 const BINARIES_WITHOUT_THE_KEEPER_FEE: readonly string[] = [...BINARIES_WITHOUT_THE_SWAP_GUARD, BINARY_BEFORE_THE_KEEPER_FEE];
-/** The keeper the vault names on both fee tiers (proposal #34): the venue's price robot, said whole. */
+/** The keeper proposal #34 named on both fee tiers, and #42 cleared (2026-12-20): the venue's price robot. */
 const PRICE_ROBOT = '9WAugU3g3YECwuEuoPy3NEH5Co475fHATGdjr2dy2Fcz';
 const RATES_CARD = 'src/components/solana/lp/RatesAndRoutes.tsx';
 
-/** What each place says only of a build with the keeper's fee: that it exists, who swaps free, and that everyone else pays. */
+/** What each place says only of a build with the keeper's fee: that it exists, and (where said) what it spares a keeper. */
 const TRUE_ONLY_WITH_THE_KEEPER_FEE = [
   {
     file: 'src/components/solana/lp/LpDisclosures.tsx',
-    says: ["a fee exemption for a fee tier's keeper", 'pays no trade fee and no creator fee on its own swaps', 'Everyone else pays as before.', PRICE_ROBOT],
+    says: ["a fee exemption for a fee tier's keeper"],
   },
   {
     file: 'src/components/solana/lp/SolanaLpSection.tsx',
-    says: ['a fee exemption for a fee tier’s keeper', 'name a fee tier’s keeper', 'pays no trade fee and no creator fee on its own swaps', 'Everyone else pays as before.', PRICE_ROBOT],
+    says: ['a fee exemption for a fee tier’s keeper', 'name a fee tier’s keeper', 'pays no trade fee and no creator fee on its own swaps'],
   },
   {
     file: 'src/components/solana/VenueProgramCard.tsx',
-    says: ['a fee exemption for a fee tier&rsquo;s keeper', 'pays no trade fee and no creator fee on its own swaps', 'Everyone else pays as before.', PRICE_ROBOT],
-  },
-  {
-    file: RATES_CARD,
-    says: ['pays no trade fee and no creator fee on its own swaps', 'Everyone else pays as before.', PRICE_ROBOT],
+    says: ['a fee exemption for a fee tier&rsquo;s keeper', 'pays no trade fee and no creator fee on its own swaps'],
   },
 ] as const;
 const keeperSays = (file: string, phrase: string) => `${file}: mainnet runs the build with the keeper's fee, so it must say "${phrase}"`;
@@ -184,7 +184,6 @@ const WITH_THE_KEEPER_FEE: Record<string, string> = {
   'src/components/solana/lp/LpDisclosures.tsx': `Our pool program is Raydium's, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier's keeper. While our vault has the guard switched on, a pool takes a swap only when a wallet sends it directly, and refuses one that another program makes. A fee tier's named keeper, the venue's own price robot (wallet ${PRICE_ROBOT}), pays no trade fee and no creator fee on its own swaps, so those swaps earn liquidity providers nothing. Everyone else pays as before.`,
   'src/components/solana/lp/SolanaLpSection.tsx': `Our pool program is Raydium’s constant-product pool, with its admin keys changed, one added instruction that names pool share tokens, one added check that keeps the launch fee tier for launches, added fee limits, an added swap guard and a fee exemption for a fee tier’s keeper. It can switch the swap guard on or off for a fee tier, name a fee tier’s keeper, add fee tiers. A fee tier’s named keeper pays no trade fee and no creator fee on its own swaps. On both fee tiers open today the vault names the venue’s own price robot, wallet ${PRICE_ROBOT}. Everyone else pays as before. While the swap guard is on, directly means sent by the wallet itself.`,
   'src/components/solana/VenueProgramCard.tsx': `comments, one added instruction, one added check, fee limits, a swap guard and a fee exemption for a fee tier&rsquo;s keeper. The fee limits: a fee tier charges a trader more than nothing. A swap that another program makes is refused. The keeper is one wallet our vault names for a fee tier. It pays no trade fee and no creator fee on its own swaps. Everyone else pays as before. On both fee tiers open today the keeper is the venue&rsquo;s own price robot, wallet ${PRICE_ROBOT}.`,
-  [RATES_CARD]: `A fee tier&rsquo;s named keeper, the venue&rsquo;s own price robot (wallet ${PRICE_ROBOT}), pays no trade fee and no creator fee on its own swaps, so those swaps pay nothing to LPs, the venue or the island. Everyone else pays as before.`,
 };
 const everyKeeperPhrase = (message: (file: string, phrase: string) => string) =>
   TRUE_ONLY_WITH_THE_KEEPER_FEE.flatMap((line) => line.says.map((phrase) => message(line.file, phrase)));
@@ -278,11 +277,10 @@ describe('site copy about the pool program on mainnet follows the binary the har
     for (const earlier of BINARIES_WITHOUT_THE_SWAP_GUARD) {
       expect(problems(earlier, (f) => WITH_THE_KEEPER_FEE[f] ?? '')).toEqual(expect.arrayContaining(everyKeeperPhrase(keeperMustNotSay)));
     }
-    // A line that says who swaps free without the wallet, and one that leaves out that everyone else pays.
-    const noWallet: Record<string, string> = { ...WITH_THE_KEEPER_FEE, [RATES_CARD]: WITH_THE_KEEPER_FEE[RATES_CARD]!.replace(PRICE_ROBOT, 'the robot') };
-    expect(problems(another, (f) => noWallet[f] ?? '')).toEqual([keeperSays(RATES_CARD, PRICE_ROBOT)]);
-    const noOneElse: Record<string, string> = { ...WITH_THE_KEEPER_FEE, [RATES_CARD]: WITH_THE_KEEPER_FEE[RATES_CARD]!.replace(' Everyone else pays as before.', '') };
-    expect(problems(another, (f) => noOneElse[f] ?? '')).toEqual([keeperSays(RATES_CARD, 'Everyone else pays as before.')]);
+    // A line that names the keeper and not what the build spares it.
+    const card = 'src/components/solana/VenueProgramCard.tsx';
+    const noExemption: Record<string, string> = { ...WITH_THE_KEEPER_FEE, [card]: WITH_THE_KEEPER_FEE[card]!.replace(' It pays no trade fee and no creator fee on its own swaps.', '') };
+    expect(problems(another, (f) => noExemption[f] ?? '')).toEqual([keeperSays(card, 'pays no trade fee and no creator fee on its own swaps')]);
     // A line that names the guard and not what it refuses.
     const noRefusal: Record<string, string> = {
       ...WITH_THE_SWAP_GUARD,
@@ -300,5 +298,50 @@ describe('site copy about the pool program on mainnet follows the binary the har
       'src/components/solana/VenueProgramCard.tsx': 'comments and one added instruction, which lets a pool’s share token carry a name',
     };
     expect(problems(BINARY_BEFORE_THE_SWAP_GUARD, (f) => noCheck[f] ?? '')).toEqual(['src/components/solana/VenueProgramCard.tsx: after the upgrade it must say "one added check"']);
+  });
+});
+
+/** Every place that ever said who swaps free, and whether the guard is on. README.md is the repo's. */
+const SETTING_PLACES = [
+  'src/components/solana/lp/LpDisclosures.tsx',
+  'src/components/solana/lp/SolanaLpSection.tsx',
+  'src/components/solana/VenueProgramCard.tsx',
+  RATES_CARD,
+  '../README.md',
+] as const;
+/** What stopped being true when #41 (guard off, 01:48:54Z) and #42 (no keeper, 01:53:10Z) executed on 2026-12-20. */
+const UNTRUE_SINCE_THE_GUARD_AND_KEEPER_WENT = [
+  PRICE_ROBOT,
+  'Everyone else pays as before.',
+  'The swap guard is on.',
+  'The price robot trades free.',
+  'the keeper is the venue',
+  'the vault names the venue',
+  'While the vault has the guard switched on',
+] as const;
+function settingProblems(source: (file: string) => string): string[] {
+  return SETTING_PLACES.flatMap((file) =>
+    UNTRUE_SINCE_THE_GUARD_AND_KEEPER_WENT.filter((phrase) => source(file).includes(phrase)).map(
+      (phrase) => `${file}: since 2026-12-20 the guard is off and no fee tier names a keeper, so it must not say "${phrase}"`,
+    ),
+  );
+}
+
+describe('the guard and the keeper are said as the vault set them on 2026-12-20', () => {
+  it('no page and no README line says the robot swaps free or the guard is on', () => {
+    expect(settingProblems(read)).toEqual([]);
+  });
+
+  it('refuses the wording from before #41 and #42, place by place', () => {
+    const before: Record<string, string> = {
+      [RATES_CARD]: `A fee tier&rsquo;s named keeper, the venue&rsquo;s own price robot (wallet ${PRICE_ROBOT}), pays no trade fee. Everyone else pays as before.`,
+      '../README.md': '- **The swap guard is on.** A pool takes a swap only when a wallet sends it directly. - **The price robot trades free.**',
+    };
+    expect(settingProblems((f) => before[f] ?? '')).toEqual([
+      `${RATES_CARD}: since 2026-12-20 the guard is off and no fee tier names a keeper, so it must not say "${PRICE_ROBOT}"`,
+      `${RATES_CARD}: since 2026-12-20 the guard is off and no fee tier names a keeper, so it must not say "Everyone else pays as before."`,
+      '../README.md: since 2026-12-20 the guard is off and no fee tier names a keeper, so it must not say "The swap guard is on."',
+      '../README.md: since 2026-12-20 the guard is off and no fee tier names a keeper, so it must not say "The price robot trades free."',
+    ]);
   });
 });
