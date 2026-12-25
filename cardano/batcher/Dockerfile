@@ -5,7 +5,7 @@
 # Base pinned by digest (node 24.22.1, Debian bookworm, slim): a wrong digest fails the pull, it
 # can never fetch something else. CI runs the tests on the Node this line names; Dependabot
 # proposes newer ones (.github/dependabot.yml).
-FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 ENV NODE_ENV=production
 WORKDIR /app
